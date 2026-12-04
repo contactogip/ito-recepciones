@@ -1,0 +1,1890 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>GIP · ITO Recepciones</title>
+<meta name="description" content="Registro de observaciones en procesos de recepción de obra. GIP Gestión Integral de Proyectos.">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="icon" type="image/png" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&display=swap">
+<script>try{var t=JSON.parse(localStorage.getItem('gip-ito-prefs')||'{}').tema;if(t==='oscuro')document.documentElement.setAttribute('data-tema','oscuro');}catch(e){}</script>
+<style>
+/* ---------- Colores GIP (gipchile.com): grafito, petróleo y verde oliva ---------- */
+:root{
+  --bg:#F1F1EF;--surface:#FFFFFF;--surface-2:#F6F6F4;--ink:#1E1E1F;--muted:#55565A;--line:#DADAD7;--line-2:#ADADB0;
+  --grafito:#2F3033;--on-grafito:#FFFFFF;
+  --primary:#216F79;--primary-press:#195861;--on-primary:#FFFFFF;--accent:#1D6570;--accent-soft:#E1EEEF;
+  --ok:#5E6E19;--ok-soft:#ECF1D9;--danger:#B42318;--danger-soft:#FCE8E6;--warn:#8F5500;--warn-soft:#FFF0D2;
+  --sev-critica:#B42318;--sev-mayor:#A15C07;--sev-menor:#475467;
+  --r:12px;--shadow:0 1px 2px rgba(0,0,0,.05),0 3px 10px rgba(0,0,0,.05);
+  --f-title:Montserrat,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-body:Roboto,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+  --nav-h:64px;color-scheme:light;
+}
+:root[data-tema="oscuro"]{
+  --bg:#111213;--surface:#1B1C1E;--surface-2:#232427;--ink:#F2F2F0;--muted:#B5B5B9;--line:#333438;--line-2:#55565B;
+  --grafito:#E9E9E7;--on-grafito:#1B1C1E;--primary:#237A85;--primary-press:#1D6670;--accent:#8FC9CF;--accent-soft:#16363A;
+  --ok:#C7D98A;--ok-soft:#262C14;--danger:#FF8A7D;--danger-soft:#3A1915;--warn:#F2B661;--warn-soft:#33250F;
+  --sev-critica:#FF8A7D;--sev-mayor:#F2B661;--sev-menor:#B8C2D1;--shadow:none;color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 var(--f-body);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2,h3{font-family:var(--f-title);line-height:1.2;margin:0}
+a{color:var(--accent)}
+.wrap{max-width:680px;margin:0 auto}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.ico{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* barra superior */
+.top{position:sticky;top:0;z-index:20;background:var(--surface);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top,0px)}
+.top-in{display:flex;align-items:center;gap:4px;min-height:56px;padding:0 8px}
+.top h1{font-size:18px;font-weight:700;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:6px}
+.top h1 small{display:block;font:500 12.5px/1.2 var(--f-body);color:var(--muted);overflow:hidden;text-overflow:ellipsis}
+.iconbtn{width:48px;height:48px;display:inline-flex;align-items:center;justify-content:center;border:0;background:transparent;border-radius:12px;color:var(--ink)}
+.iconbtn:active{background:var(--surface-2)}
+.marca{display:flex;align-items:center;gap:10px;flex:1;min-width:0;padding-left:6px}
+.marca img{height:34px;width:34px}
+.marca b{font:700 17px/1.1 var(--f-title)}
+.marca span{display:block;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.estado{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 10px;border-radius:999px;font:600 12.5px/1 var(--f-body);color:var(--muted);background:var(--surface-2);border:0;margin-right:4px;white-space:nowrap}
+.estado i{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.estado.off{background:var(--warn-soft);color:var(--warn)}.estado.off i{background:var(--warn)}
+.estado.run i{background:var(--primary);animation:pulso 1s ease-in-out infinite}
+.estado.ok{background:var(--ok-soft);color:var(--ok)}
+@keyframes pulso{50%{opacity:.25}}
+
+main{padding:16px 16px calc(var(--nav-h) + 32px + env(safe-area-inset-bottom,0px))}
+main.sin-nav{padding-bottom:calc(40px + env(safe-area-inset-bottom,0px))}
+.sec{margin:22px 0 8px;font:700 13px/1.2 var(--f-title);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.sec:first-child{margin-top:4px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.pad{padding:14px 16px}
+.muted{color:var(--muted)}
+.small{font-size:14px}
+.nota{background:var(--surface-2);border:1px dashed var(--line-2);border-radius:var(--r);padding:14px 16px;color:var(--muted);font-size:15px}
+.aviso{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:var(--r);background:var(--warn-soft);color:var(--ink);border:1px solid transparent;font-size:15px}
+.aviso.err{background:var(--danger-soft)}
+.aviso.info{background:var(--accent-soft)}
+.aviso.ok{background:var(--ok-soft)}
+
+/* listas */
+.lista{list-style:none;margin:0;padding:0}
+.fila{display:flex;align-items:center;gap:12px;min-height:60px;padding:10px 14px 10px 16px;border-top:1px solid var(--line);width:100%;text-align:left;background:transparent;border-left:0;border-right:0;border-bottom:0}
+.lista>li:first-child>.fila,.lista>.fila:first-child{border-top:0}
+button.fila:active{background:var(--surface-2)}
+.fila .ico{color:var(--muted)}
+.fila .tx{flex:1;min-width:0}
+.fila .tx b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.fila .tx span{display:block;font-size:14px;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
+.fila .der{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:14px;white-space:nowrap}
+.fila.apagada .tx b{color:var(--muted);text-decoration:line-through}
+.pill{display:inline-flex;align-items:center;min-height:24px;padding:0 9px;border-radius:999px;font:600 12.5px/1 var(--f-body);background:var(--surface-2);color:var(--muted);border:1px solid var(--line);white-space:nowrap}
+.pill.pri{background:var(--accent-soft);color:var(--accent);border-color:transparent}
+.pill.ok{background:var(--ok-soft);color:var(--ok);border-color:transparent}
+.pill.warn{background:var(--warn-soft);color:var(--warn);border-color:transparent}
+.pill.err{background:var(--danger-soft);color:var(--danger);border-color:transparent}
+.badge{min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--danger);color:#fff;font:700 12px/22px var(--f-body);text-align:center}
+
+/* obras */
+.obra{display:block;width:100%;text-align:left;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);box-shadow:var(--shadow);margin-bottom:10px}
+.obra:active{background:var(--surface-2)}
+.obra .cod{font:700 13px/1 var(--f-title);color:var(--accent);letter-spacing:.04em}
+.obra h2{font-size:18px;margin:6px 0 2px}
+.obra p{margin:0;color:var(--muted);font-size:14px}
+.cont{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:10px 8px;text-align:center}
+.kpi b{display:block;font:700 22px/1.1 var(--f-title)}
+.kpi span{font-size:12.5px;color:var(--muted)}
+.kpi.crit b{color:var(--sev-critica)}
+.datos{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0;font-size:15px}
+.datos dt{color:var(--muted)}.datos dd{margin:0;min-width:0;overflow-wrap:anywhere}
+
+/* botones */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 18px;border-radius:10px;border:1.5px solid var(--line-2);background:var(--surface);color:var(--ink);font:600 16px/1.15 var(--f-title);text-decoration:none;text-align:center}
+.btn:active{background:var(--surface-2)}
+.btn.pri{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
+.btn.pri:active{background:var(--primary-press)}
+.btn.osc{background:var(--grafito);border-color:var(--grafito);color:var(--on-grafito)}
+.btn.peligro{color:var(--danger);border-color:currentColor;background:transparent}
+.btn.block{width:100%}
+.btn.chico{min-height:40px;padding:0 12px;font-size:14px}
+.btn[disabled]{opacity:.5;cursor:default}
+.btns{display:flex;flex-wrap:wrap;gap:10px}
+.btns>.btn{flex:1 1 140px}
+.pie{position:sticky;bottom:0;padding:12px 0 calc(12px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,var(--bg) 18px);margin-top:18px}
+
+/* formularios */
+.campo{display:block;margin:0 0 14px}
+.campo>span{display:block;font-weight:600;font-size:15px;margin-bottom:6px}
+.campo>small{display:block;color:var(--muted);font-size:13.5px;margin-top:5px}
+.inp{width:100%;min-height:48px;padding:10px 12px;border:1.5px solid var(--line-2);border-radius:10px;background:var(--surface);font-size:17px}
+.inp:focus{outline:3px solid var(--accent-soft);border-color:var(--primary)}
+textarea.inp{min-height:150px;font:15px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;resize:vertical}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips.scroll{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px;padding:2px 16px 6px;scrollbar-width:none}
+.chips.scroll::-webkit-scrollbar{display:none}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:48px;padding:0 16px;border-radius:999px;border:1.5px solid var(--line-2);background:var(--surface);font:600 15px/1.1 var(--f-body);white-space:nowrap}
+.chip.on{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
+.chip .x{opacity:.7}
+.opc{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;padding:12px 14px;border:1.5px solid var(--line-2);border-radius:10px;background:var(--surface);margin-bottom:8px}
+.opc.on{border-color:var(--primary);background:var(--accent-soft)}
+.opc i{width:22px;height:22px;flex:none;border-radius:50%;border:2px solid var(--line-2);margin-top:1px}
+.opc.on i{border:7px solid var(--primary)}
+.opc.chk i{border-radius:6px}
+.opc.chk.on i{border:0;background:var(--primary) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5L20 7'/%3E%3C/svg%3E") center/16px no-repeat}
+.opc b{display:block;font-weight:600}
+.opc span{display:block;font-size:14px;color:var(--muted)}
+.seg{display:flex;background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px;margin-bottom:14px}
+.seg button{flex:1;min-height:44px;border:0;border-radius:9px;background:transparent;font:600 14.5px/1.1 var(--f-title);color:var(--muted);display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.seg button.on{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+pre.ej{margin:8px 0 0;padding:10px 12px;background:var(--surface-2);border-radius:8px;font:13.5px/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-x:auto;white-space:pre}
+.busca{position:relative;margin-bottom:12px}
+.busca .ico{position:absolute;left:12px;top:12px;color:var(--muted)}
+.busca .inp{padding-left:44px}
+
+/* ubicaciones */
+.piso{display:flex;gap:10px;align-items:flex-start;padding:10px 14px;border-top:1px solid var(--line)}
+.piso:first-child{border-top:0}
+.piso>b{flex:0 0 74px;font-size:14px;color:var(--muted);padding-top:12px}
+.piso .chips{flex:1}
+.chip.u{min-height:44px;padding:0 12px;font-size:14.5px}
+.chip.u.off{opacity:.45;text-decoration:line-through}
+
+/* catálogos */
+.ord{display:flex;gap:2px}
+.ord .iconbtn{width:40px;height:40px}
+.edit-in{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--line);flex-wrap:wrap}
+.edit-in .inp{flex:1 1 220px}
+
+/* ingreso */
+.ingreso{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;background:var(--surface)}
+.ingreso .franja{height:6px;background:var(--primary)}
+.ingreso .cuerpo{flex:1;display:flex;flex-direction:column;justify-content:center;max-width:420px;width:100%;margin:0 auto;padding:32px 22px}
+.ingreso .logo{width:240px;max-width:72%;margin:0 0 30px}
+:root[data-tema="oscuro"] .ingreso .logo,:root[data-tema="oscuro"] .logo-h{filter:invert(1)}
+.ingreso h1{font-size:28px;margin-bottom:6px}
+.ingreso p.lead{color:var(--muted);margin:0 0 26px}
+#gbtn{min-height:48px}
+.persona{display:flex;align-items:center;gap:12px;width:100%;text-align:left;min-height:60px;padding:10px 14px;border:1.5px solid var(--line-2);border-radius:10px;background:var(--surface);margin-bottom:8px}
+.av{width:40px;height:40px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;font:700 15px var(--f-title);flex:none}
+.persona b{display:block;font-weight:600}
+.persona span{display:block;font-size:13.5px;color:var(--muted)}
+.persona .av{display:flex;font-size:15px;color:var(--accent)}
+.ingreso footer{padding:18px 22px calc(18px + env(safe-area-inset-bottom,0px));text-align:center;color:var(--muted);font-size:13px}
+
+/* navegación inferior */
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+.nav-in{max-width:680px;margin:0 auto;display:flex}
+.nav button{flex:1;height:var(--nav-h);border:0;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:600 12.5px/1 var(--f-title);color:var(--muted);position:relative}
+.nav button.on{color:var(--accent)}
+.nav button.on::before{content:"";position:absolute;top:0;left:30%;right:30%;height:3px;border-radius:0 0 3px 3px;background:var(--primary)}
+.nav .badge{position:absolute;top:8px;left:calc(50% + 6px)}
+
+/* avisos flotantes y diálogos */
+.toast{position:fixed;left:16px;right:16px;bottom:calc(var(--nav-h) + 14px + env(safe-area-inset-bottom,0px));z-index:40;max-width:520px;margin:0 auto;padding:13px 16px;border-radius:12px;background:var(--grafito);color:var(--on-grafito);font-weight:500;box-shadow:0 6px 22px rgba(0,0,0,.25)}
+.toast.err{background:var(--danger);color:#fff}
+.velo{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
+.dialogo{width:100%;max-width:520px;background:var(--surface);border-radius:18px 18px 0 0;padding:22px 18px calc(18px + env(safe-area-inset-bottom,0px))}
+@media (min-width:600px){.velo{align-items:center}.dialogo{border-radius:18px}}
+.dialogo h2{font-size:19px;margin-bottom:8px}
+.dialogo p{margin:0 0 18px;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.paso{display:flex;gap:6px;margin:0 0 6px}
+.paso i{flex:1;height:5px;border-radius:3px;background:var(--line)}
+.paso i.on{background:var(--primary)}
+.paso-tx{font:600 13px/1.2 var(--f-title);color:var(--muted);margin:0 0 16px}
+.ruta{font:600 14px/1.4 var(--f-body);color:var(--muted)}
+.ruta b{color:var(--ink)}
+.niv{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.niv .inp{flex:1}
+.niv span{flex:0 0 26px;font:700 14px var(--f-title);color:var(--muted);text-align:center}
+.grupo{font:700 12.5px/1.2 var(--f-title);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 16px 4px}
+.sec-btn{display:flex;align-items:center;justify-content:space-between;width:100%;border:0;background:transparent;padding:0;margin:22px 0 8px;text-align:left}
+.sec-btn .sec{margin:0}
+.lib{display:block;width:100%;text-align:left;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);box-shadow:var(--shadow);margin-bottom:10px}
+.lib b{display:block;font:700 16px/1.25 var(--f-title)}
+.lib span{display:block;font-size:14px;color:var(--muted);margin-top:3px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="config.js"></script>
+<script src="compartido.js"></script>
+<script>
+(function () {
+'use strict';
+
+/* ================================================================ configuración */
+
+const API = String(window.ITO_API || '').trim();
+const CLIENT_ID = String(window.ITO_CLIENT_ID || '').trim();
+const DEMO = !API;
+const DOMINIO = 'gip.cl';
+const TZ = 'America/Santiago';
+const PERFIL_TXT = { admin: 'Administrador general', lectura: 'Lectura en todos los proyectos', usuario: 'Usuario' };
+const PERFIL_DESC = {
+  usuario: 'Ve solo los proyectos donde participa, con el perfil que le dé el administrador de cada proyecto.',
+  lectura: 'Ve todos los proyectos sin modificar nada. Para gerencia y coordinación.',
+  admin: 'Crea proyectos y nombra a sus administradores. Mantiene la Biblioteca GIP, las personas y los respaldos. Ve todo.'
+};
+const ROL_TXT = { admin: 'Administrador del proyecto', ito: 'ITO residente', lectura: 'Lectura' };
+const ROL_CORTO = { admin: 'Administrador', ito: 'ITO residente', lectura: 'Lectura' };
+const ROL_DESC = {
+  admin: 'Edita los datos, la estructura, las empresas y el catálogo del proyecto. Da y quita accesos. Reabre y anula.',
+  ito: 'Registra observaciones, verifica levantamientos y genera informes del proyecto.',
+  lectura: 'Ve las observaciones y descarga informes. No modifica nada.'
+};
+const SEVERIDADES = ['Crítica', 'Mayor', 'Menor'];
+const TABLAS = { Usuarios: 'correo', Proyectos: 'id', Participantes: 'id', Catalogos: 'id', Empresas: 'id', Ubicaciones: 'id', Recepciones: 'id', Observaciones: 'id', Fotos: 'id', Informes: 'id' };
+const POR_PROYECTO = ['Participantes', 'Empresas', 'Ubicaciones', 'Recepciones', 'Observaciones', 'Fotos', 'Informes'];
+/* Ejemplos de lista de estructura según el tipo de proyecto. */
+const EJEMPLOS = {
+  'Habitacional': 'Torre A;1;Hall;Área común\nTorre A;5;501-504;Depto\nSubterráneo;-1;B01-B20;Bodega',
+  'Oficinas y habilitaciones': 'Torre Oriente;8;Zona Norte;Planta de oficinas\nTorre Oriente;8;Zona Sur;Planta de oficinas\nTorre Oriente;8;Núcleo;Núcleo',
+  'Salud': 'Edificio A;1;Urgencia;Urgencia\nEdificio A;2;Pabellones;Pabellones\nEdificio A;3;Hospitalización;Hospitalización',
+  'Industrial y logística': 'Nave 1;Zona de almacenaje;Nave de almacenamiento\nNave 1;Andén 1-12\nExteriores;Patio de maniobras;Exteriores',
+  'Comercial y retail': 'Edificio;1;Local 101-120;Local comercial\nEdificio;1;Pasillos;Áreas comunes',
+  'Hotelería': 'Torre;3;301-320;Habitación\nTorre;1;Lobby;Áreas públicas',
+  'Educacional': 'Edificio A;1;Sala 101-108;Sala de clases\nEdificio A;1;Baños;Servicios higiénicos',
+  'Obras civiles e infraestructura': 'Sector Norte;Tramo 1-5;Tramo vial\nSector Norte;Puente;Estructura',
+  'Otro': 'Sector 1;Área A\nSector 1;Área B'
+};
+
+/* ================================================================ utilidades */
+
+const app = document.getElementById('app');
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function uuid() {
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+  const h = Array.from(b, function (x) { return x.toString(16).padStart(2, '0'); }).join('');
+  return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+}
+function norm(s) { return claveTexto(s); }
+function partes(d) {
+  const o = {};
+  new Intl.DateTimeFormat('es-CL', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
+    .formatToParts(d).forEach(function (x) { o[x.type] = x.value; });
+  if (o.hour === '24') o.hour = '00';
+  return o;
+}
+function fecha(x) { const d = new Date(x); if (isNaN(d)) return ''; const p = partes(d); return p.day + '-' + p.month + '-' + p.year; }
+function fechaHora(x) { const d = new Date(x); if (isNaN(d)) return ''; const p = partes(d); return p.day + '-' + p.month + '-' + p.year + ' ' + p.hour + ':' + p.minute; }
+function hora(x) { const d = new Date(x); if (isNaN(d)) return ''; const p = partes(d); return p.hour + ':' + p.minute; }
+/* Una fecha sin hora (aaaa-mm-dd) se muestra tal cual, sin pasar por zonas horarias. */
+function fechaDia(s) { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '-' + m[2] + '-' + m[1] : ''; }
+function isoLocal(d) {
+  d = d || new Date();
+  const p = partes(d), s = String(d.getSeconds()).padStart(2, '0');
+  const local = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +s);
+  const off = Math.round((local - Math.floor(d.getTime() / 1000) * 1000) / 60000), a = Math.abs(off);
+  return p.year + '-' + p.month + '-' + p.day + 'T' + p.hour + ':' + p.minute + ':' + s + (off < 0 ? '-' : '+') + String(Math.floor(a / 60)).padStart(2, '0') + ':' + String(a % 60).padStart(2, '0');
+}
+function iniciales(n) { return String(n || '?').split(/[\s.@]+/).filter(Boolean).slice(0, 2).map(function (x) { return x.charAt(0).toUpperCase(); }).join(''); }
+function plural(n, uno, varios) { return n + ' ' + (n === 1 ? uno : varios); }
+function espera(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+function esIdProyecto(a) { return !!a && a !== 'gip' && String(a).indexOf('tipo:') !== 0; }
+function lista(s) { return String(s || '').split(/[\s,;]+/).map(function (x) { return x.trim(); }).filter(Boolean); }
+function dispositivo() {
+  const u = navigator.userAgent;
+  const so = /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android' : /Windows/.test(u) ? 'Windows' : /Mac/.test(u) ? 'Mac' : 'Otro';
+  const nav = /Edg\//.test(u) ? 'Edge' : /CriOS|Chrome\//.test(u) ? 'Chrome' : /Safari\//.test(u) ? 'Safari' : /Firefox/.test(u) ? 'Firefox' : 'Navegador';
+  return so + ' · ' + nav + (window.matchMedia && matchMedia('(display-mode: standalone)').matches ? ' · instalada' : '');
+}
+
+/* Íconos (trazos simples, 24 px) */
+const ICO = {
+  atras: '<path d="M15 18l-6-6 6-6"/>', sig: '<path d="M9 18l6-6-6-6"/>',
+  obras: '<path d="M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16M15 9h4a1 1 0 0 1 1 1v11M3 21h18M8 8h3M8 12h3M8 16h3"/>',
+  ajustes: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+  mas: '<path d="M12 5v14M5 12h14"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  arriba: '<path d="M12 19V5M5 12l7-7 7 7"/>', abajo: '<path d="M12 5v14M19 12l-7 7-7-7"/>',
+  buscar: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+  personas: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/>',
+  catalogo: '<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
+  libro: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5zM4 19a2 2 0 0 1 2-2h13"/>',
+  respaldo: '<path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4"/>',
+  ubic: '<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+  arbol: '<rect x="3" y="3" width="7" height="5" rx="1"/><rect x="14" y="10" width="7" height="5" rx="1"/><rect x="14" y="17" width="7" height="4" rx="1"/><path d="M6.5 8v4.5H14M6.5 12.5V19H14"/>',
+  empresa: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 13h18"/>',
+  editar: '<path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4"/>',
+  salir: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/>',
+  nube: '<path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 9.5 4.25 4.25 0 0 0 7 18z"/>',
+  planilla: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M10 3v18"/>',
+  tema: '<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>',
+  llave: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/>'
+};
+function ico(n) { return '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">' + ICO[n] + '</svg>'; }
+
+/* ================================================================ almacenamiento en el teléfono (IndexedDB) */
+
+let db = null;
+function abrirDB() {
+  return new Promise(function (res) {
+    let r;
+    try { r = indexedDB.open(DEMO ? 'gip-ito-demo-v2' : 'gip-ito-v2', 1); } catch (e) { res(null); return; }
+    r.onupgradeneeded = function () {
+      const d = r.result;
+      d.createObjectStore('kv');
+      Object.keys(TABLAS).forEach(function (n) { d.createObjectStore(n, { keyPath: TABLAS[n] }); });
+      d.createObjectStore('cola', { keyPath: 'id' });
+      d.createObjectStore('blobs');
+    };
+    r.onsuccess = function () { res(r.result); };
+    r.onerror = function () { res(null); };
+    r.onblocked = function () { res(null); };
+  });
+}
+function req(r) { return new Promise(function (res, rej) { r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; }); }
+const idb = {
+  get: function (st, k) { return db ? req(db.transaction(st).objectStore(st).get(k)).catch(function () { return undefined; }) : Promise.resolve(undefined); },
+  all: function (st) { return db ? req(db.transaction(st).objectStore(st).getAll()).catch(function () { return []; }) : Promise.resolve([]); },
+  escribir: function (st, fn) {
+    if (!db) return Promise.resolve();
+    return new Promise(function (res) {
+      const t = db.transaction(st, 'readwrite');
+      t.oncomplete = function () { res(); }; t.onerror = t.onabort = function () { res(); };
+      fn(t.objectStore(st));
+    });
+  },
+  put: function (st, v, k) { return idb.escribir(st, function (s) { if (k === undefined) s.put(v); else s.put(v, k); }); },
+  putMany: function (st, arr) { return idb.escribir(st, function (s) { arr.forEach(function (v) { s.put(v); }); }); },
+  delMany: function (st, ks) { return idb.escribir(st, function (s) { ks.forEach(function (k) { s.delete(k); }); }); },
+  clear: function (st) { return idb.escribir(st, function (s) { s.clear(); }); }
+};
+
+/* Copia en memoria de lo que hay en el teléfono. */
+const D = {};
+Object.keys(TABLAS).forEach(function (n) { D[n] = new Map(); });
+function filas(n) { return Array.from(D[n].values()); }
+async function cargarLocal() {
+  for (const n of Object.keys(TABLAS)) { D[n] = new Map((await idb.all(n)).map(function (x) { return [x[TABLAS[n]], x]; })); }
+}
+async function aplicarFilas(tablas) {
+  for (const n of Object.keys(tablas || {})) {
+    if (!D[n]) continue;
+    const arr = tablas[n];
+    arr.forEach(function (x) { D[n].set(x[TABLAS[n]], x); });
+    await idb.putMany(n, arr);
+  }
+}
+async function borrarLocal() {
+  for (const n of Object.keys(TABLAS)) { D[n].clear(); await idb.clear(n); }
+}
+
+/* ================================================================ estado */
+
+const S = { sesion: null, cargado: false };
+const SY = { v: 0, epoca: '', proyectos: [], at: 0, err: '', corriendo: false };
+let prefs = {};
+try { prefs = JSON.parse(localStorage.getItem('gip-ito-prefs') || '{}') || {}; } catch (e) { prefs = {}; }
+function guardarPrefs() { try { localStorage.setItem('gip-ito-prefs', JSON.stringify(prefs)); } catch (e) { /* opcional */ } }
+
+const ui = {
+  pila: [{ p: 'proyectos' }], form: null, toast: null, confirm: null, guardando: false, guardadoAt: 0,
+  ingreso: {}, buscar: '', verCerrados: false, sinSenal: false, catTab: null, catPartida: '', catEdit: null,
+  uFiltro: 'activo', sesionesDe: null, respaldos: null, preview: null, verInactivas: false, verQuitados: false
+};
+function ruta() { return ui.pila[ui.pila.length - 1]; }
+function yo() { return S.sesion && S.sesion.yo || {}; }
+function esAdminGeneral() { return yo().perfil === 'admin'; }
+
+/* ================================================================ permisos (los valida siempre el servidor; aquí solo se muestran) */
+
+function proyecto(id) { return D.Proyectos.get(id) || null; }
+function rolEn(pid) {
+  const u = yo();
+  if (u.perfil === 'admin') return 'admin';
+  const p = filas('Participantes').filter(function (x) { return x.proyecto === pid && x.correo === u.correo && x.estado === 'activo'; })[0];
+  if (p) return p.rol;
+  return u.perfil === 'lectura' ? 'lectura' : null;
+}
+function administra(pid) { return rolEn(pid) === 'admin'; }
+function niveles(pr) { return String(pr && pr.niveles || '').split('|').filter(Boolean); }
+function nivelesBiblioteca(tipo) {
+  const x = filas('Catalogos').filter(function (c) { return c.ambito === 'tipo:' + tipo && c.tipo === 'niveles' && c.activo !== 'no'; })[0];
+  return x ? x.valor.split('|') : (BIBLIOTECA.tipos[tipo] ? BIBLIOTECA.tipos[tipo].niveles.slice() : ['Sector', 'Área', 'Recinto']);
+}
+
+/* ================================================================ servidor */
+
+/* La solicitud va como texto plano (sin Content-Type): así el navegador no hace la consulta previa de CORS, que Apps Script no responde. */
+async function api(accion, datos) {
+  const p = Object.assign({ action: accion }, datos || {});
+  if (S.sesion && !p.token) p.token = S.sesion.token;
+  let r;
+  if (DEMO) r = await Demo.llamar(p);
+  else {
+    const resp = await fetch(API, { method: 'POST', body: JSON.stringify(p), cache: 'no-store' });
+    r = await resp.json();
+  }
+  if (r && !r.ok && r.kind === 'sesion' && S.sesion) await sesionPerdida(r.msg);
+  return r || { ok: false, msg: 'El servidor no respondió.' };
+}
+
+/* ---------- sincronización ---------- */
+
+async function sincronizar() {
+  if (!S.sesion || SY.corriendo) return;
+  SY.corriendo = true; render();
+  try {
+    const r = await api('sync', { since: SY.v, epoca: SY.epoca, proyectos: SY.proyectos });
+    if (r.ok) { await aplicarSync(r); SY.err = ''; }
+    else if (r.kind !== 'sesion') SY.err = r.msg || 'El servidor respondió con un error.';
+  } catch (e) {
+    SY.err = 'red';
+  } finally {
+    SY.at = Date.now(); SY.corriendo = false; render();
+  }
+}
+async function aplicarSync(r) {
+  if (r.same) return;
+  if (r.reinicio) await borrarLocal();
+  await aplicarFilas(r.tablas || {});
+  if (Array.isArray(r.proyectos)) {
+    /* Proyectos que ya no ve (por ejemplo, porque lo quitaron como participante): se borran del teléfono. */
+    const vis = new Set(r.proyectos);
+    const fuera = filas('Proyectos').filter(function (o) { return !vis.has(o.id); }).map(function (o) { return o.id; });
+    if (fuera.length) {
+      const sale = new Set(fuera);
+      await idb.delMany('Proyectos', fuera); fuera.forEach(function (id) { D.Proyectos.delete(id); });
+      for (const n of POR_PROYECTO.concat(['Catalogos'])) {
+        const campo = n === 'Catalogos' ? 'ambito' : 'proyecto';
+        const ks = filas(n).filter(function (x) { return sale.has(x[campo]); }).map(function (x) { return x[TABLAS[n]]; });
+        if (ks.length) { await idb.delMany(n, ks); ks.forEach(function (k) { D[n].delete(k); }); }
+      }
+      if (ui.pila.some(function (x) { return sale.has(x.id) || sale.has(x.ref); })) { ui.pila = [{ p: 'proyectos' }]; ui.form = null; toast('Ya no tiene acceso a uno de los proyectos.'); }
+    }
+    SY.proyectos = r.proyectos.slice();
+  }
+  SY.v = r.v; SY.epoca = r.epoca;
+  if (r.yo && S.sesion) { S.sesion.yo = r.yo; await idb.put('kv', S.sesion, 'sesion'); }
+  await idb.put('kv', { v: SY.v, epoca: SY.epoca, proyectos: SY.proyectos }, 'sync');
+}
+
+/* ---------- acceso ---------- */
+
+async function entrar(datos) {
+  ui.ingreso = { cargando: true }; render();
+  try {
+    const r = await api('login', Object.assign({ dispositivo: dispositivo() }, datos));
+    if (r.ok) { await iniciarSesion(r); return; }
+    if (r.kind === 'sin_acceso') ui.ingreso = { sinAcceso: true, correo: r.correo, nombre: r.nombre, pendiente: r.pendiente, msg: r.msg, datos: datos };
+    else ui.ingreso = { error: r.msg || 'No se pudo ingresar.' };
+  } catch (e) {
+    ui.ingreso = { error: 'No hubo respuesta del servidor. Revise la conexión y vuelva a intentar.' };
+  }
+  render();
+}
+async function iniciarSesion(r) {
+  const antes = await idb.get('kv', 'ultimo');
+  if (antes && antes !== r.yo.correo) { await borrarLocal(); await idb.put('kv', null, 'sync'); Object.assign(SY, { v: 0, epoca: '', proyectos: [] }); }
+  S.sesion = { token: r.token, vence: r.vence, yo: r.yo, planilla: r.planilla || '' };
+  await idb.put('kv', S.sesion, 'sesion');
+  await idb.put('kv', r.yo.correo, 'ultimo');
+  ui.ingreso = {}; ui.pila = [{ p: 'proyectos' }];
+  toast('Hola, ' + (r.yo.nombre || r.yo.correo).split(' ')[0] + '.');
+  render();
+  sincronizar();
+}
+async function solicitarAcceso() {
+  const d = ui.ingreso.datos;
+  ui.ingreso.enviando = true; render();
+  try {
+    const r = await api('solicitar_acceso', DEMO ? d : { id_token: d.id_token });
+    ui.ingreso.enviando = false;
+    ui.ingreso.solicitado = r.msg || (r.ok ? 'Solicitud enviada.' : 'No se pudo enviar la solicitud.');
+    if (!r.ok && /Google/.test(r.msg || '')) ui.ingreso.solicitado = 'El ingreso con Google venció. Vuelva a tocar «Acceder con Google» y luego «Solicitar acceso».';
+  } catch (e) { ui.ingreso.enviando = false; ui.ingreso.solicitado = 'Sin conexión. Vuelva a intentar.'; }
+  render();
+}
+async function cerrarSesion() {
+  ui.confirm = null;
+  try { if (S.sesion) await api('salir'); } catch (e) { /* sin señal: la sesión vence sola o la cierra el administrador */ }
+  try { if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect(); } catch (e) { /* opcional */ }
+  await salirLocal();
+  toast('Sesión cerrada.');
+}
+async function salirLocal() {
+  S.sesion = null;
+  await idb.put('kv', null, 'sesion');
+  await borrarLocal();
+  await idb.put('kv', null, 'sync');
+  Object.assign(SY, { v: 0, epoca: '', proyectos: [], at: 0, err: '' });
+  ui.pila = [{ p: 'proyectos' }]; ui.ingreso = {}; ui.form = null;
+  render();
+}
+async function sesionPerdida(msg) {
+  await salirLocal();
+  ui.ingreso = { error: msg || 'Su sesión se cerró. Vuelva a ingresar.' };
+  render();
+}
+
+/* ---------- Google Identity Services ---------- */
+
+let gisCargando = false;
+function prepararGoogle() {
+  const el = document.getElementById('gbtn');
+  if (!el || el.getAttribute('data-listo')) return;
+  if (!CLIENT_ID) { el.innerHTML = '<div class="aviso err">Falta el Client ID de Google en config.js.</div>'; el.setAttribute('data-listo', '1'); return; }
+  if (window.google && google.accounts && google.accounts.id) {
+    el.setAttribute('data-listo', '1');
+    google.accounts.id.initialize({ client_id: CLIENT_ID, callback: function (r) { entrar({ id_token: r.credential }); }, hd: DOMINIO, ux_mode: 'popup', auto_select: false, cancel_on_tap_outside: true, context: 'signin' });
+    google.accounts.id.renderButton(el, { theme: 'outline', size: 'large', text: 'signin_with', shape: 'rectangular', logo_alignment: 'left', locale: 'es', width: Math.min(360, el.clientWidth || 320) });
+    return;
+  }
+  if (gisCargando) return;
+  gisCargando = true;
+  const s = document.createElement('script');
+  s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+  s.onload = function () { gisCargando = false; prepararGoogle(); };
+  s.onerror = function () { gisCargando = false; ui.ingreso = { error: 'No se pudo cargar el ingreso con Google. Revise la conexión.' }; render(); };
+  document.head.appendChild(s);
+}
+
+/* ---------- guardar cambios de administración (requieren señal) ---------- */
+
+async function guardar(accion, datos, okMsg, despues) {
+  if (ui.guardando) return null;
+  ui.guardando = true; render();
+  let r = null;
+  try {
+    r = await api(accion, datos);
+    if (r.ok) {
+      if (r.filas) await aplicarFilas(r.filas);
+      ui.guardadoAt = Date.now(); setTimeout(render, 2300);
+      if (okMsg) toast(okMsg);
+      if (despues) despues(r);
+      setTimeout(sincronizar, 300);
+    } else if (r.kind !== 'sesion') toast(r.msg || 'No se pudo guardar.', true);
+  } catch (e) {
+    toast('Sin señal. Los cambios de administración necesitan conexión: vuelva a intentar cuando tenga señal.', true);
+  } finally {
+    ui.guardando = false; render();
+  }
+  return r;
+}
+
+/* ================================================================ datos derivados */
+
+function proyectosVisibles() {
+  return filas('Proyectos').filter(function (p) { return rolEn(p.id); }).sort(function (a, b) { return a.codigo.localeCompare(b.codigo, 'es'); });
+}
+function usuario(c) { return D.Usuarios.get(c) || null; }
+function nombreDe(c) { const u = usuario(c); return u && u.nombre ? u.nombre : c; }
+function participantesDe(pid) { return filas('Participantes').filter(function (x) { return x.proyecto === pid; }); }
+function catalogo(ambito, tipo, incluirQuitados) {
+  return filas('Catalogos').filter(function (x) { return x.ambito === ambito && x.tipo === tipo && (incluirQuitados || x.activo !== 'no'); })
+    .sort(function (a, b) { return (a.orden - b.orden) || a.nombre.localeCompare(b.nombre, 'es'); });
+}
+function ubicacionesDe(pid) {
+  return filas('Ubicaciones').filter(function (u) { return u.proyecto === pid; }).sort(function (a, b) { return (a.orden - b.orden) || a.nombre.localeCompare(b.nombre, 'es', { numeric: true }); });
+}
+function rutaDe(nodo) {
+  const out = []; let y = nodo, g = 0;
+  while (y && g++ < 10) { out.unshift(y.nombre); y = D.Ubicaciones.get(y.padre); }
+  return out;
+}
+function contadores(pid) {
+  const obs = filas('Observaciones').filter(function (o) { return o.proyecto === pid; });
+  return {
+    abiertas: obs.filter(function (o) { return o.estado === 'Abierta'; }).length,
+    verificar: obs.filter(function (o) { return o.estado === 'Informada'; }).length,
+    criticas: obs.filter(function (o) { return o.estado === 'Abierta' && o.severidad === 'Crítica'; }).length,
+    visitas: filas('Recepciones').filter(function (r) { return r.proyecto === pid; }).length
+  };
+}
+function horas(h) { h = Number(h) || 0; return h % 24 === 0 ? plural(h / 24, 'día', 'días') : plural(h, 'hora', 'horas'); }
+function nombreAmbito(a) { return a === 'gip' ? 'Base GIP' : a.indexOf('tipo:') === 0 ? a.slice(5) : ((proyecto(a) || {}).codigo || 'Proyecto'); }
+
+/* ================================================================ vistas */
+
+function view() {
+  if (!S.cargado) return '<div class="ingreso"><div class="cuerpo"><p class="muted">Cargando…</p></div></div>';
+  if (!S.sesion) return vIngreso() + extras();
+  const r = ruta(), V = VISTAS[r.p] || VISTAS.proyectos;
+  return V(r) + extras();
+}
+
+function barra(titulo, sub, opts) {
+  opts = opts || {};
+  const atras = ui.pila.length > 1 ? '<button class="iconbtn" data-act="atras" aria-label="Volver">' + ico('atras') + '</button>' : '';
+  return '<header class="top"><div class="top-in wrap">' + atras +
+    (opts.marca ? opts.marca : '<h1>' + esc(titulo) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</h1>') +
+    estadoSync() + '</div></header>';
+}
+function estadoSync() {
+  if (ui.guardando) return '<span class="estado run" role="status"><i></i>Guardando…</span>';
+  if (ui.guardadoAt && Date.now() - ui.guardadoAt < 2200) return '<span class="estado ok" role="status">Guardado ✓</span>';
+  const off = SY.err === 'red' || ui.sinSenal || (typeof navigator.onLine === 'boolean' && !navigator.onLine);
+  if (off) return '<span class="estado off" role="status"><i></i>Sin señal</span>';
+  if (SY.corriendo) return '<span class="estado run" role="status"><i></i>Actualizando</span>';
+  if (SY.at) return '<button class="estado" data-act="sync" title="Última actualización"><i></i>' + hora(SY.at) + '</button>';
+  return '';
+}
+function nav(activa) {
+  const it = function (id, txt, ic, badge) {
+    return '<button class="' + (activa === id ? 'on' : '') + '" data-act="raiz" data-v="' + id + '">' + ico(ic) + txt + (badge ? '<span class="badge">' + badge + '</span>' : '') + '</button>';
+  };
+  const pend = esAdminGeneral() ? filas('Usuarios').filter(function (u) { return u.estado === 'pendiente'; }).length : 0;
+  return '<nav class="nav" aria-label="Secciones"><div class="nav-in">' + it('proyectos', 'Proyectos', 'obras') + it('ajustes', 'Ajustes', 'ajustes', pend) + '</div></nav>';
+}
+function extras() {
+  let h = '';
+  if (ui.toast) h += '<div class="toast' + (ui.toast.err ? ' err' : '') + '" role="status">' + esc(ui.toast.msg) + '</div>';
+  if (ui.confirm) {
+    const c = ui.confirm;
+    h += '<div class="velo" data-act="confirm-no"><div class="dialogo" role="dialog" aria-modal="true" data-stop="1"><h2>' + esc(c.titulo) + '</h2><p>' + esc(c.texto) + '</p>' +
+      '<div class="btns"><button class="btn" data-act="confirm-no">Cancelar</button><button class="btn ' + (c.peligro ? 'peligro' : 'pri') + '" data-act="confirm-si">' + esc(c.si || 'Aceptar') + '</button></div></div></div>';
+  }
+  return h;
+}
+function campo(label, f, valor, o) {
+  o = o || {};
+  const id = 'f-' + f.replace(/[^\w-]/g, '');
+  const inp = o.area
+    ? '<textarea id="' + id + '" class="inp" data-f="' + f + '" placeholder="' + esc(o.ph || '') + '" spellcheck="false">' + esc(valor) + '</textarea>'
+    : '<input id="' + id + '" class="inp" data-f="' + f + '" type="' + (o.type || 'text') + '" value="' + esc(valor) + '"' + (o.ph ? ' placeholder="' + esc(o.ph) + '"' : '') +
+      (o.mode ? ' inputmode="' + o.mode + '"' : '') + (o.list ? ' list="' + o.list + '"' : '') + (o.auto ? ' autocomplete="' + o.auto + '"' : ' autocomplete="off"') + (o.dis ? ' disabled' : '') + (o.cap ? ' autocapitalize="' + o.cap + '"' : '') + '>';
+  return '<label class="campo" for="' + id + '"><span>' + esc(label) + '</span>' + inp + (o.help ? '<small>' + o.help + '</small>' : '') + '</label>';
+}
+function opcion(on, act, k, v, titulo, desc, chk, dis) {
+  return '<button class="opc' + (chk ? ' chk' : '') + (on ? ' on' : '') + '" data-act="' + act + '"' + (k ? ' data-k="' + k + '"' : '') + (v != null ? ' data-v="' + esc(v) + '"' : '') + (dis ? ' disabled' : '') + '><i></i><span><b>' + esc(titulo) + '</b>' + (desc ? '<span>' + desc + '</span>' : '') + '</span></button>';
+}
+function vacio(txt) { return '<div class="nota">' + txt + '</div>'; }
+function fila(act, attrs, icono, titulo, sub, der) {
+  return '<li><button class="fila" data-act="' + act + '" ' + attrs + '>' + (icono ? ico(icono) : '') + '<span class="tx"><b>' + esc(titulo) + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '') + '</span>' + (der || '') + ico('sig') + '</button></li>';
+}
+
+/* ---------- ingreso ---------- */
+
+function vIngreso() {
+  const g = ui.ingreso || {};
+  let cuerpo = '';
+  if (g.cargando) cuerpo = '<p class="muted">Ingresando…</p>';
+  else if (g.sinAcceso) {
+    cuerpo = '<div class="aviso" role="alert"><div><b>' + esc(g.msg) + '</b><br><span class="small">' + esc(g.correo) + '</span></div></div>' +
+      (g.solicitado ? '<div class="aviso ok" style="margin-top:12px">' + esc(g.solicitado) + '</div>'
+        : g.pendiente ? '<div class="aviso info" style="margin-top:12px">Su solicitud ya está registrada. El administrador le avisará.</div>'
+        : '<div class="btns" style="margin-top:16px"><button class="btn pri block" data-act="solicitar"' + (g.enviando ? ' disabled' : '') + '>' + (g.enviando ? 'Enviando…' : 'Solicitar acceso') + '</button></div>') +
+      '<div class="btns" style="margin-top:10px"><button class="btn block" data-act="ingreso-otra">Usar otra cuenta</button></div>';
+  } else {
+    if (g.error) cuerpo += '<div class="aviso err" role="alert" style="margin-bottom:16px">' + esc(g.error) + '</div>';
+    if (DEMO) {
+      cuerpo += '<div class="aviso info" style="margin-bottom:16px"><div><b>Modo demostración.</b> Datos ficticios y sin servidor. Elija con qué cuenta entrar para ver cada perfil.</div></div>';
+      cuerpo += Demo.PERSONAS.map(function (p) {
+        return '<button class="persona" data-act="demo-entrar" data-v="' + esc(p.correo) + '"><span class="av">' + esc(iniciales(p.nombre)) + '</span><span><b>' + esc(p.nombre) + '</b><span>' + esc(p.desc) + '</span></span></button>';
+      }).join('');
+    } else {
+      cuerpo += '<div id="gbtn" data-keep="1"></div><p class="muted small" style="margin-top:14px">Use su cuenta @' + DOMINIO + '.</p>';
+    }
+  }
+  return '<div class="ingreso"><div class="franja"></div><div class="cuerpo">' +
+    '<img class="logo" src="logo-gip.png" alt="GIP Gestión Integral de Proyectos" width="240" height="91">' +
+    '<h1>ITO Recepciones</h1><p class="lead">Observaciones de recepción de obra, con foto y sin depender de la señal.</p>' + cuerpo +
+    '</div><footer>GIP Gestión Integral de Proyectos · www.gipchile.com</footer></div>';
+}
+
+const VISTAS = {};
+
+/* ---------- mis proyectos ---------- */
+
+VISTAS.proyectos = function () {
+  const u = yo();
+  let todos = proyectosVisibles();
+  const cerrados = todos.filter(function (o) { return o.estado === 'cerrado'; }).length;
+  if (!ui.verCerrados) todos = todos.filter(function (o) { return o.estado !== 'cerrado'; });
+  const q = norm(ui.buscar);
+  if (q) todos = todos.filter(function (o) { return norm([o.codigo, o.nombre, o.tipo, o.mandante, o.comuna].join(' ')).indexOf(q) >= 0; });
+  let h = '';
+  if (DEMO) h += '<div class="aviso info small" style="margin-bottom:14px">Modo demostración · datos ficticios</div>';
+  if (proyectosVisibles().length > 5) h += '<div class="busca">' + ico('buscar') + '<input class="inp" type="search" data-f="!buscar" value="' + esc(ui.buscar) + '" placeholder="Buscar proyecto, tipo, mandante o comuna" aria-label="Buscar proyecto"></div>';
+  if (!todos.length) {
+    if (!SY.at) h += vacio('Cargando sus proyectos…');
+    else if (q) h += vacio('No hay proyectos que coincidan con «' + esc(ui.buscar) + '».');
+    else if (esAdminGeneral()) h += vacio('No hay proyectos activos. Cree el primero con el botón de abajo.');
+    else h += vacio('Aún no participa en ningún proyecto. El administrador de cada proyecto da los accesos.');
+  }
+  h += todos.map(function (o) {
+    const c = contadores(o.id), rol = rolEn(o.id);
+    return '<button class="obra" data-act="ir" data-p="proyecto" data-id="' + esc(o.id) + '">' +
+      '<span class="cod">' + esc(o.codigo) + '</span> <span class="pill">' + esc(o.tipo) + '</span>' + (o.estado === 'cerrado' ? ' <span class="pill">Cerrado</span>' : '') +
+      '<h2>' + esc(o.nombre) + '</h2><p>' + esc([o.mandante, o.comuna].filter(Boolean).join(' · ')) + '</p>' +
+      '<span class="cont"><span class="pill ' + (rol === 'admin' ? 'pri' : rol === 'ito' ? 'ok' : '') + '">' + esc(u.perfil === 'admin' ? 'Administrador general' : ROL_CORTO[rol]) + '</span>' +
+      '<span class="pill ' + (c.abiertas ? 'warn' : '') + '">' + plural(c.abiertas, 'abierta', 'abiertas') + '</span>' +
+      '<span class="pill">' + c.verificar + ' por verificar</span>' +
+      (c.criticas ? '<span class="pill err">' + plural(c.criticas, 'crítica', 'críticas') + '</span>' : '') + '</span></button>';
+  }).join('');
+  if (cerrados) h += '<button class="btn block" data-act="ver-cerrados" style="margin-top:6px">' + (ui.verCerrados ? 'Ocultar proyectos cerrados' : 'Ver proyectos cerrados (' + cerrados + ')') + '</button>';
+  if (esAdminGeneral()) h += '<div class="btns" style="margin-top:12px"><button class="btn pri" data-act="ir" data-p="proyecto-nuevo">' + ico('mas') + 'Nuevo proyecto</button></div>';
+  const marca = '<div class="marca"><img src="marca-gip.png" alt="GIP"><div><b>ITO Recepciones</b><span>' + esc(u.nombre || u.correo || '') + (u.perfil !== 'usuario' ? ' · ' + esc(PERFIL_TXT[u.perfil] || '') : '') + '</span></div></div>';
+  return barra('', '', { marca: marca }) + '<main class="wrap">' + h + '</main>' + nav('proyectos');
+};
+
+/* ---------- proyecto ---------- */
+
+VISTAS.proyecto = function (r) {
+  const o = proyecto(r.id), rol = o ? rolEn(o.id) : null;
+  if (!o || !rol) return barra('Proyecto') + '<main class="wrap">' + vacio('Este proyecto ya no está disponible para su cuenta.') + '</main>';
+  const c = contadores(o.id), niv = niveles(o);
+  const ubs = ubicacionesDe(o.id).filter(function (x) { return x.activa !== 'no'; });
+  const par = participantesDe(o.id).filter(function (x) { return x.estado === 'activo'; });
+  const admins = par.filter(function (x) { return x.rol === 'admin'; }).map(function (x) { return nombreDe(x.correo); });
+  const itos = par.filter(function (x) { return x.rol === 'ito'; }).length;
+  const emp = filas('Empresas').filter(function (e) { return e.proyecto === o.id && e.activa !== 'no'; }).length;
+  const parts = catalogo(o.id, 'partida').length;
+  let h = '<div class="kpis"><div class="kpi"><b>' + c.abiertas + '</b><span>Abiertas</span></div><div class="kpi"><b>' + c.verificar + '</b><span>Por verificar</span></div>' +
+    '<div class="kpi crit"><b>' + c.criticas + '</b><span>Críticas</span></div><div class="kpi"><b>' + c.visitas + '</b><span>Visitas</span></div></div>';
+  h += '<h2 class="sec">Visitas</h2>' + vacio('La captura de observaciones (<b>Nueva visita</b>, foto, partida, severidad y envío sin señal) llega en la etapa 2.');
+  h += '<h2 class="sec">Datos del proyecto</h2><div class="card pad"><dl class="datos">' +
+    '<dt>Tipo</dt><dd>' + esc(o.tipo) + '</dd><dt>Mandante</dt><dd>' + esc(o.mandante || '—') + '</dd><dt>Contratista</dt><dd>' + esc(o.contratista || '—') + '</dd>' +
+    '<dt>Dirección</dt><dd>' + esc([o.direccion, o.comuna].filter(Boolean).join(', ') || '—') + '</dd>' +
+    (o.inicio || o.termino ? '<dt>Plazo</dt><dd>' + (fechaDia(o.inicio) || '—') + ' al ' + (fechaDia(o.termino) || '—') + '</dd>' : '') +
+    '<dt>Administra</dt><dd>' + esc(admins.join(', ') || '—') + '</dd><dt>Estado</dt><dd>' + (o.estado === 'cerrado' ? 'Cerrado' : 'Activo') + '</dd>' +
+    '<dt>Su perfil</dt><dd>' + esc(yo().perfil === 'admin' ? 'Administrador general' : ROL_TXT[rol]) + '</dd></dl></div>';
+  h += '<h2 class="sec">Configuración</h2><div class="card"><ul class="lista">' +
+    fila('ir', 'data-p="participantes" data-id="' + esc(o.id) + '"', 'personas', 'Participantes', plural(par.length, 'persona', 'personas') + ' · ' + plural(itos, 'ITO residente', 'ITO residentes')) +
+    fila('ir', 'data-p="estructura" data-id="' + esc(o.id) + '"', 'arbol', 'Estructura', niv.join(' › ') + ' · ' + (ubs.length ? plural(ubs.length, 'ubicación', 'ubicaciones') : 'sin cargar')) +
+    fila('ir', 'data-p="empresas" data-id="' + esc(o.id) + '"', 'empresa', 'Empresas responsables', emp ? plural(emp, 'empresa', 'empresas') : 'Sin empresas') +
+    fila('ir', 'data-p="catalogo" data-id="' + esc(o.id) + '"', 'catalogo', 'Catálogo del proyecto', plural(parts, 'partida', 'partidas') + ', frases tipo, tipologías y plazos') +
+    (administra(o.id) ? fila('ir', 'data-p="proyecto-editar" data-id="' + esc(o.id) + '"', 'editar', 'Editar datos del proyecto', 'Nombre, mandante, fechas, niveles, estado') : '') +
+    '</ul></div>';
+  return barra(o.codigo, o.nombre) + '<main class="wrap">' + h + '</main>' + nav('proyectos');
+};
+
+/* ---------- nuevo proyecto (asistente de 3 pasos, solo administrador general) ---------- */
+
+VISTAS['proyecto-nuevo'] = function () {
+  if (!ui.form) ui.form = { paso: 1, codigo: '', nombre: '', tipo: '', mandante: '', contratista: '', direccion: '', comuna: '', inicio: '', termino: '', niveles: [], adminModo: 'otro', adminCorreo: '', adminNombre: '', avisar: true };
+  const f = ui.form;
+  let h = '<div class="paso">' + [1, 2, 3].map(function (n) { return '<i class="' + (n <= f.paso ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
+    '<p class="paso-tx">Paso ' + f.paso + ' de 3 · ' + ['Datos del proyecto', 'Tipo y estructura', 'Administrador del proyecto'][f.paso - 1] + '</p>';
+  if (f.paso === 1) {
+    h += campo('Código', 'codigo', f.codigo, { ph: 'CM-CORD', cap: 'characters', help: 'Corto y sin espacios. Va en los correlativos: OBS-' + esc((f.codigo || 'CM-CORD').toUpperCase().replace(/\s+/g, '-')) + '-0001. No se puede cambiar después.' }) +
+      campo('Nombre', 'nombre', f.nombre, { ph: 'Centro Médico Cordillera' });
+    h += '<div class="campo"><span>Tipo de proyecto</span><div class="chips">' + TIPOS_PROYECTO.map(function (t) {
+      return '<button class="chip' + (f.tipo === t ? ' on' : '') + '" data-act="np-tipo" data-v="' + esc(t) + '">' + esc(t) + '</button>';
+    }).join('') + '</div><small>Define la estructura y el catálogo con que parte el proyecto. Todo se puede ajustar.</small></div>';
+    h += campo('Mandante', 'mandante', f.mandante) + campo('Contratista general', 'contratista', f.contratista) + campo('Dirección', 'direccion', f.direccion) + campo('Comuna', 'comuna', f.comuna) +
+      campo('Inicio', 'inicio', f.inicio, { type: 'date' }) + campo('Término', 'termino', f.termino, { type: 'date' });
+    h += '<div class="pie"><button class="btn pri block" data-act="np-sig">Siguiente</button></div>';
+  } else if (f.paso === 2) {
+    const lib = filas('Catalogos').filter(function (c) { return (c.ambito === 'gip' || c.ambito === 'tipo:' + f.tipo) && c.activo !== 'no'; });
+    const n = function (t) { return lib.filter(function (c) { return c.tipo === t; }).length; };
+    const tips = lib.filter(function (c) { return c.tipo === 'tipologia'; }).map(function (c) { return c.nombre; });
+    h += '<div class="card pad small" style="margin-bottom:14px">La <b>estructura</b> es cómo se ubican las observaciones. El último nivel es el de los recintos. Ejemplo de ' + esc(f.tipo) + ': <span class="ruta"><b>' + esc(nivelesBiblioteca(f.tipo).join(' › ')) + '</b></span></div>';
+    h += editorNiveles(f.niveles, true);
+    h += '<h2 class="sec">Se copia de la Biblioteca GIP</h2><div class="card pad"><ul style="margin:0;padding-left:20px">' +
+      '<li>' + plural(n('partida'), 'partida', 'partidas') + ' con ' + plural(n('frase'), 'frase tipo', 'frases tipo') + '</li>' +
+      '<li>' + plural(tips.length, 'tipología', 'tipologías') + (tips.length ? ': ' + esc(tips.join(', ')) : '') + '</li>' +
+      '<li>' + plural(n('recepcion'), 'tipo de recepción', 'tipos de recepción') + ' y los plazos por severidad</li></ul>' +
+      '<p class="muted small" style="margin:10px 0 0">Es una copia: el administrador del proyecto la ajusta sin afectar a otros proyectos.</p></div>';
+    h += '<div class="pie btns"><button class="btn" data-act="np-ant">Atrás</button><button class="btn pri" data-act="np-sig">Siguiente</button></div>';
+  } else {
+    const yoU = yo();
+    h += opcion(f.adminModo === 'yo', 'f-set', 'adminModo', 'yo', 'Lo administro yo', esc(yoU.nombre || yoU.correo));
+    h += opcion(f.adminModo === 'otro', 'f-set', 'adminModo', 'otro', 'Otra persona', 'Por ejemplo, el jefe de proyecto o el ITO a cargo.');
+    if (f.adminModo === 'otro') {
+      h += '<div style="margin-top:10px">' + campo('Correo @' + DOMINIO, 'adminCorreo', f.adminCorreo, { type: 'email', mode: 'email', ph: 'nombre.apellido@' + DOMINIO, list: 'dl-correos', cap: 'none' }) +
+        datalistCorreos() + campo('Nombre (si aún no tiene cuenta)', 'adminNombre', f.adminNombre, { ph: 'Nombre y apellido' }) + '</div>';
+      h += opcion(f.avisar, 'f-bool', 'avisar', null, 'Avisarle por correo', 'Le llega un correo con el enlace a la app.', true);
+    }
+    h += '<div class="aviso info small" style="margin-top:12px"><div>El administrador del proyecto completa la estructura y las empresas, y da acceso a las ITO residentes en <b>Participantes</b>.</div></div>';
+    h += '<div class="pie btns"><button class="btn" data-act="np-ant">Atrás</button><button class="btn pri" data-act="np-crear"' + (ui.guardando ? ' disabled' : '') + '>Crear proyecto</button></div>';
+  }
+  return barra('Nuevo proyecto', f.codigo ? f.codigo.toUpperCase() : '') + '<main class="wrap sin-nav">' + h + '</main>';
+};
+function editorNiveles(nivs, puedeContar) {
+  let h = '<div class="campo"><span>Niveles</span>' + nivs.map(function (n, i) {
+    const ult = i === nivs.length - 1;
+    return '<div class="niv"><span>' + (i + 1) + '</span><input class="inp" data-f="!nivel" data-i="' + i + '" value="' + esc(n) + '" aria-label="Nivel ' + (i + 1) + '" placeholder="' + (ult ? 'Recinto' : 'Nivel ' + (i + 1)) + '">' +
+      (puedeContar && nivs.length > 2 ? '<button class="iconbtn" data-act="niv-quitar" data-v="' + i + '" aria-label="Quitar nivel">' + ico('x') + '</button>' : '') + '</div>';
+  }).join('');
+  if (puedeContar && nivs.length < 4) h += '<button class="btn chico" data-act="niv-agregar">' + ico('mas') + 'Agregar nivel</button>';
+  h += '<small>Entre 2 y 4 niveles. El último es el de los recintos (los define cada tipología).</small></div>';
+  return h;
+}
+function datalistCorreos() {
+  return '<datalist id="dl-correos">' + filas('Usuarios').filter(function (u) { return u.estado === 'activo'; }).map(function (u) { return '<option value="' + esc(u.correo) + '">' + esc(u.nombre || '') + '</option>'; }).join('') + '</datalist>';
+}
+
+/* ---------- editar proyecto (administrador del proyecto) ---------- */
+
+VISTAS['proyecto-editar'] = function (r) {
+  const o = proyecto(r.id);
+  if (!o) return barra('Editar proyecto') + '<main class="wrap">' + vacio('No disponible.') + '</main>';
+  if (!ui.form) ui.form = { nombre: o.nombre, mandante: o.mandante, contratista: o.contratista, direccion: o.direccion, comuna: o.comuna, inicio: o.inicio, termino: o.termino, estado: o.estado || 'activo', niveles: niveles(o) };
+  const f = ui.form, conEstructura = ubicacionesDe(o.id).length > 0;
+  let h = '<div class="card pad" style="margin-bottom:14px"><b>' + esc(o.codigo) + '</b> · ' + esc(o.tipo) + '<div class="muted small">El código y el tipo no cambian.</div></div>' +
+    campo('Nombre', 'nombre', f.nombre) + campo('Mandante', 'mandante', f.mandante) + campo('Contratista general', 'contratista', f.contratista) +
+    campo('Dirección', 'direccion', f.direccion) + campo('Comuna', 'comuna', f.comuna) + campo('Inicio', 'inicio', f.inicio, { type: 'date' }) + campo('Término', 'termino', f.termino, { type: 'date' });
+  h += editorNiveles(f.niveles, !conEstructura) + (conEstructura ? '<p class="muted small" style="margin-top:-6px">Con estructura cargada se pueden cambiar los nombres, pero no la cantidad de niveles.</p>' : '');
+  h += '<div class="campo"><span>Estado</span><div class="chips"><button class="chip' + (f.estado !== 'cerrado' ? ' on' : '') + '" data-act="f-set" data-k="estado" data-v="activo">Activo</button><button class="chip' + (f.estado === 'cerrado' ? ' on' : '') + '" data-act="f-set" data-k="estado" data-v="cerrado">Cerrado</button></div></div>';
+  h += '<div class="pie"><button class="btn pri block" data-act="proyecto-guardar"' + (ui.guardando ? ' disabled' : '') + '>Guardar cambios</button></div>';
+  return barra('Editar proyecto', o.codigo) + '<main class="wrap sin-nav">' + h + '</main>';
+};
+
+/* ---------- participantes ---------- */
+
+VISTAS.participantes = function (r) {
+  const o = proyecto(r.id);
+  if (!o) return barra('Participantes') + '<main class="wrap">' + vacio('No disponible.') + '</main>';
+  const adm = administra(o.id), todos = participantesDe(o.id);
+  const quitados = todos.filter(function (x) { return x.estado !== 'activo'; });
+  let h = '';
+  if (adm) h += '<p class="muted small" style="margin-top:0">Las personas que agregue entran con su cuenta @' + DOMINIO + ' y solo ven este proyecto (y otros donde participen).</p>';
+  h += '<div class="card">' + ['admin', 'ito', 'lectura'].map(function (rol) {
+    const ls = todos.filter(function (x) { return x.rol === rol && x.estado === 'activo'; }).sort(function (a, b) { return nombreDe(a.correo).localeCompare(nombreDe(b.correo), 'es'); });
+    return '<div class="grupo">' + { admin: 'Administradores del proyecto', ito: 'ITO residentes', lectura: 'Solo lectura' }[rol] + ' (' + ls.length + ')</div><ul class="lista">' +
+      (ls.length ? ls.map(function (x) {
+        const u = usuario(x.correo) || {};
+        const inner = '<span class="av">' + esc(iniciales(u.nombre || x.correo)) + '</span><span class="tx"><b>' + esc(u.nombre || x.correo) + '</b><span>' + esc(x.correo) + '</span></span>';
+        return '<li>' + (adm ? '<button class="fila" data-act="ir" data-p="participante" data-id="' + esc(o.id) + '" data-ref="' + esc(x.correo) + '">' + inner + ico('sig') + '</button>' : '<div class="fila">' + inner + '</div>') + '</li>';
+      }).join('') : '<li class="fila muted small">Nadie todavía.</li>') + '</ul>';
+  }).join('') + '</div>';
+  if (quitados.length && adm) {
+    h += '<button class="btn block" data-act="ver-quitados" style="margin-top:12px">' + (ui.verQuitados ? 'Ocultar' : 'Ver') + ' personas quitadas (' + quitados.length + ')</button>';
+    if (ui.verQuitados) h += '<div class="card" style="margin-top:10px"><ul class="lista">' + quitados.map(function (x) {
+      return '<li><button class="fila apagada" data-act="ir" data-p="participante" data-id="' + esc(o.id) + '" data-ref="' + esc(x.correo) + '"><span class="tx"><b>' + esc(nombreDe(x.correo)) + '</b><span>' + esc(x.correo) + ' · era ' + esc(ROL_CORTO[x.rol]) + '</span></span>' + ico('sig') + '</button></li>';
+    }).join('') + '</ul></div>';
+  }
+  if (adm) h += '<div class="pie"><button class="btn pri block" data-act="ir" data-p="participante" data-id="' + esc(o.id) + '">' + ico('mas') + 'Agregar participante</button></div>';
+  return barra('Participantes', o.codigo) + '<main class="wrap sin-nav">' + h + '</main>';
+};
+
+VISTAS.participante = function (r) {
+  const o = proyecto(r.id), correo = r.ref;
+  const x = correo ? participantesDe(r.id).filter(function (p) { return p.correo === correo; })[0] : null;
+  const u = correo ? usuario(correo) : null;
+  if (!ui.form) ui.form = x ? { correo: x.correo, nombre: '', rol: x.rol, avisar: x.estado !== 'activo' } : { correo: '', nombre: '', rol: 'ito', avisar: true };
+  const f = ui.form, mismo = correo && correo === yo().correo;
+  let h = '';
+  if (x) {
+    h += '<div class="card pad" style="margin-bottom:14px"><b>' + esc((u && u.nombre) || x.correo) + '</b><div class="muted small">' + esc(x.correo) + '</div>' +
+      (x.estado !== 'activo' ? '<div style="margin-top:8px"><span class="pill warn">Sin acceso a este proyecto</span></div>' : '') + '</div>';
+  } else {
+    const conocido = usuario(String(f.correo || '').trim().toLowerCase());
+    h += campo('Correo @' + DOMINIO, 'correo', f.correo, { type: 'email', mode: 'email', ph: 'nombre.apellido@' + DOMINIO, list: 'dl-correos', cap: 'none', help: 'Escriba el correo o elíjalo de la lista. Si la persona aún no usa la app, se le crea la cuenta.' }) + datalistCorreos();
+    if (!conocido) h += campo('Nombre', 'nombre', f.nombre, { ph: 'Nombre y apellido', help: 'Así aparece como autor de sus observaciones.' });
+  }
+  h += '<div class="campo"><span>Perfil en este proyecto</span>' + ['ito', 'admin', 'lectura'].map(function (k) {
+    return opcion(f.rol === k, 'f-set', 'rol', k, ROL_TXT[k], ROL_DESC[k], false, mismo && !esAdminGeneral());
+  }).join('') + '</div>';
+  if (!x || x.estado !== 'activo') h += opcion(f.avisar, 'f-bool', 'avisar', null, 'Avisarle por correo', 'Le llega un correo con el proyecto, su perfil y el enlace a la app.', true);
+  h += '<div class="pie">';
+  if (!x) h += '<button class="btn pri block" data-act="par-guardar" data-v="activo"' + (ui.guardando ? ' disabled' : '') + '>Dar acceso</button>';
+  else if (x.estado !== 'activo') h += '<button class="btn pri block" data-act="par-guardar" data-v="activo"' + (ui.guardando ? ' disabled' : '') + '>Volver a dar acceso</button>';
+  else h += '<div class="btns"><button class="btn peligro" data-act="par-quitar"' + (mismo && !esAdminGeneral() ? ' disabled' : '') + '>Quitar del proyecto</button><button class="btn pri" data-act="par-guardar" data-v="activo"' + (ui.guardando ? ' disabled' : '') + '>Guardar</button></div>';
+  h += '</div>';
+  return barra(x ? 'Participante' : 'Agregar participante', o ? o.codigo : '') + '<main class="wrap sin-nav">' + h + '</main>';
+};
+
+/* ---------- estructura (ubicaciones) ---------- */
+
+VISTAS.estructura = function (r) {
+  const o = proyecto(r.id);
+  if (!o) return barra('Estructura') + '<main class="wrap">' + vacio('No disponible.') + '</main>';
+  const niv = niveles(o), prof = niv.length - 1, adm = administra(o.id);
+  const todas = ubicacionesDe(o.id), inact = todas.filter(function (x) { return x.activa === 'no'; }).length;
+  const ver = ui.verInactivas ? todas : todas.filter(function (x) { return x.activa !== 'no'; });
+  const hijos = function (padre) { return ver.filter(function (x) { return (x.padre || '') === (padre || ''); }); };
+  const chip = function (x) {
+    return '<button class="chip u' + (x.activa === 'no' ? ' off' : '') + '" ' + (adm ? 'data-act="ir" data-p="ubicacion" data-id="' + esc(x.id) + '"' : 'disabled') + '>' + esc(x.nombre) + '</button>';
+  };
+  /* Un nombre que es solo un número (un piso «5» o «-1») se muestra con el nombre del nivel: «Piso 5». */
+  const etiqueta = function (nivel, nombre) { return /^-?\d+$/.test(nombre) ? nivel + ' ' + nombre : nombre; };
+  let h = '<p class="ruta" style="margin:0 0 6px">' + niv.map(function (n, i) { return i === niv.length - 1 ? n : '<b>' + esc(n) + '</b>'; }).join(' › ') + '</p>';
+  if (!todas.length) h += vacio('Aún no hay estructura. ' + (adm ? 'Cárguela pegando una lista desde Excel.' : 'La carga el administrador del proyecto.'));
+  if (prof === 1) {
+    if (hijos('').length) h += '<div class="card pad"><div class="chips">' + hijos('').map(chip).join('') + '</div></div>';
+  } else {
+    h += hijos('').map(function (a) {
+      const cab = adm ? '<button class="sec-btn" data-act="ir" data-p="ubicacion" data-id="' + esc(a.id) + '"><h2 class="sec">' + esc(etiqueta(niv[0], a.nombre)) + (a.activa === 'no' ? ' (desactivado)' : '') + '</h2>' + ico('editar') + '</button>'
+        : '<h2 class="sec">' + esc(etiqueta(niv[0], a.nombre)) + '</h2>';
+      const nivel2 = hijos(a.id);
+      if (!nivel2.length) return cab + '<div class="card pad muted small">Sin ' + esc(niv[1].toLowerCase()) + '.</div>';
+      if (prof === 2) return cab + '<div class="card pad"><div class="chips">' + nivel2.map(chip).join('') + '</div></div>';
+      return cab + '<div class="card">' + nivel2.map(function (b) {
+        const h3 = hijos(b.id);
+        return '<div class="piso"><b>' + (adm ? '<button class="iconbtn" style="width:auto;height:auto;padding:0;font:inherit;color:inherit" data-act="ir" data-p="ubicacion" data-id="' + esc(b.id) + '">' + esc(etiqueta(niv[1], b.nombre)) + '</button>' : esc(etiqueta(niv[1], b.nombre))) + '</b>' +
+          '<div class="chips">' + (h3.length ? h3.map(chip).join('') : '<span class="muted small" style="padding-top:12px">—</span>') + '</div></div>';
+      }).join('') + '</div>';
+    }).join('');
+  }
+  if (inact) h += '<button class="btn block" data-act="ver-inactivas" style="margin-top:14px">' + (ui.verInactivas ? 'Ocultar desactivadas' : 'Ver desactivadas (' + inact + ')') + '</button>';
+  if (adm) h += '<div class="pie"><button class="btn pri block" data-act="ir" data-p="estructura-cargar" data-id="' + esc(o.id) + '">Cargar lista</button></div>';
+  return barra('Estructura', o.codigo + ' · ' + plural(todas.length - inact, 'ubicación', 'ubicaciones')) + '<main class="wrap sin-nav">' + h + '</main>';
+};
+
+VISTAS['estructura-cargar'] = function (r) {
+  const o = proyecto(r.id);
+  if (!o) return barra('Cargar estructura') + '<main class="wrap">' + vacio('No disponible.') + '</main>';
+  if (!ui.form) ui.form = { texto: '', reemplazar: false };
+  const f = ui.form, pv = ui.preview, niv = niveles(o), arbol = niv.slice(0, -1);
+  const tips = catalogo(o.id, 'tipologia').map(function (t) { return t.nombre; });
+  let h = '<div class="card pad small"><b>Una ubicación por línea</b>, con las columnas <b>' + esc(arbol.concat(['Tipología', 'Recintos']).join('; ')) + '</b>. Puede copiar las columnas desde Excel y pegarlas aquí.' +
+    '<pre class="ej">' + esc(EJEMPLOS[o.tipo] || EJEMPLOS.Otro) + '</pre>' +
+    '<p class="muted" style="margin:10px 0 0">En el último nivel escrito se aceptan rangos: «501-504», «B01-B20», «Andén 1-12». Se puede dejar vacío el final para crear solo los niveles de arriba. ' +
+    'La tipología pone los ' + esc(niv[niv.length - 1].toLowerCase()) + 's de una vez' + (tips.length ? ' (las de este proyecto son: ' + esc(tips.join(', ')) + ')' : '') + '. Los ' + esc(niv[niv.length - 1].toLowerCase()) + 's propios se separan con «|».</p></div>';
+  h += '<div style="margin-top:14px">' + campo('Lista', 'texto', f.texto, { area: true, ph: (EJEMPLOS[o.tipo] || '').split('\n')[0] }) + '</div>';
+  h += opcion(f.reemplazar, 'f-bool', 'reemplazar', null, 'Reemplazar la estructura completa', 'Desactiva lo que no esté en esta lista y reordena según la lista. Las observaciones existentes no se tocan.', true);
+  if (pv) {
+    h += '<div class="card pad" style="margin-top:12px"><b>Revisión</b><ul style="margin:8px 0 0;padding-left:20px">' +
+      '<li>' + plural(pv.nuevas, 'ubicación nueva', 'ubicaciones nuevas') + ' (incluye los niveles intermedios)</li><li>' + plural(pv.actualizadas, 'ubicación actualizada', 'ubicaciones actualizadas') + '</li>' +
+      (f.reemplazar ? '<li>' + plural(pv.desactivadas, 'ubicación se desactiva', 'ubicaciones se desactivan') + '</li>' : '') + '</ul>' +
+      (pv.errores.length ? '<div class="aviso err" style="margin-top:10px"><div><b>Corrija antes de cargar:</b><br>' + pv.errores.slice(0, 8).map(esc).join('<br>') + (pv.errores.length > 8 ? '<br>…y ' + (pv.errores.length - 8) + ' más' : '') + '</div></div>' : '') +
+      (pv.avisos.length ? '<div class="aviso" style="margin-top:10px"><div>' + pv.avisos.slice(0, 5).map(esc).join('<br>') + '</div></div>' : '') + '</div>';
+  }
+  const listo = pv && !pv.errores.length && pv.texto === f.texto && pv.reemplazar === f.reemplazar && (pv.nuevas + pv.actualizadas + pv.desactivadas) > 0;
+  h += '<div class="pie btns"><button class="btn" data-act="est-revisar"' + (ui.guardando ? ' disabled' : '') + '>Revisar</button>' +
+    '<button class="btn pri" data-act="est-cargar"' + (listo && !ui.guardando ? '' : ' disabled') + '>Cargar</button></div>';
+  return barra('Cargar estructura', o.codigo) + '<main class="wrap sin-nav">' + h + '</main>';
+};
+
+VISTAS.ubicacion = function (r) {
+  const x = D.Ubicaciones.get(r.id), o = x ? proyecto(x.proyecto) : null;
+  if (!x || !o) return barra('Ubicación') + '<main class="wrap">' + vacio('No encontrada.') + '</main>';
+  const niv = niveles(o), nomRec = niv[niv.length - 1];
+  const tips = catalogo(o.id, 'tipologia');
+  if (!ui.form) ui.form = { nombre: x.nombre, tipologia: x.tipologia || '', recintos: x.recintos ? x.recintos.split('|') : [], propios: !!x.recintos, activa: x.activa !== 'no', nuevo: '' };
+  const f = ui.form;
+  const tip = tips.filter(function (t) { return t.id === f.tipologia; })[0];
+  const deTip = tip ? tip.valor.split('|').filter(Boolean) : [];
+  const rec = f.propios ? f.recintos : deTip;
+  let h = '<p class="ruta" style="margin:0 0 12px">' + esc(rutaDe(x).slice(0, -1).join(' › ')) + '</p>';
+  h += campo(niv[x.nivel - 1] || 'Nombre', 'nombre', f.nombre);
+  h += '<div class="campo"><span>Tipología</span><div class="chips"><button class="chip' + (!f.tipologia ? ' on' : '') + '" data-act="f-set" data-k="tipologia" data-v="">Sin tipología</button>' + tips.map(function (t) {
+    return '<button class="chip' + (f.tipologia === t.id ? ' on' : '') + '" data-act="f-set" data-k="tipologia" data-v="' + esc(t.id) + '">' + esc(t.nombre) + '</button>';
+  }).join('') + '</div><small>La tipología pone sus ' + esc(nomRec.toLowerCase()) + 's. Se editan en Catálogo del proyecto → Tipologías.</small></div>';
+  h += '<div class="campo"><span>' + esc(nomRec) + 's</span>' +
+    opcion(!f.propios, 'rec-propios', null, '0', 'Los de la tipología', tip ? esc(tip.nombre) + ': si la tipología cambia, esta ubicación también.' : 'Sin tipología: la observación queda en esta ubicación, sin ' + esc(nomRec.toLowerCase()) + '.') +
+    opcion(f.propios, 'rec-propios', null, '1', 'Propios de esta ubicación', 'Para casos distintos, por ejemplo un depto con dos baños o un servicio con recintos especiales.') +
+    '<div class="chips" style="margin-top:6px">' + rec.map(function (n, i) {
+      return f.propios ? '<button class="chip" data-act="rec-quitar" data-v="' + i + '">' + esc(n) + ' <span class="x">✕</span></button>' : '<span class="chip" style="opacity:.8">' + esc(n) + '</span>';
+    }).join('') + '</div>' +
+    (f.propios ? '<div class="edit-in" style="padding:10px 0 0;border:0"><input class="inp" data-f="nuevo" value="' + esc(f.nuevo) + '" placeholder="Agregar ' + esc(nomRec.toLowerCase()) + '"><button class="btn" data-act="rec-agregar">Agregar</button></div>' : '') + '</div>';
+  h += opcion(f.activa, 'f-bool', 'activa', null, 'Activa', 'Si la desactiva, deja de aparecer al capturar. Sus observaciones se mantienen.', true);
+  h += '<div class="pie"><button class="btn pri block" data-act="ubic-guardar"' + (ui.guardando ? ' disabled' : '') + '>Guardar</button></div>';
+  return barra(x.nombre, o.codigo + ' · ' + (niv[x.nivel - 1] || '')) + '<main class="wrap sin-nav">' + h + '</main>';
+};
+
+/* ---------- empresas ---------- */
+
+VISTAS.empresas = function (r) {
+  const o = proyecto(r.id);
+  if (!o) return barra('Empresas') + '<main class="wrap">' + vacio('No disponible.') + '</main>';
+  const adm = administra(o.id), pn = {};
+  catalogo(o.id, 'partida', true).forEach(function (p) { pn[p.id] = p.nombre; });
+  const es = filas('Empresas').filter(function (e) { return e.proyecto === o.id; }).sort(function (a, b) { return (a.activa === 'no') - (b.activa === 'no') || a.nombre.localeCompare(b.nombre, 'es'); });
+  let h = es.length ? '<div class="card"><ul class="lista">' + es.map(function (e) {
+    const ps = lista(e.partidas).map(function (id) { return pn[id]; }).filter(Boolean);
+    const inner = ico('empresa') + '<span class="tx"><b>' + esc(e.nombre) + '</b><span>' + esc(ps.length ? 'Sugerida para ' + ps.join(', ') : 'Sin partidas asociadas') + '</span></span>';
+    return '<li>' + (adm ? '<button class="fila' + (e.activa === 'no' ? ' apagada' : '') + '" data-act="ir" data-p="empresa" data-ref="' + esc(o.id) + '" data-id="' + esc(e.id) + '">' + inner + ico('sig') + '</button>' : '<div class="fila' + (e.activa === 'no' ? ' apagada' : '') + '">' + inner + '</div>') + '</li>';
+  }).join('') + '</ul></div>' : vacio('Sin empresas. Agregue las empresas responsables y las partidas que atiende cada una: así la app sugiere el responsable al capturar.');
+  if (adm) h += '<div class="pie"><button class="btn pri block" data-act="ir" data-p="empresa" data-ref="' + esc(o.id) + '">' + ico('mas') + 'Agregar empresa</button></div>';
+  return barra('Empresas responsables', o.codigo) + '<main class="wrap sin-nav">' + h + '</main>';
+};
+
+VISTAS.empresa = function (r) {
+  const e = r.id ? D.Empresas.get(r.id) : null, o = proyecto(r.ref);
+  if (!ui.form) ui.form = e ? { nombre: e.nombre, rut: e.rut, contacto: e.contacto, correo: e.correo, partidas: lista(e.partidas), activa: e.activa !== 'no' } : { nombre: '', rut: '', contacto: '', correo: '', partidas: [], activa: true };
+  const f = ui.form;
+  let h = campo('Nombre', 'nombre', f.nombre, { ph: 'Cerámicas Ejemplo SpA' }) + campo('RUT', 'rut', f.rut, { ph: '76.123.456-7' }) +
+    campo('Contacto', 'contacto', f.contacto, { ph: 'Nombre de la persona' }) + campo('Correo', 'correo', f.correo, { type: 'email', mode: 'email', help: 'Para enviarle los informes (siempre con confirmación).' });
+  h += '<div class="campo"><span>Partidas que atiende</span><div class="chips">' + catalogo(r.ref, 'partida').map(function (p) {
+    return '<button class="chip' + (f.partidas.indexOf(p.id) >= 0 ? ' on' : '') + '" data-act="f-toggle" data-k="partidas" data-v="' + esc(p.id) + '">' + esc(p.nombre) + '</button>';
+  }).join('') + '</div><small>Al capturar, la app propone esta empresa como responsable de esas partidas.</small></div>';
+  if (e) h += opcion(f.activa, 'f-bool', 'activa', null, 'Empresa activa', 'Si la desactiva, deja de sugerirse. Sus observaciones se mantienen.', true);
+  h += '<div class="pie"><button class="btn pri block" data-act="empresa-guardar"' + (ui.guardando ? ' disabled' : '') + '>' + (e ? 'Guardar cambios' : 'Agregar empresa') + '</button></div>';
+  return barra(e ? 'Editar empresa' : 'Nueva empresa', o ? o.codigo : '') + '<main class="wrap sin-nav">' + h + '</main>';
+};
+
+/* ---------- catálogo (del proyecto o de la Biblioteca GIP) ---------- */
+
+function pestanasCatalogo(amb) {
+  if (esIdProyecto(amb)) return [['partida', 'Partidas'], ['frase', 'Frases tipo'], ['tipologia', 'Tipologías'], ['recepcion', 'Tipos de recepción'], ['plazo', 'Plazos']];
+  if (amb === 'gip') return [['partida', 'Partidas'], ['frase', 'Frases tipo'], ['recepcion', 'Tipos de recepción'], ['plazo', 'Plazos']];
+  return [['niveles', 'Niveles'], ['partida', 'Partidas'], ['frase', 'Frases tipo'], ['tipologia', 'Tipologías'], ['recepcion', 'Tipos de recepción']];
+}
+VISTAS.catalogo = function (r) {
+  const amb = r.id, esProy = esIdProyecto(amb), o = esProy ? proyecto(amb) : null;
+  const puede = esProy ? administra(amb) : esAdminGeneral();
+  const tabs = pestanasCatalogo(amb);
+  if (!ui.catTab || !tabs.some(function (t) { return t[0] === ui.catTab; })) ui.catTab = tabs[0][0];
+  const tab = ui.catTab;
+  let h = '<div class="chips scroll" style="margin-bottom:12px" role="tablist">' + tabs.map(function (t) {
+    return '<button class="chip' + (tab === t[0] ? ' on' : '') + '" role="tab" data-act="cat-tab" data-v="' + t[0] + '">' + t[1] + '</button>';
+  }).join('') + '</div>';
+  const titulo = esProy ? 'Catálogo del proyecto' : 'Biblioteca GIP · ' + nombreAmbito(amb);
+  const sub = esProy ? (o ? o.codigo : '') : (amb === 'gip' ? 'Común a todos los tipos' : 'Plantilla del tipo');
+  if (!esProy) h += '<p class="muted small" style="margin-top:0">Los proyectos nuevos copian la Base GIP más la plantilla de su tipo. Los cambios aquí no afectan a proyectos ya creados.</p>';
+
+  if (tab === 'plazo') {
+    if (!ui.form) { ui.form = {}; catalogo(amb, 'plazo').forEach(function (p) { ui.form[p.nombre] = String(p.valor); }); }
+    h += '<p class="muted small" style="margin-top:0">Plazo que se propone según la severidad. El ITO lo puede cambiar en cada observación.</p>';
+    h += SEVERIDADES.map(function (s) {
+      return campo(s, s, ui.form[s] || '', { type: 'number', mode: 'numeric', dis: !puede, help: 'En horas. ' + (Number(ui.form[s]) > 0 ? '= ' + horas(ui.form[s]) : '') });
+    }).join('');
+    if (puede) h += '<div class="pie"><button class="btn pri block" data-act="plazos-guardar"' + (ui.guardando ? ' disabled' : '') + '>Guardar plazos</button></div>';
+    return barra(titulo, sub) + '<main class="wrap sin-nav">' + h + '</main>';
+  }
+  if (tab === 'niveles') {
+    const x = catalogo(amb, 'niveles')[0];
+    if (!ui.form) ui.form = { niveles: x ? x.valor.split('|') : nivelesBiblioteca(amb.slice(5)) };
+    h += '<p class="muted small" style="margin-top:0">Estructura con que parten los proyectos de este tipo. Cada proyecto la puede renombrar.</p>' + editorNiveles(ui.form.niveles, true);
+    if (puede) h += '<div class="pie"><button class="btn pri block" data-act="niveles-guardar"' + (ui.guardando ? ' disabled' : '') + '>Guardar niveles</button></div>';
+    return barra(titulo, sub) + '<main class="wrap sin-nav">' + h + '</main>';
+  }
+  let items, ctx = '';
+  if (tab === 'frase') {
+    const ps = catalogo(amb, 'partida');
+    if (!ui.catPartida || !ps.some(function (p) { return p.id === ui.catPartida; })) ui.catPartida = ps[0] ? ps[0].id : '';
+    if (!ps.length) h += vacio(amb.indexOf('tipo:') === 0 ? 'Este tipo no agrega partidas propias. Las frases de las partidas comunes están en la Base GIP.' : 'Primero agregue partidas.');
+    else h += '<div class="chips scroll" style="margin-bottom:12px">' + ps.map(function (p) {
+      return '<button class="chip' + (p.id === ui.catPartida ? ' on' : '') + '" data-act="cat-partida" data-v="' + esc(p.id) + '">' + esc(p.nombre) + '</button>';
+    }).join('') + '</div>';
+    items = filas('Catalogos').filter(function (x) { return x.ambito === amb && x.tipo === 'frase' && x.partida === ui.catPartida; }).sort(function (a, b) { return a.orden - b.orden; });
+    ctx = ui.catPartida;
+    if (!ps.length) return barra(titulo, sub) + '<main class="wrap sin-nav">' + h + '</main>';
+  } else {
+    items = catalogo(amb, tab, true);
+  }
+  const act = items.filter(function (x) { return x.activo !== 'no'; }), quit = items.filter(function (x) { return x.activo === 'no'; });
+  const ed = ui.catEdit;
+  const editor = function (id, valor) {
+    return '<div class="edit-in"><input class="inp" data-f="!catNombre" value="' + esc(valor) + '" aria-label="Nombre" autofocus>' +
+      '<button class="btn pri" data-act="cat-ok">Guardar</button>' + (id !== 'nuevo' ? '<button class="btn peligro" data-act="cat-quitar" data-v="' + esc(id) + '">Quitar</button>' : '') + '<button class="btn" data-act="cat-cancelar">Cancelar</button></div>';
+  };
+  h += '<div class="card"><ul class="lista">' + act.map(function (x, i) {
+    if (ed && ed.id === x.id) return '<li>' + editor(x.id, ed.nombre) + '</li>';
+    let sub2 = '';
+    if (tab === 'partida') sub2 = plural(filas('Catalogos').filter(function (f) { return f.ambito === amb && f.tipo === 'frase' && f.partida === x.id && f.activo !== 'no'; }).length, 'frase', 'frases');
+    if (tab === 'tipologia') sub2 = x.valor.split('|').filter(Boolean).join(', ') || 'Sin recintos';
+    const editarAct = tab === 'tipologia' ? 'data-act="ir" data-p="tipologia" data-id="' + esc(x.id) + '"' : 'data-act="cat-editar" data-v="' + esc(x.id) + '"';
+    return '<li class="fila"><span class="tx"><b>' + esc(x.nombre) + '</b>' + (sub2 ? '<span>' + esc(sub2) + '</span>' : '') + '</span>' +
+      (puede ? '<span class="ord"><button class="iconbtn" data-act="cat-mover" data-v="' + esc(x.id) + '" data-d="-1" aria-label="Subir"' + (i === 0 ? ' disabled' : '') + '>' + ico('arriba') + '</button>' +
+        '<button class="iconbtn" data-act="cat-mover" data-v="' + esc(x.id) + '" data-d="1" aria-label="Bajar"' + (i === act.length - 1 ? ' disabled' : '') + '>' + ico('abajo') + '</button>' +
+        '<button class="iconbtn" ' + editarAct + ' aria-label="Editar">' + ico('editar') + '</button></span>' : '') + '</li>';
+  }).join('') + (ed && ed.id === 'nuevo' ? '<li>' + editor('nuevo', ed.nombre) + '</li>' : '') + '</ul>' +
+    (!act.length && !(ed && ed.id === 'nuevo') ? '<div class="pad muted">Sin elementos.</div>' : '') + '</div>';
+  const nombreTab = { partida: 'partida', frase: 'frase', tipologia: 'tipología', recepcion: 'tipo de recepción' }[tab];
+  if (puede && !(ed && ed.id === 'nuevo')) {
+    h += tab === 'tipologia' ? '<button class="btn block" style="margin-top:12px" data-act="ir" data-p="tipologia" data-ref="' + esc(amb) + '">' + ico('mas') + 'Agregar tipología</button>'
+      : '<button class="btn block" style="margin-top:12px" data-act="cat-nuevo" data-v="' + esc(ctx) + '">' + ico('mas') + 'Agregar ' + nombreTab + '</button>';
+  }
+  if (quit.length && puede) {
+    h += '<h2 class="sec">Quitados</h2><div class="card"><ul class="lista">' + quit.map(function (x) {
+      return '<li class="fila apagada"><span class="tx"><b>' + esc(x.nombre) + '</b></span><button class="btn chico" data-act="cat-restaurar" data-v="' + esc(x.id) + '">Restaurar</button></li>';
+    }).join('') + '</ul></div>';
+  }
+  if (puede) h += '<p class="muted small" style="margin-top:16px">Quitar no borra: las observaciones antiguas mantienen su texto.</p>';
+  return barra(titulo, sub) + '<main class="wrap sin-nav">' + h + '</main>';
+};
+
+VISTAS.tipologia = function (r) {
+  const x = r.id ? D.Catalogos.get(r.id) : null, amb = x ? x.ambito : r.ref;
+  const o = esIdProyecto(amb) ? proyecto(amb) : null, nomRec = o ? niveles(o).slice(-1)[0] : 'Recinto';
+  if (!ui.form) ui.form = { nombre: x ? x.nombre : '', recintos: x ? x.valor.split('|').filter(Boolean) : [], nuevo: '' };
+  const f = ui.form;
+  let h = campo('Nombre de la tipología', 'nombre', f.nombre, { ph: 'Depto tipo A, Box de atención, Nave de almacenamiento…' });
+  h += '<div class="campo"><span>' + esc(nomRec) + 's</span><div class="chips">' + f.recintos.map(function (n, i) {
+    return '<button class="chip" data-act="rec-quitar" data-v="' + i + '">' + esc(n) + ' <span class="x">✕</span></button>';
+  }).join('') + '</div><div class="edit-in" style="padding:10px 0 0;border:0"><input class="inp" data-f="nuevo" value="' + esc(f.nuevo) + '" placeholder="Agregar ' + esc(nomRec.toLowerCase()) + '"><button class="btn" data-act="rec-agregar">Agregar</button></div>' +
+    '<small>Toque uno para quitarlo. El orden de la lista es el que se ve al capturar.</small></div>';
+  h += '<div class="pie' + (x ? ' btns' : '') + '">' + (x ? '<button class="btn peligro" data-act="tip-quitar">Quitar</button>' : '') + '<button class="btn pri' + (x ? '' : ' block') + '" data-act="tip-guardar"' + (ui.guardando ? ' disabled' : '') + '>Guardar</button></div>';
+  return barra(x ? 'Tipología' : 'Nueva tipología', o ? o.codigo : nombreAmbito(amb)) + '<main class="wrap sin-nav">' + h + '</main>';
+};
+
+/* ---------- Biblioteca GIP (administrador general) ---------- */
+
+VISTAS.biblioteca = function () {
+  const cuenta = function (amb, t) { return filas('Catalogos').filter(function (c) { return c.ambito === amb && c.tipo === t && c.activo !== 'no'; }).length; };
+  let h = '<p class="muted small" style="margin-top:0">Plantillas con que parten los proyectos nuevos: la Base GIP (común a todos) más la plantilla de su tipo. Cambiarlas no afecta a los proyectos ya creados.</p>';
+  h += '<button class="lib" data-act="ir" data-p="catalogo" data-id="gip"><b>Base GIP</b><span>' + plural(cuenta('gip', 'partida'), 'partida', 'partidas') + ' · ' + plural(cuenta('gip', 'frase'), 'frase', 'frases') + ' · tipos de recepción y plazos</span></button>';
+  h += TIPOS_PROYECTO.map(function (t) {
+    const a = 'tipo:' + t;
+    return '<button class="lib" data-act="ir" data-p="catalogo" data-id="' + esc(a) + '"><b>' + esc(t) + '</b><span>' + esc(nivelesBiblioteca(t).join(' › ')) + '</span><span>' +
+      plural(cuenta(a, 'partida'), 'partida propia', 'partidas propias') + ' · ' + plural(cuenta(a, 'tipologia'), 'tipología', 'tipologías') + '</span></button>';
+  }).join('');
+  return barra('Biblioteca GIP') + '<main class="wrap sin-nav">' + h + '</main>';
+};
+
+/* ---------- ajustes ---------- */
+
+VISTAS.ajustes = function () {
+  const u = yo();
+  const pend = filas('Usuarios').filter(function (x) { return x.estado === 'pendiente'; }).length;
+  const mios = filas('Participantes').filter(function (x) { return x.correo === u.correo && x.estado === 'activo'; });
+  let h = '<h2 class="sec">Mi cuenta</h2><div class="card pad"><b>' + esc(u.nombre || u.correo) + '</b><div class="muted small">' + esc(u.correo) + '</div>' +
+    '<div class="cont">' + (u.perfil !== 'usuario' ? '<span class="pill pri">' + esc(PERFIL_TXT[u.perfil]) + '</span>' : '') +
+    mios.map(function (x) { const p = proyecto(x.proyecto); return p ? '<span class="pill">' + esc(p.codigo + ' · ' + ROL_CORTO[x.rol]) + '</span>' : ''; }).join('') + '</div></div>';
+  h += '<h2 class="sec">Pantalla</h2><div class="seg" role="group" aria-label="Tema"><button class="' + (prefs.tema !== 'oscuro' ? 'on' : '') + '" data-act="tema" data-v="claro">Claro</button><button class="' + (prefs.tema === 'oscuro' ? 'on' : '') + '" data-act="tema" data-v="oscuro">' + ico('tema') + 'Oscuro</button></div>';
+  h += '<h2 class="sec">Datos</h2><div class="card"><ul class="lista">' +
+    '<li><button class="fila" data-act="sync">' + ico('nube') + '<span class="tx"><b>Actualizar ahora</b><span>' + (SY.at ? 'Última actualización: ' + fechaHora(SY.at) : 'Aún no se actualiza') + (SY.err && SY.err !== 'red' ? ' · ' + esc(SY.err) : '') + '</span></span></button></li>' +
+    (S.sesion.planilla && esAdminGeneral() ? '<li><a class="fila" href="' + esc(S.sesion.planilla) + '" target="_blank" rel="noopener">' + ico('planilla') + '<span class="tx"><b>Abrir la planilla de datos</b><span>Google Sheets · solo para mirar</span></span></a></li>' : '') +
+    '</ul></div>';
+  if (DEMO) {
+    h += '<h2 class="sec">Demostración</h2><div class="card"><ul class="lista">' +
+      '<li><button class="fila" data-act="demo-senal">' + ico('nube') + '<span class="tx"><b>Simular sin señal</b><span>' + (ui.sinSenal ? 'Activado: el servidor no responde' : 'Desactivado') + '</span></span><span class="pill ' + (ui.sinSenal ? 'warn' : '') + '">' + (ui.sinSenal ? 'Sí' : 'No') + '</span></button></li>' +
+      '<li><button class="fila" data-act="demo-reiniciar">' + ico('respaldo') + '<span class="tx"><b>Restablecer la demostración</b><span>Vuelve a los datos de ejemplo</span></span></button></li></ul></div>';
+  }
+  if (esAdminGeneral()) {
+    h += '<h2 class="sec">Administración general</h2><div class="card"><ul class="lista">' +
+      fila('ir', 'data-p="personas"', 'personas', 'Personas', 'Cuentas, perfil general, solicitudes y sesiones', pend ? '<span class="badge">' + pend + '</span>' : '') +
+      fila('ir', 'data-p="biblioteca"', 'libro', 'Biblioteca GIP', 'Plantillas por tipo de proyecto') +
+      fila('ir', 'data-p="respaldos"', 'respaldo', 'Respaldos', 'Copias diarias de la planilla y restauración') +
+      '</ul></div>';
+  }
+  h += '<div style="margin-top:24px"><button class="btn peligro block" data-act="salir">' + ico('salir') + 'Cerrar sesión</button></div>';
+  h += '<p class="muted small" style="text-align:center;margin-top:22px">GIP · ITO Recepciones · etapa 1b<br>GIP Gestión Integral de Proyectos</p>';
+  return barra('Ajustes') + '<main class="wrap">' + h + '</main>' + nav('ajustes');
+};
+
+/* ---------- personas (administrador general) ---------- */
+
+VISTAS.personas = function () {
+  const todos = filas('Usuarios'), cuenta = function (e) { return todos.filter(function (u) { return u.estado === e; }).length; };
+  const pend = cuenta('pendiente');
+  if (ui.uFiltro === 'pendiente' && !pend) ui.uFiltro = 'activo';
+  const ls = todos.filter(function (u) { return u.estado === ui.uFiltro; }).sort(function (a, b) { return (a.nombre || a.correo).localeCompare(b.nombre || b.correo, 'es'); });
+  let h = '<div class="seg" role="group">' + (pend ? '<button class="' + (ui.uFiltro === 'pendiente' ? 'on' : '') + '" data-act="u-filtro" data-v="pendiente">Solicitudes <span class="badge">' + pend + '</span></button>' : '') +
+    '<button class="' + (ui.uFiltro === 'activo' ? 'on' : '') + '" data-act="u-filtro" data-v="activo">Activas (' + cuenta('activo') + ')</button>' +
+    '<button class="' + (ui.uFiltro === 'inactivo' ? 'on' : '') + '" data-act="u-filtro" data-v="inactivo">Inactivas (' + cuenta('inactivo') + ')</button></div>';
+  h += ls.length ? '<div class="card"><ul class="lista">' + ls.map(function (u) {
+    const n = filas('Participantes').filter(function (x) { return x.correo === u.correo && x.estado === 'activo'; }).length;
+    return '<li><button class="fila" data-act="ir" data-p="persona" data-id="' + esc(u.correo) + '"><span class="av">' + esc(iniciales(u.nombre || u.correo)) + '</span>' +
+      '<span class="tx"><b>' + esc(u.nombre || u.correo) + '</b><span>' + esc(u.correo) + '</span></span><span class="der">' +
+      (u.estado === 'pendiente' ? '<span class="pill warn">Pidió acceso</span>' : u.perfil !== 'usuario' ? '<span class="pill pri">' + (u.perfil === 'admin' ? 'Admin. general' : 'Lectura general') + '</span>' : '<span class="pill">' + plural(n, 'proyecto', 'proyectos') + '</span>') + '</span></button></li>';
+  }).join('') + '</ul></div>' : vacio('No hay personas en esta lista.');
+  h += '<p class="muted small" style="margin-top:14px">Para dar acceso a un proyecto, el administrador de ese proyecto agrega a la persona en Participantes. Aquí se maneja la cuenta en general.</p>';
+  h += '<div class="pie"><button class="btn pri block" data-act="ir" data-p="persona">' + ico('mas') + 'Agregar persona</button></div>';
+  return barra('Personas') + '<main class="wrap sin-nav">' + h + '</main>';
+};
+
+VISTAS.persona = function (r) {
+  const u = r.id ? usuario(r.id) : null;
+  if (!ui.form) ui.form = u ? { correo: u.correo, nombre: u.nombre, cargo: u.cargo, perfil: u.perfil || 'usuario', estado: u.estado === 'pendiente' ? 'activo' : u.estado } : { correo: '', nombre: '', cargo: '', perfil: 'usuario', estado: 'activo' };
+  const f = ui.form, mismo = u && u.correo === yo().correo;
+  let h = '';
+  if (u && u.estado === 'pendiente') h += '<div class="aviso" style="margin-bottom:14px"><div><b>Pidió acceso.</b> Al guardar queda activa. Luego, el administrador de un proyecto la agrega en Participantes.' + (u.notas ? '<br><span class="small muted">' + esc(u.notas) + '</span>' : '') + '</div></div>';
+  h += u ? '<div class="card pad" style="margin-bottom:14px"><b>' + esc(u.correo) + '</b></div>'
+    : campo('Correo @' + DOMINIO, 'correo', f.correo, { type: 'email', mode: 'email', ph: 'nombre.apellido@' + DOMINIO, cap: 'none' });
+  h += campo('Nombre', 'nombre', f.nombre, { ph: 'Nombre y apellido', help: 'Así aparece como autor de las observaciones y en las firmas del informe.' }) + campo('Cargo', 'cargo', f.cargo, { ph: 'ITO, Jefe de proyecto, Gerente…' });
+  h += '<div class="campo"><span>Perfil general</span>' + ['usuario', 'lectura', 'admin'].map(function (k) { return opcion(f.perfil === k, 'f-set', 'perfil', k, PERFIL_TXT[k], PERFIL_DESC[k], false, mismo); }).join('') + '</div>';
+  if (u) {
+    const ps = filas('Participantes').filter(function (x) { return x.correo === u.correo; });
+    h += '<div class="campo"><span>Proyectos</span>' + (ps.length ? '<div class="card"><ul class="lista">' + ps.map(function (x) {
+      const p = proyecto(x.proyecto);
+      return p ? fila('ir', 'data-p="participantes" data-id="' + esc(p.id) + '"', '', p.codigo + ' · ' + p.nombre, ROL_TXT[x.rol] + (x.estado !== 'activo' ? ' · quitado' : '')) : '';
+    }).join('') + '</ul></div>' : '<div class="nota">No participa en ningún proyecto.</div>') + '</div>';
+  }
+  if (u && !mismo) h += '<div class="campo"><span>Cuenta</span><div class="chips"><button class="chip' + (f.estado === 'activo' ? ' on' : '') + '" data-act="f-set" data-k="estado" data-v="activo">Activa</button><button class="chip' + (f.estado === 'inactivo' ? ' on' : '') + '" data-act="f-set" data-k="estado" data-v="inactivo">Inactiva</button></div><small>Al desactivarla se cierran todas sus sesiones al instante y no entra a ningún proyecto.</small></div>';
+  if (u && u.estado !== 'pendiente') {
+    const ses = ui.sesionesDe && ui.sesionesDe.correo === u.correo ? ui.sesionesDe : null;
+    h += '<div class="campo"><span>Sesiones abiertas</span>';
+    if (!ses) h += '<button class="btn block" data-act="ses-ver" data-v="' + esc(u.correo) + '">' + ico('llave') + 'Ver sesiones abiertas</button>';
+    else if (ses.cargando) h += '<div class="nota">Cargando…</div>';
+    else {
+      h += ses.lista.length ? '<div class="card"><ul class="lista">' + ses.lista.map(function (s) {
+        return '<li class="fila"><span class="tx"><b>' + esc(s.dispositivo || 'Dispositivo') + '</b><span>Desde ' + fechaHora(s.creada) + ' · último uso ' + fechaHora(s.ultimo_uso) + '</span></span></li>';
+      }).join('') + '</ul></div>' : '<div class="nota">No tiene sesiones abiertas.</div>';
+      if (ses.lista.length && !mismo) h += '<button class="btn peligro block" style="margin-top:10px" data-act="ses-cerrar" data-v="' + esc(u.correo) + '">Cerrar todas sus sesiones</button>';
+    }
+    h += '<small>Úselo si alguien pierde el teléfono. Tendrá que volver a ingresar con Google.</small></div>';
+  }
+  h += '<div class="pie"><button class="btn pri block" data-act="persona-guardar"' + (ui.guardando ? ' disabled' : '') + '>' + (u ? (u.estado === 'pendiente' ? 'Dar acceso' : 'Guardar cambios') : 'Agregar persona') + '</button></div>';
+  return barra(u ? (u.nombre || u.correo) : 'Agregar persona', u ? PERFIL_TXT[u.perfil] : '') + '<main class="wrap sin-nav">' + h + '</main>';
+};
+
+/* ---------- respaldos ---------- */
+
+VISTAS.respaldos = function () {
+  const rs = ui.respaldos;
+  if (!rs) setTimeout(cargarRespaldos, 0);
+  let h = '<p class="muted small" style="margin-top:0">Cada día, a las 3:00, se copia la planilla a la carpeta Respaldos de la unidad compartida. Se guardan las últimas 30 copias. Al restaurar, lo que había antes queda como otra copia, así que también se puede deshacer.</p>';
+  h += '<button class="btn block" data-act="respaldar"' + (ui.guardando ? ' disabled' : '') + '>' + ico('respaldo') + 'Crear un respaldo ahora</button>';
+  if (!rs || rs === 'cargando') h += '<div class="nota" style="margin-top:14px">Cargando…</div>';
+  else if (rs.error) h += '<div class="aviso err" style="margin-top:14px">' + esc(rs.error) + '</div>';
+  else if (!rs.length) h += '<div class="nota" style="margin-top:14px">Aún no hay respaldos.</div>';
+  else h += '<div class="card" style="margin-top:14px"><ul class="lista">' + rs.map(function (x) {
+    return '<li class="fila"><span class="tx"><b>' + fechaHora(x.cuando) + '</b><span>' + esc(x.motivo) + (x.por && x.por !== 'activador' ? ' · ' + esc(nombreDe(x.por)) : '') + '</span></span><button class="btn chico" data-act="restaurar" data-v="' + esc(x.archivo) + '" data-w="' + esc(x.cuando) + '">Restaurar</button></li>';
+  }).join('') + '</ul></div>';
+  return barra('Respaldos') + '<main class="wrap sin-nav">' + h + '</main>';
+};
+async function cargarRespaldos() {
+  if (ui.respaldos === 'cargando') return;
+  ui.respaldos = 'cargando'; render();
+  try { const r = await api('respaldos'); ui.respaldos = r.ok ? r.respaldos : { error: r.msg }; }
+  catch (e) { ui.respaldos = { error: 'Sin señal. Los respaldos se consultan con conexión.' }; }
+  render();
+}
+
+/* ================================================================ acciones */
+
+function toast(msg, err) {
+  ui.toast = { msg: msg, err: !!err }; render();
+  clearTimeout(toast.t); toast.t = setTimeout(function () { ui.toast = null; render(); }, err ? 5200 : 3000);
+}
+function confirmar(titulo, texto, si, fn, peligro) { ui.confirm = { titulo: titulo, texto: texto, si: si, fn: fn, peligro: peligro }; render(); }
+function ir(r) {
+  ui.pila.push(r); ui.form = null; ui.preview = null; ui.catEdit = null;
+  try { history.pushState({ n: ui.pila.length }, ''); } catch (e) { /* opcional */ }
+  window.scrollTo(0, 0); render();
+}
+function volver() { if (ui.pila.length > 1) { try { history.back(); } catch (e) { alPopstate(); } } }
+function alPopstate() {
+  if (ui.confirm) { ui.confirm = null; render(); return; }
+  if (ui.pila.length > 1) { ui.pila.pop(); ui.form = null; ui.preview = null; ui.catEdit = null; render(); }
+}
+window.addEventListener('popstate', alPopstate);
+
+function onCampo(el) {
+  const k = el.getAttribute('data-f');
+  if (k === '!buscar') { ui.buscar = el.value; render(); return; }
+  if (k === '!catNombre') { if (ui.catEdit) ui.catEdit.nombre = el.value; return; }
+  if (k === '!nivel') { if (ui.form && ui.form.niveles) ui.form.niveles[Number(el.getAttribute('data-i'))] = el.value; return; }
+  if (ui.form) ui.form[k] = el.value;
+  if (k === 'correo' && ruta().p === 'participante') render();
+}
+
+function act(a, el) {
+  const v = el.getAttribute('data-v'), f = ui.form;
+  switch (a) {
+    case 'atras': volver(); return;
+    case 'ir': {
+      const p = el.getAttribute('data-p');
+      if (p === 'respaldos') ui.respaldos = null;
+      if (p === 'personas') ui.uFiltro = filas('Usuarios').some(function (u) { return u.estado === 'pendiente'; }) ? 'pendiente' : 'activo';
+      if (p === 'catalogo') { ui.catTab = null; ui.catPartida = ''; }
+      ir({ p: p, id: el.getAttribute('data-id') || null, ref: el.getAttribute('data-ref') || null }); return;
+    }
+    case 'raiz': ui.pila = [{ p: v }]; ui.form = null; window.scrollTo(0, 0); break;
+    case 'sync': sincronizar(); return;
+    case 'confirm-no': ui.confirm = null; break;
+    case 'confirm-si': { const fn = ui.confirm && ui.confirm.fn; ui.confirm = null; render(); if (fn) fn(); return; }
+    case 'tema': prefs.tema = v; guardarPrefs(); if (v === 'oscuro') document.documentElement.setAttribute('data-tema', 'oscuro'); else document.documentElement.removeAttribute('data-tema'); break;
+    case 'ver-cerrados': ui.verCerrados = !ui.verCerrados; break;
+    case 'ver-inactivas': ui.verInactivas = !ui.verInactivas; break;
+    case 'ver-quitados': ui.verQuitados = !ui.verQuitados; break;
+    case 'salir': confirmar('¿Cerrar sesión?', 'Se borrarán de este teléfono los datos descargados. Para volver a entrar necesitará señal.', 'Cerrar sesión', cerrarSesion, true); return;
+    case 'solicitar': solicitarAcceso(); return;
+    case 'ingreso-otra': ui.ingreso = {}; break;
+    case 'demo-entrar': entrar({ demo_correo: v }); return;
+    case 'demo-senal': ui.sinSenal = !ui.sinSenal; toast(ui.sinSenal ? 'Simulando sin señal: nada llega al servidor.' : 'Señal de vuelta.'); if (!ui.sinSenal) sincronizar(); return;
+    case 'demo-reiniciar': confirmar('¿Restablecer la demostración?', 'Se vuelve a los datos de ejemplo y se cierra la sesión.', 'Restablecer', async function () { await Demo.reiniciar(); await salirLocal(); toast('Demostración restablecida.'); }, true); return;
+    /* formularios */
+    case 'f-set': f[el.getAttribute('data-k')] = v; break;
+    case 'f-bool': f[el.getAttribute('data-k')] = !f[el.getAttribute('data-k')]; break;
+    case 'f-toggle': { const k = el.getAttribute('data-k'), i = f[k].indexOf(v); if (i >= 0) f[k].splice(i, 1); else f[k].push(v); break; }
+    case 'niv-agregar': if (f.niveles.length < 4) f.niveles.splice(f.niveles.length - 1, 0, ''); break;
+    case 'niv-quitar': if (f.niveles.length > 2) f.niveles.splice(Number(v), 1); break;
+    /* nuevo proyecto */
+    case 'np-tipo': f.tipo = v; f.niveles = nivelesBiblioteca(v); break;
+    case 'np-sig': if (validarPaso()) { f.paso++; window.scrollTo(0, 0); } break;
+    case 'np-ant': f.paso--; window.scrollTo(0, 0); break;
+    case 'np-crear': crearProyecto(); return;
+    case 'proyecto-guardar': guardarProyecto(); return;
+    /* participantes */
+    case 'par-guardar': guardarParticipante('activo'); return;
+    case 'par-quitar': confirmar('¿Quitar del proyecto?', 'Pierde el acceso a este proyecto al instante. Lo que ya registró queda firmado con su nombre.', 'Quitar', function () { guardarParticipante('inactivo'); }, true); return;
+    /* personas */
+    case 'persona-guardar': guardarPersona(); return;
+    case 'u-filtro': ui.uFiltro = v; break;
+    case 'ses-ver': verSesiones(v); return;
+    case 'ses-cerrar': confirmar('¿Cerrar todas sus sesiones?', 'Tendrá que volver a ingresar con Google en todos sus dispositivos.', 'Cerrar sesiones', function () {
+      guardar('sesiones_revocar', { correo: v }, 'Sesiones cerradas.', function () { ui.sesionesDe = null; verSesiones(v); });
+    }, true); return;
+    case 'empresa-guardar': guardarEmpresa(); return;
+    /* estructura */
+    case 'est-revisar': revisarEstructura(); return;
+    case 'est-cargar': cargarEstructura(); return;
+    case 'rec-propios': f.propios = v === '1'; if (f.propios && !f.recintos.length) { const t = D.Catalogos.get(f.tipologia); f.recintos = t ? t.valor.split('|').filter(Boolean) : []; } break;
+    case 'rec-quitar': f.recintos.splice(Number(v), 1); break;
+    case 'rec-agregar': { const n = String(f.nuevo || '').trim().replace(/\|/g, ''); if (n && !f.recintos.some(function (x) { return norm(x) === norm(n); })) f.recintos.push(n); f.nuevo = ''; break; }
+    case 'ubic-guardar': guardarUbicacion(); return;
+    /* catálogos */
+    case 'cat-tab': ui.catTab = v; ui.catEdit = null; ui.form = null; break;
+    case 'cat-partida': ui.catPartida = v; ui.catEdit = null; break;
+    case 'cat-nuevo': ui.catEdit = { id: 'nuevo', nombre: '' }; break;
+    case 'cat-editar': ui.catEdit = { id: v, nombre: (D.Catalogos.get(v) || {}).nombre || '' }; break;
+    case 'cat-cancelar': ui.catEdit = null; break;
+    case 'cat-ok': guardarCatalogo(); return;
+    case 'cat-quitar': catCambiar(v, { activo: 'no' }, 'Quitado del catálogo.'); return;
+    case 'cat-restaurar': catCambiar(v, { activo: 'si' }, 'Restaurado.'); return;
+    case 'cat-mover': moverCatalogo(v, Number(el.getAttribute('data-d'))); return;
+    case 'plazos-guardar': guardarPlazos(); return;
+    case 'niveles-guardar': guardarNivelesTipo(); return;
+    case 'tip-guardar': guardarTipologia(); return;
+    case 'tip-quitar': catCambiar(ruta().id, { activo: 'no' }, 'Tipología quitada.', volver); return;
+    /* respaldos */
+    case 'respaldar': guardar('respaldar', {}, 'Respaldo creado.', function () { ui.respaldos = null; }); return;
+    case 'restaurar': confirmar('¿Volver a esta copia?', 'Se restaura la copia del ' + fechaHora(el.getAttribute('data-w')) + '. Lo que hay ahora queda guardado como otra copia. Todos los teléfonos recargarán los datos.', 'Restaurar', function () {
+      guardar('restaurar', { archivo: v }, 'Listo: los datos volvieron a esa copia.', function () { ui.respaldos = null; });
+    }, true); return;
+    default: return;
+  }
+  render();
+}
+
+/* ---------- guardar formularios ---------- */
+
+function codigoNormal(s) { return claveTexto(s).toUpperCase().replace(/\s+/g, '-').replace(/[^A-Z0-9-]/g, ''); }
+function nivelesLimpios(l) { return l.map(function (x) { return String(x || '').trim().replace(/\|/g, ''); }); }
+function validarPaso() {
+  const f = ui.form;
+  if (f.paso === 1) {
+    const c = codigoNormal(f.codigo);
+    if (!/^[A-Z0-9][A-Z0-9-]{1,13}$/.test(c)) { toast('El código debe tener de 2 a 14 letras, números o guiones. Por ejemplo: CM-CORD.', true); return false; }
+    if (filas('Proyectos').some(function (p) { return p.codigo === c; })) { toast('Ya existe un proyecto con el código ' + c + '.', true); return false; }
+    if (!String(f.nombre || '').trim()) { toast('Falta el nombre del proyecto.', true); return false; }
+    if (!f.tipo) { toast('Elija el tipo de proyecto.', true); return false; }
+    if (f.inicio && f.termino && f.termino < f.inicio) { toast('El término no puede ser antes del inicio.', true); return false; }
+  }
+  if (f.paso === 2 && nivelesLimpios(f.niveles).some(function (x) { return !x; })) { toast('Ponga nombre a todos los niveles.', true); return false; }
+  return true;
+}
+function crearProyecto() {
+  const f = ui.form, id = f.id || (f.id = uuid());
+  let correo = f.adminModo === 'yo' ? yo().correo : String(f.adminCorreo || '').trim().toLowerCase();
+  if (correo && correo.indexOf('@') < 0) correo += '@' + DOMINIO;
+  if (!new RegExp('^[^@\\s]+@' + DOMINIO.replace('.', '\\.') + '$').test(correo)) { toast('El administrador del proyecto debe tener correo @' + DOMINIO + '.', true); return; }
+  guardar('proyecto_crear', {
+    proyecto: { id: id, codigo: f.codigo, nombre: f.nombre, tipo: f.tipo, niveles: nivelesLimpios(f.niveles), mandante: f.mandante, contratista: f.contratista, direccion: f.direccion, comuna: f.comuna, inicio: f.inicio, termino: f.termino },
+    admin: { correo: correo, nombre: f.adminModo === 'yo' ? '' : f.adminNombre }, avisar: f.adminModo === 'otro' && f.avisar
+  }, 'Proyecto creado.', function () { ui.pila.pop(); ui.form = null; ui.pila.push({ p: 'proyecto', id: id }); });
+}
+function guardarProyecto() {
+  const f = ui.form, id = ruta().id;
+  if (!String(f.nombre || '').trim()) { toast('Falta el nombre del proyecto.', true); return; }
+  if (nivelesLimpios(f.niveles).some(function (x) { return !x; })) { toast('Ponga nombre a todos los niveles.', true); return; }
+  guardar('proyecto_guardar', { proyecto: { id: id, nombre: f.nombre, mandante: f.mandante, contratista: f.contratista, direccion: f.direccion, comuna: f.comuna, inicio: f.inicio, termino: f.termino, estado: f.estado, niveles: nivelesLimpios(f.niveles) } }, 'Proyecto guardado.', volver);
+}
+function guardarParticipante(estado) {
+  const f = ui.form, r = ruta();
+  let correo = r.ref || String(f.correo || '').trim().toLowerCase();
+  if (correo && correo.indexOf('@') < 0) correo += '@' + DOMINIO;
+  if (!new RegExp('^[^@\\s]+@' + DOMINIO.replace('.', '\\.') + '$').test(correo)) { toast('El correo debe terminar en @' + DOMINIO + '.', true); return; }
+  const ya = participantesDe(r.id).filter(function (x) { return x.correo === correo; })[0];
+  if (!r.ref && ya && ya.estado === 'activo') { toast('Esa persona ya participa en el proyecto.', true); return; }
+  const msg = estado === 'inactivo' ? 'Quitado del proyecto.' : (ya && ya.estado === 'activo' ? 'Perfil actualizado.' : 'Listo: ya puede entrar al proyecto.');
+  guardar('participante_guardar', { participante: { proyecto: r.id, correo: correo, nombre: f.nombre, rol: f.rol, estado: estado }, avisar: estado === 'activo' && !!f.avisar }, msg, volver);
+}
+function guardarPersona() {
+  const f = ui.form, r = ruta();
+  let correo = r.id || String(f.correo || '').trim().toLowerCase();
+  if (correo && correo.indexOf('@') < 0) correo += '@' + DOMINIO;
+  if (!new RegExp('^[^@\\s]+@' + DOMINIO.replace('.', '\\.') + '$').test(correo)) { toast('El correo debe terminar en @' + DOMINIO + '.', true); return; }
+  if (!r.id && usuario(correo)) { toast('Esa persona ya está en la lista.', true); return; }
+  const pend = r.id && (usuario(r.id) || {}).estado === 'pendiente';
+  guardar('usuario_guardar', { usuario: { correo: correo, nombre: f.nombre, cargo: f.cargo, perfil: f.perfil, estado: f.estado } }, pend ? 'Listo: cuenta activa.' : 'Persona guardada.', volver);
+}
+async function verSesiones(correo) {
+  ui.sesionesDe = { correo: correo, cargando: true }; render();
+  try { const r = await api('sesiones', { correo: correo }); ui.sesionesDe = { correo: correo, lista: r.ok ? r.sesiones : [] }; if (!r.ok) toast(r.msg, true); }
+  catch (e) { ui.sesionesDe = null; toast('Sin señal.', true); }
+  render();
+}
+function guardarEmpresa() {
+  const f = ui.form, r = ruta();
+  if (!String(f.nombre || '').trim()) { toast('Falta el nombre de la empresa.', true); return; }
+  guardar('empresa_guardar', { empresa: { id: r.id || uuid(), proyecto: r.ref, nombre: f.nombre, rut: f.rut, contacto: f.contacto, correo: f.correo, partidas: f.partidas, activa: f.activa ? 'si' : 'no' } }, 'Empresa guardada.', volver);
+}
+async function revisarEstructura() {
+  const f = ui.form, pid = ruta().id;
+  if (!String(f.texto || '').trim()) { toast('Pegue la lista primero.', true); return; }
+  ui.guardando = true; render();
+  try {
+    const r = await api('ubicaciones_cargar', { proyecto: pid, texto: f.texto, reemplazar: !!f.reemplazar, probar: true });
+    if (r.ok) ui.preview = Object.assign({ texto: f.texto, reemplazar: !!f.reemplazar }, r);
+    else toast(r.msg, true);
+  } catch (e) { toast('Sin señal. La carga de estructura necesita conexión.', true); }
+  ui.guardando = false; render();
+}
+function cargarEstructura() {
+  const f = ui.form, pid = ruta().id;
+  guardar('ubicaciones_cargar', { proyecto: pid, texto: f.texto, reemplazar: !!f.reemplazar }, null, function (r) {
+    toast('Listo: ' + plural(r.nuevas, 'nueva', 'nuevas') + ', ' + plural(r.actualizadas, 'actualizada', 'actualizadas') + (r.desactivadas ? ', ' + plural(r.desactivadas, 'desactivada', 'desactivadas') : '') + '.');
+    volver();
+  });
+}
+function guardarUbicacion() {
+  const f = ui.form;
+  if (!String(f.nombre || '').trim()) { toast('Falta el nombre.', true); return; }
+  guardar('ubicacion_guardar', { ubicacion: { id: ruta().id, nombre: f.nombre, tipologia: f.tipologia, recintos: f.propios ? f.recintos.join('|') : '', activa: f.activa ? 'si' : 'no' } }, 'Ubicación guardada.', volver);
+}
+function grupoCatalogo(x) {
+  return filas('Catalogos').filter(function (y) { return y.ambito === x.ambito && y.tipo === x.tipo && y.activo !== 'no' && (x.tipo !== 'frase' || y.partida === x.partida); })
+    .sort(function (a, b) { return (a.orden - b.orden) || a.nombre.localeCompare(b.nombre, 'es'); });
+}
+function guardarCatalogo() {
+  const ed = ui.catEdit, nombre = String(ed && ed.nombre || '').trim(), amb = ruta().id, tab = ui.catTab;
+  if (!nombre) { toast('Escriba el nombre.', true); return; }
+  if (ed.id === 'nuevo') {
+    const muestra = { ambito: amb, tipo: tab, partida: tab === 'frase' ? ui.catPartida : '' };
+    const mismos = grupoCatalogo(muestra);
+    if (mismos.some(function (x) { return norm(x.nombre) === norm(nombre); })) { toast('Ya existe «' + nombre + '».', true); return; }
+    let orden = mismos.reduce(function (m, x) { return Math.max(m, Number(x.orden) < 9000 ? Number(x.orden) || 0 : m); }, 0) + 10;
+    const item = { id: uuid(), ambito: amb, tipo: tab, nombre: nombre, partida: muestra.partida, valor: '', orden: orden, activo: 'si' };
+    guardar('catalogo_guardar', { items: [item] }, 'Agregado.', function () { ui.catEdit = null; });
+  } else catCambiar(ed.id, { nombre: nombre }, 'Guardado.');
+}
+function catCambiar(id, cambio, msg, despues) {
+  const x = D.Catalogos.get(id); if (!x) return;
+  guardar('catalogo_guardar', { items: [Object.assign({}, x, cambio)] }, msg, function () { ui.catEdit = null; if (despues) despues(); });
+}
+function moverCatalogo(id, d) {
+  const x = D.Catalogos.get(id); if (!x) return;
+  const grupo = grupoCatalogo(x);
+  const i = grupo.findIndex(function (y) { return y.id === id; }), j = i + d;
+  if (j < 0 || j >= grupo.length) return;
+  const nuevos = grupo.slice(); nuevos.splice(i, 1); nuevos.splice(j, 0, x);
+  const cambios = nuevos.map(function (y, k) { return Object.assign({}, y, { orden: y.orden >= 9000 ? y.orden : (k + 1) * 10 }); }).filter(function (y) { return Number(D.Catalogos.get(y.id).orden) !== y.orden; });
+  cambios.forEach(function (y) { D.Catalogos.set(y.id, y); });
+  render();
+  if (cambios.length) guardar('catalogo_guardar', { items: cambios }, null);
+}
+function guardarPlazos() {
+  const f = ui.form, amb = ruta().id, items = [];
+  for (const s of SEVERIDADES) {
+    const h = Number(f[s]);
+    if (!(h > 0)) { toast('El plazo de «' + s + '» debe ser un número de horas mayor que cero.', true); return; }
+    const x = catalogo(amb, 'plazo').filter(function (p) { return p.nombre === s; })[0];
+    items.push(x ? Object.assign({}, x, { valor: String(h) }) : { id: uuid(), ambito: amb, tipo: 'plazo', nombre: s, partida: '', valor: String(h), orden: (SEVERIDADES.indexOf(s) + 1) * 10, activo: 'si' });
+  }
+  guardar('catalogo_guardar', { items: items }, 'Plazos guardados.');
+}
+function guardarNivelesTipo() {
+  const amb = ruta().id, l = nivelesLimpios(ui.form.niveles);
+  if (l.some(function (x) { return !x; })) { toast('Ponga nombre a todos los niveles.', true); return; }
+  const x = catalogo(amb, 'niveles')[0];
+  const item = x ? Object.assign({}, x, { valor: l.join('|') }) : { id: uuid(), ambito: amb, tipo: 'niveles', nombre: amb.slice(5), partida: '', valor: l.join('|'), orden: 10, activo: 'si' };
+  guardar('catalogo_guardar', { items: [item] }, 'Niveles guardados.');
+}
+function guardarTipologia() {
+  const f = ui.form, r = ruta(), x = r.id ? D.Catalogos.get(r.id) : null, amb = x ? x.ambito : r.ref;
+  const nombre = String(f.nombre || '').trim();
+  if (!nombre) { toast('Falta el nombre de la tipología.', true); return; }
+  if (catalogo(amb, 'tipologia').some(function (t) { return t.id !== (x && x.id) && norm(t.nombre) === norm(nombre); })) { toast('Ya existe «' + nombre + '».', true); return; }
+  const orden = x ? x.orden : catalogo(amb, 'tipologia').reduce(function (m, t) { return Math.max(m, t.orden || 0); }, 0) + 10;
+  const item = Object.assign({}, x || { id: uuid(), ambito: amb, tipo: 'tipologia', partida: '', activo: 'si', orden: orden }, { nombre: nombre, valor: f.recintos.join('|') });
+  guardar('catalogo_guardar', { items: [item] }, 'Tipología guardada.', volver);
+}
+
+/* ================================================================ dibujo de la página */
+
+/* Aplica el HTML nuevo sobre la página sin reemplazarla entera: no se pierde el foco ni lo que se está escribiendo. */
+function morphNode(a, b) {
+  if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName || (a.nodeType === 1 && (a.getAttribute('data-k') || '') !== (b.getAttribute('data-k') || ''))) { a.replaceWith(b); return; }
+  if (a.nodeType !== 1) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
+  if (a.hasAttribute('data-keep') && b.hasAttribute('data-keep')) return;
+  for (let i = a.attributes.length - 1; i >= 0; i--) { const n = a.attributes[i].name; if (!b.hasAttribute(n) && n !== 'data-listo') a.removeAttribute(n); }
+  for (let k = 0; k < b.attributes.length; k++) { const at = b.attributes[k]; if (a.getAttribute(at.name) !== at.value) a.setAttribute(at.name, at.value); }
+  if (a.nodeName === 'TEXTAREA') { if (a !== document.activeElement && a.value !== b.textContent) a.value = b.textContent; return; }
+  morphChildren(a, b);
+  if (a.nodeName === 'INPUT') {
+    if (a.type === 'checkbox' || a.type === 'radio') a.checked = b.hasAttribute('checked');
+    else { const v = b.getAttribute('value') || ''; if (a !== document.activeElement && a.value !== v) a.value = v; }
+    a.disabled = b.hasAttribute('disabled');
+  }
+  if (a.nodeName === 'BUTTON') a.disabled = b.hasAttribute('disabled');
+}
+function morphChildren(a, b) {
+  const bn = Array.from(b.childNodes);
+  for (let i = 0; i < bn.length; i++) {
+    const x = a.childNodes[i];
+    if (!x) a.appendChild(bn[i]); else morphNode(x, bn[i]);
+  }
+  while (a.childNodes.length > bn.length) a.removeChild(a.lastChild);
+}
+let renderPend = false;
+function render() {
+  const tpl = document.createElement('template');
+  tpl.innerHTML = view();
+  if (!app.firstChild) app.appendChild(tpl.content); else morphChildren(app, tpl.content);
+  if (!S.sesion && !DEMO && S.cargado) prepararGoogle();
+  const af = app.querySelector('[autofocus]');
+  if (af && document.activeElement !== af && !renderPend) { renderPend = true; setTimeout(function () { renderPend = false; if (document.body.contains(af)) af.focus(); }, 0); }
+}
+
+app.addEventListener('click', function (e) {
+  const el = e.target.closest('[data-act]');
+  if (!el || !app.contains(el) || el.disabled) return;
+  if (el.classList.contains('velo') && e.target.closest('[data-stop]')) return;
+  if (el.tagName === 'A') e.preventDefault();
+  act(el.getAttribute('data-act'), el);
+});
+app.addEventListener('input', function (e) { const el = e.target; if (el.hasAttribute && el.hasAttribute('data-f')) onCampo(el); });
+app.addEventListener('keydown', function (e) {
+  if (e.key !== 'Enter' || !e.target.hasAttribute || !e.target.hasAttribute('data-f')) return;
+  const k = e.target.getAttribute('data-f');
+  if (k === '!catNombre') { e.preventDefault(); guardarCatalogo(); }
+  if (k === 'nuevo') { e.preventDefault(); act('rec-agregar', e.target); }
+});
+
+/* ================================================================ modo demostración: un servidor de mentira dentro de la página */
+
+const Demo = (function () {
+  const PERSONAS = [
+    { correo: 'ana.rojas@gip.cl', nombre: 'Ana Rojas', desc: 'Administradora general (ficticia)' },
+    { correo: 'marcela.diaz@gip.cl', nombre: 'Marcela Díaz', desc: 'Administra ED-VITA y CD-NORTE (ficticia)' },
+    { correo: 'rodrigo.fuentes@gip.cl', nombre: 'Rodrigo Fuentes', desc: 'Administra CM-CORD y OF-ORIENTE; ITO en ED-VITA (ficticio)' },
+    { correo: 'pedro.soto@gip.cl', nombre: 'Pedro Soto', desc: 'ITO residente en ED-VITA y CD-NORTE (ficticio)' },
+    { correo: 'carla.munoz@gip.cl', nombre: 'Carla Muñoz', desc: 'Lectura en todos los proyectos (ficticia)' },
+    { correo: 'diego.vera@gip.cl', nombre: 'Diego Vera', desc: '@gip.cl sin alta: puede pedir acceso (ficticio)' },
+    { correo: 'contacto@gmail.com', nombre: 'Cuenta Gmail', desc: 'No es @gip.cl: se rechaza' }
+  ];
+  const NOMBRES = Object.keys(TABLAS);
+  let E = null, V = null;
+
+  function semilla() {
+    E = { V: 0, EPOCA: uuid().slice(0, 8), t: {}, sesiones: [], registro: [], respaldos: [] };
+    NOMBRES.forEach(function (n) { E.t[n] = []; });
+    V = 1;
+    const ana = 'ana.rojas@gip.cl';
+    put('Usuarios', [
+      { correo: ana, nombre: 'Ana Rojas', cargo: 'Jefa de ITO', perfil: 'admin', estado: 'activo', notas: '' },
+      { correo: 'marcela.diaz@gip.cl', nombre: 'Marcela Díaz', cargo: 'Jefa de proyecto', perfil: 'usuario', estado: 'activo', notas: '' },
+      { correo: 'rodrigo.fuentes@gip.cl', nombre: 'Rodrigo Fuentes', cargo: 'Jefe de proyecto', perfil: 'usuario', estado: 'activo', notas: '' },
+      { correo: 'pedro.soto@gip.cl', nombre: 'Pedro Soto', cargo: 'ITO residente', perfil: 'usuario', estado: 'activo', notas: '' },
+      { correo: 'valentina.rios@gip.cl', nombre: 'Valentina Ríos', cargo: 'ITO residente', perfil: 'usuario', estado: 'activo', notas: '' },
+      { correo: 'carla.munoz@gip.cl', nombre: 'Carla Muñoz', cargo: 'Gerencia', perfil: 'lectura', estado: 'activo', notas: '' }
+    ], ana);
+    put('Catalogos', filasBiblioteca(uuid), ana);
+    const P = [
+      { codigo: 'ED-VITA', nombre: 'Edificio Vita', tipo: 'Habitacional', mandante: 'Inmobiliaria Ejemplo SpA', contratista: 'Constructora Demo Ltda.', direccion: 'Av. Ejemplo 1234', comuna: 'Ñuñoa', inicio: '2026-03-02', termino: '2027-06-30',
+        equipo: [['marcela.diaz@gip.cl', 'admin'], ['pedro.soto@gip.cl', 'ito'], ['rodrigo.fuentes@gip.cl', 'ito']],
+        lista: 'Torre A;1;Hall;Área común;Hall de acceso|Conserjería|Ascensores|Sala multiuso\nTorre A;2;201-204;Depto\nTorre A;3;301-304;Depto\nTorre A;4;401-404;Depto\nTorre A;5;501-504;Depto\nTorre A;6;601-604;Depto\nSubterráneo;-1;B01-B12;Bodega\nSubterráneo;-1;E01-E12;Estacionamiento',
+        empresas: [['Cerámicas Ejemplo SpA', ['Cerámicos y porcelanatos']], ['Pinturas Ejemplo Ltda.', ['Pinturas', 'Cielos y tabiques']], ['Ventanas Ejemplo SpA', ['Ventanas y aluminios']], ['Constructora Demo Ltda.', []]] },
+      { codigo: 'OF-ORIENTE', nombre: 'Habilitación Oficinas Oriente', tipo: 'Oficinas y habilitaciones', mandante: 'Rentas Ejemplo SpA', contratista: 'Habilitaciones Demo SpA', direccion: 'Av. Ejemplo 4500', comuna: 'Las Condes', inicio: '2026-09-01', termino: '2027-02-28',
+        equipo: [['rodrigo.fuentes@gip.cl', 'admin'], ['valentina.rios@gip.cl', 'ito']],
+        lista: 'Torre Oriente;8;Zona Norte;Planta de oficinas\nTorre Oriente;8;Zona Sur;Planta de oficinas\nTorre Oriente;8;Núcleo;Núcleo\nTorre Oriente;9;Zona Norte;Planta de oficinas\nTorre Oriente;9;Zona Sur;Planta de oficinas\nTorre Oriente;9;Núcleo;Núcleo',
+        empresas: [['Habilitaciones Demo SpA', []], ['Vidrios Ejemplo SpA', ['Tabiquería vidriada']]] },
+      { codigo: 'CM-CORD', nombre: 'Centro Médico Cordillera', tipo: 'Salud', mandante: 'Salud Ejemplo SpA', contratista: 'Constructora Demo Ltda.', direccion: 'Calle Ejemplo 800', comuna: 'Providencia', inicio: '2025-11-03', termino: '2027-04-30',
+        equipo: [['rodrigo.fuentes@gip.cl', 'admin'], ['valentina.rios@gip.cl', 'ito']],
+        lista: 'Edificio A;1;Urgencia;Urgencia\nEdificio A;1;Imagenología;Imagenología\nEdificio A;2;Pabellones;Pabellones;Pabellón 1|Pabellón 2|Pabellón 3|Lavado quirúrgico|Recuperación|Bodega estéril\nEdificio A;3;Hospitalización;Hospitalización\nEdificio B;1;Consultas;Consultas',
+        empresas: [['Gases Clínicos Ejemplo SpA', ['Gases clínicos']], ['Clima Ejemplo Ltda.', ['Clima y presión de salas', 'Climatización y ventilación']]] },
+      { codigo: 'CD-NORTE', nombre: 'Centro de Distribución Norte', tipo: 'Industrial y logística', mandante: 'Logística Ejemplo SpA', contratista: 'Montajes Demo Ltda.', direccion: 'Camino Ejemplo 2100', comuna: 'Quilicura', inicio: '2026-01-12', termino: '2026-12-18',
+        equipo: [['marcela.diaz@gip.cl', 'admin'], ['pedro.soto@gip.cl', 'ito']],
+        lista: 'Nave 1;Zona de almacenaje;Nave de almacenamiento\nNave 1;Andén 1-12\nNave 1;Oficinas;Oficinas y servicios\nExteriores;Patio de maniobras;Exteriores\nExteriores;Portería',
+        empresas: [['Montajes Demo Ltda.', ['Estructura metálica', 'Cubierta y revestimientos']], ['Pavimentos Ejemplo SpA', ['Pavimento industrial']]] }
+    ];
+    const lib = E.t.Catalogos.slice();
+    P.forEach(function (p) {
+      const id = uuid();
+      const niv = BIBLIOTECA.tipos[p.tipo].niveles;
+      put('Proyectos', [{ id: id, codigo: p.codigo, nombre: p.nombre, tipo: p.tipo, niveles: niv.join('|'), mandante: p.mandante, contratista: p.contratista, direccion: p.direccion, comuna: p.comuna, inicio: p.inicio, termino: p.termino, estado: 'activo', carpeta_fotos: '', carpeta_informes: '', n_obs: 0, n_inf: 0, n_vis: 0 }], ana);
+      const cat = put('Catalogos', copiarCatalogo(lib.filter(function (c) { return c.ambito === 'gip' || c.ambito === 'tipo:' + p.tipo; }), id, uuid), ana);
+      put('Participantes', p.equipo.map(function (e) { return { id: uuid(), proyecto: id, correo: e[0], rol: e[1], estado: 'activo' }; }), ana);
+      cargarLista(id, niv.slice(0, -1), p.lista, false, ana);
+      const pid = {};
+      cat.filter(function (c) { return c.tipo === 'partida'; }).forEach(function (c) { pid[c.nombre] = c.id; });
+      put('Empresas', p.empresas.map(function (e) { return { id: uuid(), proyecto: id, nombre: e[0], rut: '', contacto: '', correo: '', partidas: e[1].map(function (n) { return pid[n]; }).filter(Boolean).join(', '), activa: 'si' }; }), ana);
+    });
+    E.t.Usuarios.push({ correo: 'javiera.perez@gip.cl', nombre: 'Javiera Pérez', cargo: '', perfil: 'usuario', estado: 'pendiente', notas: 'Solicitó acceso (ejemplo)', creado_por: 'javiera.perez@gip.cl', creado_en: isoLocal(), modificado_por: 'javiera.perez@gip.cl', modificado_en: isoLocal(), v: 1 });
+    E.respaldos.push({ cuando: isoLocal(new Date(Date.now() - 864e5)), archivo: 'demo-' + uuid(), motivo: 'diario', por: 'activador', copia: JSON.stringify(E.t) });
+    E.V = V; V = null;
+  }
+  async function cargar() { if (E) return; E = await idb.get('kv', 'demo-servidor'); if (!E) { semilla(); await guardarE(); } }
+  function guardarE() { return idb.put('kv', E, 'demo-servidor'); }
+  async function reiniciar() { E = null; await idb.put('kv', null, 'demo-servidor'); }
+
+  function fallar(msg, extra) { const e = new Error(msg); e.usuario = true; e.extra = extra; throw e; }
+  function ver() { if (V == null) V = E.V + 1; return V; }
+  function put(n, objs, quien) {
+    const k = TABLAS[n], v = ver(), ahora = isoLocal(), out = [];
+    const idx = {};
+    E.t[n].forEach(function (x, i) { idx[x[k]] = i; });
+    objs.forEach(function (o) {
+      const i = idx[o[k]];
+      let f;
+      if (i != null) { f = Object.assign({}, E.t[n][i], o, { modificado_por: quien, modificado_en: ahora, v: v }); E.t[n][i] = f; }
+      else { f = Object.assign({}, o, { creado_por: quien, creado_en: ahora, modificado_por: quien, modificado_en: ahora, v: v }); idx[o[k]] = E.t[n].length; E.t[n].push(f); }
+      out.push(JSON.parse(JSON.stringify(f)));
+    });
+    return out;
+  }
+  function buscar(n, id) { return E.t[n].filter(function (x) { return x[TABLAS[n]] === id; })[0] || null; }
+  function usuarioD(c) { return buscar('Usuarios', c); }
+  function reg(c, a, ent, id, det) { E.registro.push([isoLocal(), c, a, ent, id, det]); }
+  function publico(x, q) { if (q.perfil === 'admin') return x; if (x.estado === 'pendiente') return null; return { correo: x.correo, nombre: x.nombre, cargo: x.cargo, perfil: x.perfil, estado: x.estado, v: x.v }; }
+  function rol(u, pid) {
+    if (u.perfil === 'admin') return 'admin';
+    const p = E.t.Participantes.filter(function (x) { return x.proyecto === pid && x.correo === u.correo && x.estado === 'activo'; })[0];
+    return p ? p.rol : (u.perfil === 'lectura' ? 'lectura' : null);
+  }
+  function exigir(u, pid, roles) { const r = rol(u, pid); if (roles.indexOf(r) < 0) fallar(r ? 'Su perfil en este proyecto no permite esta acción.' : 'No participa en este proyecto.', { kind: 'permiso' }); }
+  function revocar(correo, solo) {
+    let n = 0;
+    E.sesiones.forEach(function (s) { if (s.correo === correo && !s.revocada && (!solo || s.token === solo)) { s.revocada = isoLocal(); n++; } });
+    return n;
+  }
+  function sesion(token) {
+    const s = E.sesiones.filter(function (x) { return x.token === token; })[0];
+    if (!s || s.revocada) fallar('Su sesión se cerró. Vuelva a ingresar.', { kind: 'sesion' });
+    const u = usuarioD(s.correo);
+    if (!u || u.estado !== 'activo') fallar('Su cuenta no está activa. Consulte al administrador.', { kind: 'sesion' });
+    s.ultimo_uso = isoLocal();
+    return u;
+  }
+  function esGip(c) { return /^[^@\s]+@gip\.cl$/.test(c); }
+  function agregarPar(pid, correo, nombre, rolP, estado, quien) {
+    const out = {}, usr = usuarioD(correo);
+    if (!usr) out.Usuarios = put('Usuarios', [{ correo: correo, nombre: nombre || '', cargo: '', perfil: 'usuario', estado: 'activo', notas: '' }], quien);
+    else if (usr.estado === 'inactivo' && estado === 'activo') fallar('La cuenta ' + correo + ' está desactivada. Pídale al administrador general que la active.');
+    else if (usr.estado === 'pendiente' && estado === 'activo') out.Usuarios = put('Usuarios', [{ correo: correo, estado: 'activo' }], quien);
+    const prev = E.t.Participantes.filter(function (y) { return y.proyecto === pid && y.correo === correo; })[0];
+    out.Participantes = put('Participantes', [{ id: prev ? prev.id : uuid(), proyecto: pid, correo: correo, rol: rolP, estado: estado }], quien);
+    return out;
+  }
+  /* Misma lógica que accUbicacionesCargar del servidor. */
+  function cargarLista(pid, arbol, texto, reemplazar, quien, probar) {
+    const tips = E.t.Catalogos.filter(function (c) { return c.ambito === pid && c.tipo === 'tipologia' && c.activo !== 'no'; });
+    const tipId = {};
+    tips.forEach(function (t) { tipId[claveTexto(t.nombre)] = t.id; });
+    const r = leerListaUbicaciones(texto, arbol, tips.map(function (t) { return t.nombre; }));
+    const act = E.t.Ubicaciones.filter(function (x) { return x.proyecto === pid; }).map(function (x) { return Object.assign({}, x); });
+    const porId = {}; act.forEach(function (x) { porId[x.id] = x; });
+    const rutaDeD = function (x) { const o = []; let y = x, g = 0; while (y && g++ < 10) { o.unshift(y.nombre); y = porId[y.padre]; } return o; };
+    const porClave = {}; let maxO = 0;
+    act.forEach(function (x) { porClave[claveRuta(rutaDeD(x))] = x; maxO = Math.max(maxO, x.orden || 0); });
+    const cambios = {}, tocados = {}, actualizadas = {}; let orden = 0, nuevas = 0;
+    const cambiar = function (nodo, datos) {
+      Object.keys(datos).forEach(function (k) {
+        if (nodo._nuevo || String(nodo[k]) !== String(datos[k])) { cambios[nodo.id] = Object.assign(cambios[nodo.id] || { id: nodo.id }, { [k]: datos[k] }); nodo[k] = datos[k]; if (!nodo._nuevo) actualizadas[nodo.id] = 1; }
+      });
+    };
+    r.hojas.forEach(function (h) {
+      let padre = '';
+      for (let k = 0; k < h.ruta.length; k++) {
+        const key = claveRuta(h.ruta.slice(0, k + 1));
+        let nodo = porClave[key];
+        if (!nodo) {
+          nodo = { id: uuid(), proyecto: pid, padre: padre, nivel: k + 1, nombre: h.ruta[k], tipologia: '', recintos: '', orden: 0, activa: 'si', _nuevo: true };
+          porClave[key] = nodo; cambios[nodo.id] = { id: nodo.id, proyecto: pid, padre: padre, nivel: k + 1, nombre: h.ruta[k], tipologia: '', recintos: '', orden: 0, activa: 'si' }; nuevas++;
+        }
+        if (!tocados[nodo.id]) { tocados[nodo.id] = 1; cambiar(nodo, { activa: 'si', orden: reemplazar ? (orden += 10) : (nodo._nuevo ? (maxO += 10) : nodo.orden) }); }
+        if (k === h.ruta.length - 1) { if (h.tipologia) cambiar(nodo, { tipologia: tipId[claveTexto(h.tipologia)] }); if (h.recintos) cambiar(nodo, { recintos: h.recintos }); }
+        padre = nodo.id;
+      }
+    });
+    let desactivadas = 0;
+    if (reemplazar) act.forEach(function (x) { if (!tocados[x.id] && x.activa === 'si') { cambiar(x, { activa: 'no' }); desactivadas++; } });
+    const res = { nuevas: nuevas, actualizadas: Object.keys(actualizadas).length - desactivadas, desactivadas: desactivadas, errores: r.errores, avisos: r.avisos, total: r.hojas.length };
+    if (probar) return res;
+    if (r.errores.length) fallar('La lista tiene errores. Corríjalos y vuelva a intentar: ' + r.errores.slice(0, 3).join(' '));
+    res.filas = put('Ubicaciones', Object.keys(cambios).map(function (id) { return cambios[id]; }), quien);
+    return res;
+  }
+
+  const ACC = {
+    login: { publica: true, fn: function (p) {
+      const c = String(p.demo_correo || '').toLowerCase();
+      if (!esGip(c)) fallar('Solo se puede ingresar con una cuenta @gip.cl.', { kind: 'dominio' });
+      const persona = PERSONAS.filter(function (x) { return x.correo === c; })[0] || {};
+      const u = usuarioD(c);
+      if (!u || u.estado !== 'activo') return { ok: false, kind: 'sin_acceso', correo: c, nombre: persona.nombre || '', pendiente: !!(u && u.estado === 'pendiente'), msg: u && u.estado === 'inactivo' ? 'Su cuenta está desactivada. Consulte al administrador.' : 'Su cuenta aún no tiene acceso. Solicítelo al administrador.' };
+      const token = 'demo-' + uuid() + uuid();
+      E.sesiones.push({ token: token, correo: c, creada: isoLocal(), vence: isoLocal(new Date(Date.now() + 30 * 864e5)), ultimo_uso: isoLocal(), dispositivo: p.dispositivo || '', revocada: '' });
+      reg(c, 'ingreso', 'Sesiones', '', p.dispositivo);
+      return { ok: true, token: token, vence: isoLocal(new Date(Date.now() + 30 * 864e5)), yo: publico(u, u) };
+    } },
+    solicitar_acceso: { publica: true, fn: function (p) {
+      const c = String(p.demo_correo || '').toLowerCase(), persona = PERSONAS.filter(function (x) { return x.correo === c; })[0] || {};
+      if (!usuarioD(c)) put('Usuarios', [{ correo: c, nombre: persona.nombre || '', cargo: '', perfil: 'usuario', estado: 'pendiente', notas: 'Solicitó acceso el ' + fecha(new Date()) }], c);
+      reg(c, 'solicitud de acceso', 'Usuarios', c, '');
+      return { ok: true, msg: 'Listo. Avisamos al administrador. Cuando le dé acceso, vuelva a ingresar.' };
+    } },
+    salir: { fn: function (p, u) { revocar(u.correo, p.token); return { ok: true }; } },
+    sync: { fn: function (p, u) {
+      const reinicio = String(p.epoca || '') !== E.EPOCA, since = reinicio ? 0 : Math.max(0, Number(p.since) || 0);
+      if (!reinicio && since > 0 && since === E.V) return { ok: true, v: E.V, epoca: E.EPOCA, same: true };
+      const vis = E.t.Proyectos.filter(function (o) { return rol(u, o.id); }).map(function (o) { return o.id; });
+      const conocidos = since > 0 && Array.isArray(p.proyectos) ? p.proyectos : [];
+      const nuevos = since > 0 ? vis.filter(function (id) { return conocidos.indexOf(id) < 0; }) : [];
+      const pasa = function (x, c) { return x.v > since || nuevos.indexOf(x[c]) >= 0; };
+      const tablas = {};
+      NOMBRES.forEach(function (n) {
+        let fs;
+        if (n === 'Usuarios') fs = E.t[n].filter(function (x) { return x.v > since; }).map(function (x) { return publico(x, u); }).filter(Boolean);
+        else if (n === 'Proyectos') fs = E.t[n].filter(function (o) { return vis.indexOf(o.id) >= 0 && pasa(o, 'id'); });
+        else if (n === 'Catalogos') fs = E.t[n].filter(function (x) { return esIdProyecto(x.ambito) ? vis.indexOf(x.ambito) >= 0 && pasa(x, 'ambito') : u.perfil === 'admin' && x.v > since; });
+        else fs = E.t[n].filter(function (x) { return vis.indexOf(x.proyecto) >= 0 && pasa(x, 'proyecto'); });
+        if (fs.length) tablas[n] = fs;
+      });
+      return { ok: true, v: E.V, epoca: E.EPOCA, reinicio: reinicio, proyectos: vis, yo: publico(usuarioD(u.correo), u), tablas: tablas };
+    } },
+    proyecto_crear: { admin: true, fn: function (p, u) {
+      const x = p.proyecto || {};
+      if (buscar('Proyectos', x.id)) return { ok: true, repetido: true, filas: { Proyectos: [buscar('Proyectos', x.id)] } };
+      const codigo = claveTexto(x.codigo).toUpperCase().replace(/\s+/g, '-').replace(/[^A-Z0-9-]/g, '');
+      if (!/^[A-Z0-9][A-Z0-9-]{1,13}$/.test(codigo)) fallar('El código debe tener de 2 a 14 letras, números o guiones.');
+      if (E.t.Proyectos.some(function (y) { return y.codigo === codigo; })) fallar('Ya existe un proyecto con el código ' + codigo + '.');
+      if (TIPOS_PROYECTO.indexOf(x.tipo) < 0) fallar('Elija el tipo de proyecto.');
+      const niv = (x.niveles || []).map(function (s) { return String(s).trim(); }).filter(Boolean);
+      if (niv.length < 2 || niv.length > 4) fallar('La estructura debe tener entre 2 y 4 niveles.');
+      const correo = String((p.admin || {}).correo || u.correo).toLowerCase();
+      if (!esGip(correo)) fallar('El administrador del proyecto debe tener correo @gip.cl.');
+      const out = { Proyectos: put('Proyectos', [{ id: x.id, codigo: codigo, nombre: String(x.nombre).trim(), tipo: x.tipo, niveles: niv.join('|'), mandante: x.mandante || '', contratista: x.contratista || '', direccion: x.direccion || '', comuna: x.comuna || '', inicio: x.inicio || '', termino: x.termino || '', estado: 'activo', carpeta_fotos: '', carpeta_informes: '', n_obs: 0, n_inf: 0, n_vis: 0 }], u.correo) };
+      out.Catalogos = put('Catalogos', copiarCatalogo(E.t.Catalogos.filter(function (c) { return c.ambito === 'gip' || c.ambito === 'tipo:' + x.tipo; }), x.id, uuid), u.correo);
+      const pa = agregarPar(x.id, correo, (p.admin || {}).nombre, 'admin', 'activo', u.correo);
+      Object.keys(pa).forEach(function (n) { out[n] = (out[n] || []).concat(pa[n]); });
+      reg(u.correo, 'proyecto creado', 'Proyectos', x.id, codigo);
+      return { ok: true, filas: out };
+    } },
+    proyecto_guardar: { fn: function (p, u) {
+      const x = p.proyecto || {}, pr = buscar('Proyectos', x.id);
+      if (!pr) fallar('El proyecto no existe.');
+      exigir(u, pr.id, ['admin']);
+      const niv = (x.niveles || []).map(function (s) { return String(s).trim(); }).filter(Boolean);
+      if (niv.length < 2 || niv.length > 4) fallar('La estructura debe tener entre 2 y 4 niveles.');
+      if (niv.length !== pr.niveles.split('|').length && E.t.Ubicaciones.some(function (y) { return y.proyecto === pr.id; })) fallar('No se puede cambiar la cantidad de niveles porque el proyecto ya tiene estructura cargada. Sí se pueden cambiar sus nombres.');
+      if (!String(x.nombre || '').trim()) fallar('Falta el nombre del proyecto.');
+      reg(u.correo, 'proyecto editado', 'Proyectos', pr.id, pr.codigo);
+      return { ok: true, filas: { Proyectos: put('Proyectos', [{ id: pr.id, nombre: String(x.nombre).trim(), mandante: x.mandante || '', contratista: x.contratista || '', direccion: x.direccion || '', comuna: x.comuna || '', inicio: x.inicio || '', termino: x.termino || '', estado: x.estado === 'cerrado' ? 'cerrado' : 'activo', niveles: niv.join('|') }], u.correo) } };
+    } },
+    participante_guardar: { fn: function (p, u) {
+      const x = p.participante || {}, pr = buscar('Proyectos', x.proyecto);
+      if (!pr) fallar('El proyecto no existe.');
+      exigir(u, pr.id, ['admin']);
+      const c = String(x.correo || '').toLowerCase();
+      if (!esGip(c)) fallar('El correo debe terminar en @gip.cl.');
+      const estado = x.estado === 'inactivo' ? 'inactivo' : 'activo';
+      const prev = E.t.Participantes.filter(function (y) { return y.proyecto === pr.id && y.correo === c; })[0];
+      if (prev && prev.rol === 'admin' && prev.estado === 'activo' && (x.rol !== 'admin' || estado !== 'activo') && u.perfil !== 'admin' &&
+        !E.t.Participantes.some(function (y) { return y.proyecto === pr.id && y.rol === 'admin' && y.estado === 'activo' && y.correo !== c; })) fallar('El proyecto debe tener al menos un administrador. Nombre a otra persona antes de cambiar este perfil.');
+      reg(u.correo, estado === 'activo' ? 'participante agregado' : 'participante quitado', 'Participantes', c, pr.codigo + ' · ' + x.rol);
+      return { ok: true, filas: agregarPar(pr.id, c, x.nombre, x.rol, estado, u.correo) };
+    } },
+    usuario_guardar: { admin: true, fn: function (p, u) {
+      const x = p.usuario || {}, c = String(x.correo || '').toLowerCase();
+      if (!esGip(c)) fallar('El correo debe terminar en @gip.cl.');
+      const prev = usuarioD(c), perfil = x.perfil || (prev ? prev.perfil : 'usuario'), estado = x.estado || (prev ? prev.estado : 'activo');
+      if (prev && prev.perfil === 'admin' && prev.estado === 'activo' && (perfil !== 'admin' || estado !== 'activo') && !E.t.Usuarios.some(function (y) { return y.perfil === 'admin' && y.estado === 'activo' && y.correo !== c; })) fallar('Debe quedar al menos un administrador general activo.');
+      if (estado !== 'activo') revocar(c);
+      reg(u.correo, prev ? 'persona editada' : 'persona creada', 'Usuarios', c, perfil + ' · ' + estado);
+      return { ok: true, filas: { Usuarios: put('Usuarios', [{ correo: c, nombre: x.nombre || '', cargo: x.cargo || '', perfil: perfil, estado: estado, notas: prev ? prev.notas : '' }], u.correo) } };
+    } },
+    sesiones: { admin: true, fn: function (p) {
+      return { ok: true, sesiones: E.sesiones.filter(function (s) { return s.correo === p.correo && !s.revocada; }).map(function (s) { return { creada: s.creada, ultimo_uso: s.ultimo_uso, vence: s.vence, dispositivo: s.dispositivo }; }) };
+    } },
+    sesiones_revocar: { admin: true, fn: function (p, u) { const n = revocar(p.correo); reg(u.correo, 'sesiones cerradas', 'Usuarios', p.correo, n); return { ok: true, cerradas: n }; } },
+    catalogo_guardar: { fn: function (p, u) {
+      const items = p.items || [];
+      items.forEach(function (x) {
+        const prev = buscar('Catalogos', x.id), amb = prev ? prev.ambito : x.ambito;
+        if (esIdProyecto(amb)) exigir(u, amb, ['admin']);
+        else if (u.perfil !== 'admin') fallar('La Biblioteca GIP la edita solo el administrador general.', { kind: 'permiso' });
+        if (!String(x.nombre || '').trim()) fallar('Hay un elemento del catálogo sin nombre.');
+        if (x.tipo === 'plazo' && !(Number(x.valor) > 0)) fallar('El plazo debe ser un número de horas mayor que cero.');
+        if (x.tipo === 'frase') { const pp = buscar('Catalogos', x.partida) || items.filter(function (y) { return y.id === x.partida; })[0]; if (!pp || pp.ambito !== amb) fallar('La frase debe pertenecer a una partida del mismo catálogo.'); }
+      });
+      reg(u.correo, 'catálogo', 'Catalogos', '', items.length + ' elemento(s)');
+      return { ok: true, filas: { Catalogos: put('Catalogos', items.map(function (x) { return { id: x.id, ambito: x.ambito, tipo: x.tipo, nombre: String(x.nombre).trim(), partida: x.partida || '', valor: x.tipo === 'tipologia' ? limpiarLista(x.valor) : String(x.valor || ''), orden: Number(x.orden) || 0, activo: x.activo === 'no' ? 'no' : 'si' }; }), u.correo) } };
+    } },
+    empresa_guardar: { fn: function (p, u) {
+      const x = p.empresa || {}, prev = buscar('Empresas', x.id), pid = prev ? prev.proyecto : x.proyecto;
+      if (!buscar('Proyectos', pid)) fallar('El proyecto no existe.');
+      exigir(u, pid, ['admin']);
+      if (!String(x.nombre || '').trim()) fallar('Falta el nombre de la empresa.');
+      if (x.correo && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x.correo)) fallar('El correo de la empresa no es válido.');
+      reg(u.correo, 'empresa', 'Empresas', x.id, x.nombre);
+      return { ok: true, filas: { Empresas: put('Empresas', [{ id: x.id, proyecto: pid, nombre: String(x.nombre).trim(), rut: x.rut || '', contacto: x.contacto || '', correo: String(x.correo || '').toLowerCase(), partidas: (x.partidas || []).join(', '), activa: x.activa === 'no' ? 'no' : 'si' }], u.correo) } };
+    } },
+    ubicaciones_cargar: { fn: function (p, u) {
+      const pr = buscar('Proyectos', p.proyecto); if (!pr) fallar('El proyecto no existe.');
+      exigir(u, pr.id, ['admin']);
+      const r = cargarLista(pr.id, pr.niveles.split('|').slice(0, -1), p.texto, !!p.reemplazar, u.correo, !!p.probar);
+      if (p.probar) return Object.assign({ ok: true, prueba: true }, r);
+      reg(u.correo, 'estructura cargada', 'Proyectos', pr.id, r.nuevas + ' nuevas');
+      const filasU = r.filas; delete r.filas;
+      return Object.assign({ ok: true, filas: { Ubicaciones: filasU } }, r);
+    } },
+    ubicacion_guardar: { fn: function (p, u) {
+      const x = p.ubicacion || {}, prev = buscar('Ubicaciones', x.id); if (!prev) fallar('La ubicación no existe.');
+      exigir(u, prev.proyecto, ['admin']);
+      if (E.t.Ubicaciones.some(function (y) { return y.proyecto === prev.proyecto && y.padre === prev.padre && y.id !== x.id && claveTexto(y.nombre) === claveTexto(x.nombre); })) fallar('Ya existe «' + x.nombre + '» en ese mismo nivel.');
+      reg(u.correo, 'ubicación editada', 'Ubicaciones', x.id, '');
+      return { ok: true, filas: { Ubicaciones: put('Ubicaciones', [{ id: x.id, nombre: String(x.nombre).trim(), tipologia: x.tipologia || '', recintos: limpiarLista(x.recintos), activa: x.activa === 'no' ? 'no' : 'si' }], u.correo) } };
+    } },
+    respaldos: { admin: true, fn: function () {
+      return { ok: true, respaldos: E.respaldos.slice().reverse().map(function (r) { return { cuando: r.cuando, archivo: r.archivo, motivo: r.motivo, por: r.por }; }) };
+    } },
+    respaldar: { admin: true, fn: function (p, u) { respaldoD('a pedido', u.correo); return { ok: true }; } },
+    restaurar: { admin: true, fn: function (p, u) {
+      const r = E.respaldos.filter(function (x) { return x.archivo === p.archivo; })[0];
+      if (!r) fallar('No encontré esa copia de seguridad.');
+      respaldoD('antes de restaurar', u.correo);
+      const v = ver();
+      E.t = JSON.parse(r.copia);
+      NOMBRES.forEach(function (n) { E.t[n].forEach(function (x) { x.v = v; }); });
+      E.EPOCA = uuid().slice(0, 8);
+      reg(u.correo, 'restaurado', 'Respaldos', r.archivo, r.cuando);
+      return { ok: true };
+    } }
+  };
+  function respaldoD(motivo, quien) {
+    E.respaldos.push({ cuando: isoLocal(), archivo: 'demo-' + uuid(), motivo: motivo, por: quien, copia: JSON.stringify(E.t) });
+    if (E.respaldos.length > 10) E.respaldos.shift();
+  }
+
+  async function llamar(p) {
+    await cargar();
+    await espera(160 + Math.random() * 200);
+    if (ui.sinSenal) throw new TypeError('Failed to fetch');
+    const a = ACC[p.action];
+    if (!a) return { ok: false, msg: 'Acción desconocida.' };
+    V = null;
+    try {
+      let u = null;
+      if (!a.publica) {
+        u = sesion(p.token);
+        if (a.admin && u.perfil !== 'admin') fallar('Esta acción es solo para el administrador general.', { kind: 'permiso' });
+      }
+      return JSON.parse(JSON.stringify(a.fn(p, u)));
+    } catch (e) {
+      return Object.assign({ ok: false, msg: e.usuario ? e.message : 'Error: ' + e.message }, e.extra || {});
+    } finally {
+      if (V != null) { E.V = V; V = null; }
+      await guardarE();
+    }
+  }
+  return { PERSONAS: PERSONAS, llamar: llamar, reiniciar: reiniciar };
+})();
+
+/* ================================================================ inicio */
+
+async function iniciar() {
+  db = await abrirDB();
+  const ses = await idb.get('kv', 'sesion');
+  if (ses && ses.token && Date.parse(ses.vence) > Date.now()) {
+    S.sesion = ses;
+    const sy = await idb.get('kv', 'sync');
+    if (sy) Object.assign(SY, { v: sy.v || 0, epoca: sy.epoca || '', proyectos: sy.proyectos || [] });
+    await cargarLocal();
+  }
+  S.cargado = true;
+  try { history.replaceState({ n: 1 }, ''); } catch (e) { /* opcional */ }
+  render();
+  if (!db) toast('Este navegador no permite guardar datos en el teléfono. La app funcionará solo con señal.', true);
+  if (S.sesion) sincronizar();
+  /* Consulta cada 30 segundos mientras la app está a la vista, y al volver la señal o volver a la pestaña. */
+  setInterval(function () { if (S.sesion && !document.hidden && Date.now() - SY.at >= 30000) sincronizar(); }, 5000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && S.sesion && Date.now() - SY.at > 10000) sincronizar(); });
+  window.addEventListener('online', function () { if (S.sesion) sincronizar(); });
+  window.addEventListener('offline', render);
+}
+iniciar();
+})();
+</script>
+</body>
+</html>

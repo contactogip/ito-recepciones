@@ -1,0 +1,231 @@
+# GIP · ITO Recepciones
+
+Aplicación de **GIP Gestión Integral de Proyectos** para que los profesionales ITO registren observaciones durante las recepciones de obra: se saca la foto, se tocan dos o tres opciones, se guarda y se sigue, aunque no haya señal. Después, la app arma el informe de observaciones con el formato de GIP.
+
+- Sirve para proyectos de cualquier tipo: habitacional, oficinas y habilitaciones, salud, industrial y logística, comercial y retail, hotelería, educacional, obras civiles e infraestructura u otro.
+- Se abre desde **https://ito.gip.cl** en el teléfono, la tablet o el computador. Se puede instalar en la pantalla de inicio.
+- Se entra con la cuenta de Google **@gip.cl**.
+- Los datos quedan en una planilla de Google y las fotos en la unidad compartida **ITO Recepciones** de Drive.
+
+> **Estado:** etapa 1b de 5 (servidor, acceso, proyectos y administración). La captura en terreno, la verificación y los informes llegan en las etapas siguientes. Las secciones marcadas *(próxima etapa)* se completarán entonces.
+
+## Quién hace qué
+
+| Perfil | Alcance | Qué hace |
+| --- | --- | --- |
+| **Administrador general** | Toda la app | Crea proyectos y nombra a su administrador. Mantiene la Biblioteca GIP, las personas y los respaldos. Ve todo. |
+| **Administrador del proyecto** | Sus proyectos | Ingresa y edita los datos principales, la estructura, las empresas y el catálogo del proyecto. Da y quita acceso a las ITO residentes. Reabre y anula. |
+| **ITO residente** | Proyectos donde participa | Registra observaciones, verifica levantamientos y genera informes. |
+| **Lectura** | Proyectos donde participa | Ve observaciones y descarga informes, sin modificar nada. |
+
+Una misma persona puede tener perfiles distintos en proyectos distintos. Por ejemplo, puede ser administradora de un proyecto e ITO residente en otro. Para gerencia existe además el perfil general **Lectura en todos los proyectos**.
+
+## Archivos
+
+| Archivo | Qué es |
+| --- | --- |
+| `index.html` | La app completa. Se publica con GitHub Pages. |
+| `config.js` | La dirección del servidor y el Client ID de Google. No lleva secretos. |
+| `compartido.js` | La Biblioteca GIP inicial y la lectura de listas de estructura. **Se usa en los dos lados:** en la app y, como segundo archivo, en Apps Script. |
+| `Codigo.gs` | El servidor, que corre en Google Apps Script. Este archivo es una copia de referencia: el que funciona es el que se pega en Apps Script. |
+| `logo-gip.png`, `marca-gip.png`, `icon-512.png`, `icon-192.png`, `apple-touch-icon.png`, `favicon-32.png` | Logo e íconos de GIP. |
+| `CNAME` | El dominio `ito.gip.cl` para GitHub Pages. |
+
+Mientras `config.js` esté vacío, la app funciona en **modo demostración**: datos ficticios, sin servidor, y se puede entrar con cualquiera de los perfiles de ejemplo.
+
+---
+
+## 1. Preparar Drive (5 minutos)
+
+Use la **cuenta corporativa dueña del servidor** (no una cuenta personal de Gmail: son datos de la empresa).
+
+1. En Google Drive, cree la unidad compartida **ITO Recepciones** (o use la que ya existe). Esa cuenta debe ser *Administrador* de la unidad.
+2. Abra la unidad y copie su id: es lo que aparece en la dirección después de `/folders/`.
+   Por ejemplo, en `https://drive.google.com/drive/folders/0AbCdEfGhIjK` el id es `0AbCdEfGhIjK`.
+
+## 2. Crear el Client ID de Google (10 minutos)
+
+El Client ID permite el botón «Acceder con Google». Se crea una sola vez.
+
+1. Entre a [console.cloud.google.com](https://console.cloud.google.com) con la cuenta corporativa y cree un proyecto llamado **GIP ITO Recepciones**.
+2. Vaya a **APIs y servicios → Pantalla de consentimiento de OAuth** (o *Google Auth Platform → Branding*):
+   - Tipo de usuario: **Interno**. Así, solo las cuentas de gip.cl pueden usar el botón.
+   - Nombre de la app: *GIP · ITO Recepciones*. Correo de asistencia: el de la cuenta corporativa.
+3. Vaya a **Credenciales** (o *Clientes*) → **Crear credenciales → ID de cliente de OAuth**:
+   - Tipo: **Aplicación web**.
+   - Orígenes autorizados de JavaScript: `https://ito.gip.cl` y `http://localhost:8000` (este último sirve para pruebas).
+   - No hace falta agregar URI de redireccionamiento.
+4. Copie el **ID de cliente**. Termina en `.apps.googleusercontent.com`. Lo usará en los pasos 3 y 4.
+
+## 3. Instalar el servidor (10 minutos)
+
+1. Abra [script.google.com](https://script.google.com) con la cuenta corporativa y toque **Nuevo proyecto**. Póngale de nombre *GIP · ITO Recepciones*.
+2. El proyecto lleva **dos archivos**:
+   - En `Código.gs`, borre lo que aparece y pegue todo el contenido de `Codigo.gs`.
+   - Toque **+ → Secuencia de comandos**, nómbrelo `Compartido` y pegue todo el contenido de `compartido.js`.
+
+   Guarde.
+3. Toque el engranaje (**Configuración del proyecto**):
+   - Zona horaria: **(GMT-03:00) Santiago**.
+   - Baje hasta **Propiedades del script** y agregue estas tres:
+
+     | Propiedad | Valor |
+     | --- | --- |
+     | `CLIENT_ID` | El ID de cliente del paso 2. |
+     | `ADMIN_EMAILS` | Los correos de los primeros **administradores generales**, separados por coma. Por ejemplo: `nombre1@gip.cl, nombre2@gip.cl` |
+     | `UNIDAD_ID` | El id de la unidad compartida del paso 1. |
+
+   Estos valores quedan solo en Apps Script. **No los suba a GitHub.**
+4. Vuelva al editor. En la barra de arriba elija la función **setup** y toque **Ejecutar**.
+   - Google pedirá permisos la primera vez: toque *Revisar permisos*, elija la cuenta corporativa y toque *Permitir*.
+   - Dentro de la unidad compartida se crean la planilla **ITO Recepciones · Datos** y las carpetas **Fotos**, **Informes** y **Respaldos**.
+   - También se copia la **Biblioteca GIP** inicial y se programa el respaldo diario.
+   - El registro de ejecución muestra el enlace a la planilla. Si dice *ATENCIÓN*, lea el mensaje: indica qué falta.
+5. Elija la función **pruebas** y toque **Ejecutar**. Trabaja sobre una planilla temporal que borra al final, así que no toca los datos. El registro debe terminar con *Todas las pruebas pasaron*.
+6. Toque **Implementar → Nueva implementación**, elija el tipo **Aplicación web** y configúrela así:
+   - Ejecutar como: **Yo** (la cuenta corporativa).
+   - Quién tiene acceso: **Cualquier usuario**.
+7. Toque **Implementar** y copie la **URL de la aplicación web**. Termina en `/exec`.
+
+> **¿No aparece «Cualquier usuario»?** El Google Workspace de gip.cl no permite publicar aplicaciones abiertas. El administrador de Workspace debe permitirlo para esta cuenta: *Consola de administración → Apps → Google Workspace → Drive y Documentos → Configuración de uso compartido*.
+>
+> **¿Es seguro «Cualquier usuario»?** Sí. Esa opción solo deja que la app llame al servidor desde ito.gip.cl. Cada llamada se valida: sin una sesión iniciada con una cuenta @gip.cl dada de alta, el servidor no entrega ni guarda nada, y cada persona recibe solo los proyectos donde participa.
+
+## 4. Conectar la app
+
+1. En GitHub, abra `config.js` y toque el lápiz para editarlo.
+2. Pegue la URL del paso 3 y el Client ID del paso 2:
+   ```js
+   window.ITO_API = 'https://script.google.com/macros/s/…/exec';
+   window.ITO_CLIENT_ID = '…apps.googleusercontent.com';
+   ```
+3. Toque **Commit changes**. Uno o dos minutos después la app queda conectada.
+
+## 5. Publicar en ito.gip.cl
+
+1. En el repositorio de GitHub, entre a **Settings → Pages**:
+   - Source: **Deploy from a branch**, rama `main`, carpeta `/ (root)`.
+   - Custom domain: `ito.gip.cl` (ya viene en el archivo `CNAME`).
+2. Donde se administre el DNS de gip.cl, agregue este registro:
+
+   | Tipo | Nombre | Apunta a |
+   | --- | --- | --- |
+   | CNAME | `ito` | `‹usuario-u-organización›.github.io` |
+
+   No afecta la redirección actual de gip.cl a www.gipchile.com.
+3. Cuando GitHub muestre el dominio como verificado (puede tardar desde minutos hasta unas horas), marque **Enforce HTTPS**.
+4. Recomendado: en la organización de GitHub, entre a **Settings → Verified domains** y verifique `gip.cl`. Así nadie más puede usar ese subdominio en GitHub Pages.
+
+El repositorio puede ser público: no contiene datos ni secretos. Si GIP lo prefiere privado, GitHub Pages exige un plan Team o Enterprise.
+
+## 6. Primer ingreso
+
+1. Abra **https://ito.gip.cl** y toque **Acceder con Google** con una de las cuentas de `ADMIN_EMAILS`. Entra como **administrador general**.
+2. En **Ajustes** están *Personas*, *Biblioteca GIP*, *Respaldos* y el enlace a la planilla de datos.
+3. Si alguien de gip.cl entra sin tener cuenta en la app, ve el mensaje *Su cuenta aún no tiene acceso* y puede tocar **Solicitar acceso**. Los administradores generales reciben un correo, y la solicitud aparece en *Ajustes → Personas* con un número rojo.
+
+## 7. Crear un proyecto y dar accesos
+
+### El administrador general crea el proyecto
+
+En *Proyectos*, toque **Nuevo proyecto**. Son tres pasos:
+
+1. **Datos:**
+   - Código, por ejemplo `CM-CORD`. Es corto, no se puede cambiar y va en los correlativos (`OBS-CM-CORD-0001`).
+   - Nombre, tipo de proyecto, mandante, contratista, dirección, comuna y fechas.
+2. **Estructura:**
+   - Los niveles con que se ubican las observaciones. El último nivel es el de los recintos.
+   - Vienen sugeridos por el tipo y se pueden renombrar; por ejemplo, un hotel parte con *Edificio › Piso › Habitación o área › Recinto*.
+   - Se ve qué se copiará de la Biblioteca GIP: partidas, frases tipo, tipologías, tipos de recepción y plazos.
+3. **Administrador del proyecto:** usted u otra persona @gip.cl. Se le puede avisar por correo.
+
+### El administrador del proyecto lo deja listo
+
+Dentro del proyecto:
+
+- **Estructura → Cargar lista.** Se pega una ubicación por línea, con una columna por nivel, luego la tipología y luego los recintos propios. Se pueden copiar las columnas desde Excel. Ejemplos:
+
+  ```
+  Torre A;5;501-504;Depto                         (habitacional: Torre; Piso; Unidad; Tipología)
+  Edificio A;2;Pabellones;Pabellones              (salud: Edificio; Piso; Servicio; Tipología)
+  Nave 1;Andén 1-12                               (industrial: Nave; Sector)
+  Torre;1;Lobby;Áreas públicas;Lobby|Recepción     (con recintos propios separados por «|»)
+  ```
+
+  - En el último nivel escrito se aceptan rangos: `501-504`, `B01-B20`, `Andén 1-12`.
+  - Los niveles de arriba se crean solos.
+  - La **tipología** pone los recintos de una vez; si no se indica, la ubicación queda sin recintos y la observación se registra ahí mismo.
+  - Toque **Revisar** antes de **Cargar**: muestra cuántas ubicaciones son nuevas y si hay errores.
+  - Para cambiar una ubicación (renombrarla, cambiar su tipología o darle recintos propios), tóquela.
+- **Empresas responsables:** marque las partidas que atiende cada empresa. Al capturar, la app propone esa empresa como responsable.
+- **Catálogo del proyecto:** partidas, frases tipo, tipologías, tipos de recepción y plazos por severidad. Es una copia de la Biblioteca GIP: cambiarla no afecta a otros proyectos. Quitar un elemento no borra nada; las observaciones antiguas mantienen su texto.
+- **Participantes:**
+  - Toque **Agregar participante**, escriba el correo @gip.cl y elija el perfil en el proyecto: *ITO residente*, *Administrador del proyecto* o *Lectura*. La persona entra de inmediato y solo ve los proyectos donde participa.
+  - Si aún no tenía cuenta en la app, se le crea.
+  - **Quitar del proyecto** cierra su acceso a ese proyecto al instante; lo que ya registró queda firmado con su nombre.
+  - El proyecto siempre debe tener al menos un administrador.
+- **Editar datos del proyecto:** nombre, mandante, fechas, estado (activo o cerrado) y los nombres de los niveles. Con estructura cargada no se puede cambiar la cantidad de niveles.
+
+### Biblioteca GIP (administrador general)
+
+En *Ajustes → Biblioteca GIP* se editan las plantillas:
+
+- La **Base GIP** es común a todos los tipos.
+- Cada tipo de proyecto tiene sus propios niveles, partidas, tipologías y tipos de recepción.
+
+Los proyectos nuevos copian la Base más la plantilla de su tipo. Los cambios no afectan a proyectos ya creados.
+
+### Personas (administrador general)
+
+En *Ajustes → Personas* se maneja la cuenta de cada persona:
+
+- **Perfil general:** *Usuario*, *Lectura en todos los proyectos* o *Administrador general*.
+- **Desactivar la cuenta:** cierra todas sus sesiones y la persona no entra a ningún proyecto.
+- **Cerrar todas sus sesiones:** úselo si alguien pierde el teléfono.
+
+## 8. Usarla en terreno *(próxima etapa)*
+
+## 9. Generar informes *(próxima etapa)*
+
+## 10. Respaldos y restauración
+
+- Todos los días, a las 3:00, se copia la planilla a la carpeta **Respaldos**. Se guardan las últimas 30 copias.
+- En *Ajustes → Respaldos* se puede crear una copia en cualquier momento, o volver a una anterior con **Restaurar**. Lo que había antes queda guardado como otra copia, así que también se puede deshacer.
+- Al restaurar, todos los teléfonos recargan los datos solos. Los correlativos nunca retroceden.
+
+## 11. Si cambia el código
+
+**Servidor.** Después de editar el código en Apps Script, entre a **Implementar → Gestionar implementaciones**. Toque el lápiz, elija *Versión: Nueva versión* y toque **Implementar**. La URL no cambia, así que no hay que tocar `config.js`. Si el cambio agrega columnas, ejecute `setup()` otra vez: agrega lo que falte sin borrar nada.
+
+**`compartido.js`.** Si cambia, cópielo completo en los dos lados: en GitHub y en el archivo `Compartido` de Apps Script, y luego publique una nueva versión del servidor.
+
+**App.** Edite los archivos en GitHub y toque **Commit changes**. La app se actualiza sola en uno o dos minutos.
+
+**Probar el servidor sin la app.** Desde una terminal:
+
+```
+curl -L -d '{"action":"sync","since":0}' 'https://script.google.com/macros/s/…/exec'
+```
+
+Debe responder `"ok":false` con el mensaje *Debe ingresar con su cuenta @gip.cl*. Sin una sesión válida, el servidor no entrega ni guarda nada.
+
+## Importante
+
+No suba a este repositorio un `index.html` descargado desde la vista previa de la app de Claude. Use siempre los archivos del repositorio.
+
+## La planilla
+
+| Hoja | Qué tiene |
+| --- | --- |
+| Usuarios | Personas, perfil general y estado (activo, inactivo o pendiente). |
+| Sesiones | Sesiones abiertas. Solo guarda una huella del token, nunca el token. |
+| Proyectos | Datos de cada proyecto, su tipo y los nombres de sus niveles. |
+| Participantes | Quién participa en cada proyecto y con qué perfil. |
+| Ubicaciones | La estructura de cada proyecto (cada fila apunta a su nivel superior). |
+| Catalogos | La Biblioteca GIP (ámbito `gip` o `tipo:…`) y el catálogo de cada proyecto (ámbito = id del proyecto). |
+| Recepciones, Observaciones, Fotos, Empresas, Informes | Una fila por registro. |
+| Registro | Cada acción, con correo y hora. |
+| Resumen | Cantidad de observaciones por proyecto, estado, partida y severidad. Se reescribe sola cada 10 minutos. |
+| Respaldos | Lista de copias de seguridad. |
+
+Mire la planilla, pero no la edite a mano: los cambios se hacen desde la app. Cada hoja guarda la trazabilidad en sus últimas columnas (`creado_por`, `creado_en`, `modificado_por`, `modificado_en`, `v`). No se borra nada: lo que se quita queda marcado como inactivo o anulado.
