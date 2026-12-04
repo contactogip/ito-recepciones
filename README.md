@@ -28,6 +28,8 @@ Una misma persona puede tener perfiles distintos en proyectos distintos. Por eje
 | `config.js` | La dirección del servidor y el Client ID de Google. No lleva secretos. |
 | `compartido.js` | La Biblioteca GIP inicial y la lectura de listas de estructura. **Se usa en los dos lados:** en la app y, como segundo archivo, en Apps Script. |
 | `Codigo.gs` | El servidor, que corre en Google Apps Script. Este archivo es una copia de referencia: el que funciona es el que se pega en Apps Script. |
+| `sw.js` | Guarda la app en el teléfono para que abra sin señal. |
+| `manifest.webmanifest` | Permite instalar la app en la pantalla de inicio, con el ícono de GIP. |
 | `logo-gip.png`, `marca-gip.png`, `icon-512.png`, `icon-192.png`, `apple-touch-icon.png`, `favicon-32.png` | Logo e íconos de GIP. |
 | `CNAME` | El dominio `ito.gip.cl` para GitHub Pages. |
 
@@ -183,7 +185,36 @@ En *Ajustes → Personas* se maneja la cuenta de cada persona:
 - **Desactivar la cuenta:** cierra todas sus sesiones y la persona no entra a ningún proyecto.
 - **Cerrar todas sus sesiones:** úselo si alguien pierde el teléfono.
 
-## 8. Usarla en terreno *(próxima etapa)*
+## 8. Usarla en terreno
+
+**Instalarla en el teléfono** (una vez, con señal): entre a https://ito.gip.cl, ingrese con su cuenta y
+- en Android (Chrome): menú ⋮ → *Instalar app*;
+- en iPhone (Safari): botón Compartir → *Agregar a inicio*.
+
+Desde ahí se abre como una app y funciona sin señal.
+
+**Registrar una visita.** En el proyecto, toque **Nueva visita**, elija el tipo (por ejemplo *R0 · Primera revisión*) y toque **Crear visita y registrar**. Se puede hacer sin señal: el número de visita lo pone el servidor al enviarla.
+
+**Registrar observaciones** (meta: menos de 30 segundos cada una):
+
+1. **Ubicación** (arriba): elija el piso y la unidad, o escriba el número en el buscador. Las flechas ‹ › pasan a la unidad anterior o siguiente. Toque un **recinto** (Baño, Cocina…).
+2. **Foto:** toque **Tomar foto** (hasta 4). Con el lápiz de la foto se puede marcar con una línea o un círculo rojo. Las fotos se comprimen en el teléfono y llevan un sello con fecha, hora y código del proyecto (se puede quitar en *Ajustes*).
+3. **Partida** (las más usadas aparecen primero) y **frase tipo**: un toque llena la descripción, que se puede corregir o dictar con el micrófono del teclado.
+4. **Severidad:** Crítica, Mayor o Menor. El plazo se calcula solo según los plazos del catálogo.
+5. **Responsable:** viene propuesto según la partida (ver *Empresas responsables*).
+6. **Guardar y siguiente:** guarda en el teléfono, deja la misma ubicación y partida, y queda lista para la próxima.
+
+**Unidades sin observaciones.** Toque **Marcar revisada** en la ubicación: así la unidad cuenta como revisada en esa visita aunque no tenga observaciones.
+
+**Sin señal.** Todo se guarda primero en el teléfono. Arriba se ve *Sin señal · N por enviar*. Cuando vuelve la señal se envía solo, en orden: la visita, cada observación y luego sus fotos. El correlativo `OBS-‹código›-0001` lo asigna el servidor al recibirla; mientras tanto se ve *Por numerar*. Tocando el aviso se abre **Por enviar**, con lo que falta y, si algo falló, el motivo y los botones *Reintentar* o *Descartar*. Si hay algo por enviar, la app avisa antes de cerrar sesión.
+
+**Editar o anular.** Toque la observación. Quien la registró la edita mientras la visita esté abierta; el administrador del proyecto, siempre. **Anular** pide un motivo y no borra nada (si aún no se había enviado, se puede **Eliminar**).
+
+**Cerrar la visita.** Al terminar, la ITO a cargo toca **Cerrar visita**. Solo el administrador del proyecto puede reabrirla.
+
+**Control de unidades.** En el proyecto, *Control de unidades* muestra por piso cuántas unidades se revisaron en cada tipo de visita (por ejemplo R0, R1 y Rf), y en cada unidad la fecha y el n.º de observaciones. Se puede filtrar por tipología (por ejemplo, solo deptos).
+
+> **Tipos de visita R0, R1 y Rf.** Los proyectos habitacionales nuevos los traen en el catálogo. En un proyecto creado antes, agréguelos en *Catálogo del proyecto → Tipos de recepción*: `R0 · Primera revisión`, `R1 · Segunda revisión` y `Rf · Revisión final`. Lo que va antes del « · » es el nombre corto que se ve en el control.
 
 ## 9. Generar informes *(próxima etapa)*
 
@@ -195,7 +226,13 @@ En *Ajustes → Personas* se maneja la cuenta de cada persona:
 
 ## 11. Si cambia el código
 
-**Servidor.** Después de editar el código en Apps Script, entre a **Implementar → Gestionar implementaciones**. Toque el lápiz, elija *Versión: Nueva versión* y toque **Implementar**. La URL no cambia, así que no hay que tocar `config.js`. Si el cambio agrega columnas, ejecute `setup()` otra vez: agrega lo que falte sin borrar nada.
+**Servidor.** Después de editar el código en Apps Script, entre a **Implementar → Gestionar implementaciones**. Toque el lápiz, elija *Versión: Nueva versión* y toque **Implementar**. La URL no cambia, así que no hay que tocar `config.js`. Si el cambio agrega hojas o columnas, ejecute `setup()` otra vez: agrega lo que falte sin borrar nada.
+
+**Pasar a la etapa 2** (visitas, observaciones y fotos), en este orden:
+1. En Apps Script, pegue el `Codigo.gs` nuevo en `Código.gs` y el `compartido.js` nuevo en `Compartido`. Guarde.
+2. Ejecute `setup()`: agrega la hoja **Revisiones**. Luego ejecute `pruebas()`: debe terminar con *Todas las pruebas pasaron (91)*.
+3. **Implementar → Gestionar implementaciones → lápiz → Nueva versión → Implementar.**
+4. Recién entonces suba la app nueva a GitHub (`index.html`, `compartido.js`, `sw.js` y `manifest.webmanifest`). Si alguien registra algo con la app nueva antes de que el servidor esté actualizado, queda *En espera* en su teléfono y se envía solo después.
 
 **`compartido.js`.** Si cambia, cópielo completo en los dos lados: en GitHub y en el archivo `Compartido` de Apps Script, y luego publique una nueva versión del servidor.
 
@@ -223,7 +260,11 @@ No suba a este repositorio un `index.html` descargado desde la vista previa de l
 | Participantes | Quién participa en cada proyecto y con qué perfil. |
 | Ubicaciones | La estructura de cada proyecto (cada fila apunta a su nivel superior). |
 | Catalogos | La Biblioteca GIP (ámbito `gip` o `tipo:…`) y el catálogo de cada proyecto (ámbito = id del proyecto). |
-| Recepciones, Observaciones, Fotos, Empresas, Informes | Una fila por registro. |
+| Recepciones | Las visitas: tipo, n.º de visita, fecha, ITO a cargo, estado (abierta o cerrada). |
+| Observaciones | Una fila por observación, con su correlativo, ubicación, partida, severidad, responsable, plazo y estado. |
+| Fotos | Una fila por foto, con los ids de sus tres archivos en Drive (grande, informe y miniatura) dentro de `Fotos/‹código›/`. |
+| Revisiones | Unidades marcadas como revisadas en cada visita (también las que no tienen observaciones). |
+| Empresas, Informes | Una fila por registro. |
 | Registro | Cada acción, con correo y hora. |
 | Resumen | Cantidad de observaciones por proyecto, estado, partida y severidad. Se reescribe sola cada 10 minutos. |
 | Respaldos | Lista de copias de seguridad. |

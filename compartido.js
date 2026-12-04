@@ -59,7 +59,7 @@ var BIBLIOTECA = {
         ['Estacionamiento', ['Superficie', 'Demarcación']],
         ['Área común', ['Hall de acceso', 'Pasillo', 'Escalera', 'Ascensor', 'Sala multiuso', 'Quincho', 'Piscina', 'Gimnasio', 'Sala de basura', 'Fachada', 'Cubierta']]
       ],
-      recepciones: ['Pre-entrega de unidades', 'Espacios comunes']
+      recepciones: ['R0 · Primera revisión', 'R1 · Segunda revisión', 'Rf · Revisión final', 'Pre-entrega de unidades', 'Espacios comunes']
     },
     'Oficinas y habilitaciones': {
       niveles: ['Edificio', 'Piso', 'Zona', 'Recinto'],
@@ -292,6 +292,25 @@ function leerListaUbicaciones(texto, niveles, tipologias) {
   if (hojas.length > 5000) errores.push('La lista tiene más de 5.000 ubicaciones. Cárguela por partes.');
   return { hojas: hojas, errores: errores, avisos: avisos };
 }
+
+/**
+ * Texto de una ubicación: «Edificio Carrera · Piso 5 · 504 · Baño».
+ * ruta: nodos desde la raíz ({ nombre, nivel }); niveles: nombres de los niveles del proyecto.
+ * Un nombre que es solo un número se muestra con el nombre de su nivel («Piso 5»), salvo en el
+ * último nivel del árbol (las unidades: «504»).
+ */
+function textoUbicacion(ruta, niveles, recinto) {
+  var arbol = niveles.length - 1;
+  var partes = ruta.map(function (n) {
+    var nombre = String(n.nombre || '');
+    return /^-?\d+$/.test(nombre) && Number(n.nivel) < arbol ? niveles[Number(n.nivel) - 1] + ' ' + nombre : nombre;
+  });
+  if (recinto) partes.push(recinto);
+  return partes.join(' · ');
+}
+
+/** Nombre corto de un tipo de visita: «R0 · Primera revisión» → «R0». */
+function tipoCorto(t) { var s = String(t || ''); var i = s.indexOf(' · '); return i > 0 && i <= 12 ? s.slice(0, i) : s; }
 
 function sinTildes(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, ''); }
 function claveTexto(s) { return sinTildes(String(s == null ? '' : s)).toLowerCase().replace(/\s+/g, ' ').trim(); }

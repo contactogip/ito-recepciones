@@ -55,6 +55,7 @@ const TABLAS = {
   Fotos:         { clave: 'id', aud: true, cols: ['id', 'proyecto', 'observacion', 'tipo', 'orden', 'archivo', 'archivo_informe', 'miniatura', 'ancho', 'alto', 'bytes', 'estado', 'capturada_en'] },
   Catalogos:     { clave: 'id', aud: true, cols: ['id', 'ambito', 'tipo', 'nombre', 'partida', 'valor', 'orden', 'activo'] },
   Empresas:      { clave: 'id', aud: true, cols: ['id', 'proyecto', 'nombre', 'rut', 'contacto', 'correo', 'partidas', 'activa'] },
+  Revisiones:    { clave: 'id', aud: true, cols: ['id', 'proyecto', 'recepcion', 'ubicacion', 'estado', 'comentario'] },
   Informes:      { clave: 'id', aud: true, cols: ['id', 'correlativo', 'proyecto', 'recepcion', 'alcance', 'empresa', 'estado', 'progreso', 'pdf', 'xlsx', 'enviado_a', 'enviado_en', 'detalle'] },
   Registro:      { cols: ['cuando', 'correo', 'accion', 'entidad', 'id', 'detalle'] },
   Resumen:       { cols: ['proyecto', 'estado', 'partida', 'severidad', 'cantidad'] },
@@ -62,8 +63,8 @@ const TABLAS = {
 };
 const NUMERICAS = { v: 1, orden: 1, nivel: 1, n_obs: 1, n_inf: 1, n_vis: 1, n_visita: 1, veces_reobservada: 1, ancho: 1, alto: 1, bytes: 1, progreso: 1, cantidad: 1, lat: 1, lng: 1 };
 const PEQUENAS = { Usuarios: 1, Proyectos: 1, Participantes: 1, Empresas: 1 };          // se guardan enteras en la caché
-const SINCRONIZA = ['Usuarios', 'Proyectos', 'Participantes', 'Catalogos', 'Empresas', 'Ubicaciones', 'Recepciones', 'Observaciones', 'Fotos', 'Informes'];
-const RESTAURABLES = ['Usuarios', 'Proyectos', 'Participantes', 'Recepciones', 'Ubicaciones', 'Observaciones', 'Fotos', 'Catalogos', 'Empresas', 'Informes'];
+const SINCRONIZA = ['Usuarios', 'Proyectos', 'Participantes', 'Catalogos', 'Empresas', 'Ubicaciones', 'Recepciones', 'Observaciones', 'Fotos', 'Revisiones', 'Informes'];
+const RESTAURABLES = ['Usuarios', 'Proyectos', 'Participantes', 'Recepciones', 'Ubicaciones', 'Observaciones', 'Fotos', 'Revisiones', 'Catalogos', 'Empresas', 'Informes'];
 
 /* ================================================================ instalación */
 
@@ -269,6 +270,12 @@ const ACCIONES = {
   empresa_guardar:      { escribe: true, fn: accEmpresaGuardar },
   ubicaciones_cargar:   { escribe: true, fn: accUbicacionesCargar },
   ubicacion_guardar:    { escribe: true, fn: accUbicacionGuardar },
+  visita_guardar:       { escribe: true, fn: accVisitaGuardar },
+  obs_guardar:          { escribe: true, fn: accObsGuardar },
+  obs_anular:           { escribe: true, fn: accObsAnular },
+  revision_guardar:     { escribe: true, fn: accRevisionGuardar },
+  foto_subir:           { fn: accFotoSubir },        // crea los archivos sin candado y toma el candado solo para anotar la fila
+  foto_ver:             { fn: accFotoVer },
   respaldos:            { rol: 'admin', fn: accRespaldos },
   respaldar:            { rol: 'admin', escribe: true, fn: accRespaldar },
   restaurar:            { rol: 'admin', escribe: true, fn: accRestaurar }
@@ -419,6 +426,8 @@ function accSync(p, u) {
 
   const tablas = {};
   SINCRONIZA.forEach(function (n) {
+    /* Si a la planilla le falta una hoja nueva (se actualizó el código sin volver a ejecutar setup()), se omite. */
+    if (!libro().getSheetByName(n)) return;
     let filas;
     if (n === 'Usuarios') {
       filas = tablaPequena(n).filter(function (x) { return x.v > since; }).map(function (x) { return usuarioPublico(x, u); }).filter(Boolean);
@@ -752,6 +761,281 @@ function accUbicacionGuardar(p, u) {
   const res = guardarFilas('Ubicaciones', [f], u.correo);
   registrar(u.correo, 'ubicación editada', 'Ubicaciones', id, pr.codigo + ' · ' + (f.nombre || prev.nombre));
   return { ok: true, filas: { Ubicaciones: res.map(function (r) { return salida('Ubicaciones', r); }) } };
+}
+
+/* ================================================================ visitas, observaciones y fotos (etapa 2) */
+
+/*
+ * Todo esto se puede registrar sin señal: el teléfono genera los ids (UUID) y envía después.
+ * Por eso cada acción acepta reenvíos sin duplicar, y si llega algo cuya visita u observación
+ * aún no está en el servidor responde kind «espera» para que el teléfono lo reintente más tarde.
+ */
+
+const FOTO_MAX = { grande: 3500000, informe: 1400000, mini: 500000 };   // largo máximo del texto base64
+
+/** Lee la fila del proyecto desde la hoja (no desde la caché): se usa para los correlativos, con el candado tomado. */
+function proyectoFresco(id) {
+  delete MEMO.Proyectos;
+  MEMO._sucia_Proyectos = true;
+  return proyectoExistente(id);
+}
+
+/** Ubicaciones de un proyecto, por id (una lectura por solicitud). */
+function ubicacionesProyecto(pid) {
+  const k = '_ubic_' + pid;
+  if (!MEMO[k]) {
+    const m = {};
+    leerTabla('Ubicaciones').forEach(function (x) { if (x.proyecto === pid) m[x.id] = x; });
+    MEMO[k] = m;
+  }
+  return MEMO[k];
+}
+function textoDeUbicacion(pr, ubicId, recinto) {
+  const m = ubicacionesProyecto(pr.id), ruta = [];
+  let y = m[ubicId], g = 0;
+  while (y && g++ < 10) { ruta.unshift(y); y = m[y.padre]; }
+  return textoUbicacion(ruta, nivelesDe(pr), recinto);
+}
+function hoyTexto() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'); }
+/** Fecha y hora enviada por el teléfono; si no es válida, la de ahora. */
+function fechaIso(s) { s = String(s || '').trim(); return s && !isNaN(Date.parse(s)) ? s.slice(0, 40) : iso(new Date()); }
+function botar(archivo) { try { archivo.setTrashed(true); } catch (e) { /* se puede borrar a mano */ } }
+
+/* ---------- visitas ---------- */
+
+/**
+ * Crea o edita una visita (hoja Recepciones). Al crearla, el servidor le asigna el n.º de visita del proyecto.
+ * La crean el administrador del proyecto y las ITO residentes. La cierra la ITO a cargo o el administrador;
+ * solo el administrador la reabre.
+ */
+function accVisitaGuardar(p, u) {
+  const x = p.visita || {}, id = String(x.id || '');
+  if (!esId(id)) fallar('Falta el id de la visita.');
+  const prev = buscar('Recepciones', id);
+  const pr = proyectoExistente(prev ? prev.proyecto : x.proyecto);
+  const rol = exigirRol(u, pr.id, ['admin', 'ito']);
+  const out = {};
+  if (!prev) {
+    if (pr.estado === 'cerrado') fallar('El proyecto ' + pr.codigo + ' está cerrado.');
+    const tipo = txt(x.tipo, 80);
+    if (!tipo) fallar('Elija el tipo de visita.');
+    const n = (Number(proyectoFresco(pr.id).n_vis) || 0) + 1;
+    juntar(out, { Proyectos: guardarFilas('Proyectos', [{ id: pr.id, n_vis: n }], u.correo) });
+    const f = { id: id, proyecto: pr.id, tipo: tipo, n_visita: n, fecha: fechaTexto(x.fecha) || hoyTexto(), ito: u.correo, asistentes: txt(x.asistentes, 300), estado: 'abierta', comentario: txt(x.comentario, 1000), cerrada_por: '', cerrada_en: '' };
+    if (x.estado === 'cerrada') { f.estado = 'cerrada'; f.cerrada_por = u.correo; f.cerrada_en = fechaIso(x.cerrada_en); }
+    juntar(out, { Recepciones: guardarFilas('Recepciones', [f], u.correo) });
+    registrar(u.correo, 'visita creada', 'Recepciones', id, pr.codigo + ' · visita ' + n + ' · ' + tipo + ' · ' + f.fecha);
+    return { ok: true, filas: salidaTablas(out) };
+  }
+  const esDueno = prev.ito === u.correo, f = { id: id };
+  ['tipo', 'asistentes', 'comentario', 'fecha'].forEach(function (k) {
+    if (x[k] === undefined) return;
+    const v = k === 'fecha' ? (fechaTexto(x.fecha) || prev.fecha) : txt(x[k], k === 'tipo' ? 80 : k === 'asistentes' ? 300 : 1000);
+    if (k === 'tipo' && !v) return;
+    if (String(v) !== String(prev[k])) f[k] = v;
+  });
+  if (Object.keys(f).length > 1 && rol !== 'admin' && !esDueno) fallar('Solo la ITO a cargo o el administrador del proyecto editan la visita.', { kind: 'permiso' });
+  if (x.estado !== undefined && x.estado !== prev.estado) {
+    if (x.estado === 'cerrada') {
+      if (rol !== 'admin' && !esDueno) fallar('Solo la ITO a cargo o el administrador del proyecto cierran la visita.', { kind: 'permiso' });
+      f.estado = 'cerrada'; f.cerrada_por = u.correo; f.cerrada_en = fechaIso(x.cerrada_en);
+    } else if (x.estado === 'abierta') {
+      if (rol !== 'admin') fallar('Solo el administrador del proyecto reabre una visita cerrada.', { kind: 'permiso' });
+      f.estado = 'abierta'; f.cerrada_por = ''; f.cerrada_en = '';
+    }
+  }
+  if (Object.keys(f).length === 1) return { ok: true, filas: { Recepciones: [salida('Recepciones', prev)] } };
+  const res = guardarFilas('Recepciones', [f], u.correo);
+  registrar(u.correo, f.estado === 'cerrada' ? 'visita cerrada' : f.estado === 'abierta' ? 'visita reabierta' : 'visita editada', 'Recepciones', id, pr.codigo + ' · visita ' + prev.n_visita);
+  return { ok: true, filas: { Recepciones: res.map(function (r) { return salida('Recepciones', r); }) } };
+}
+
+/* ---------- observaciones ---------- */
+
+/** Valida y completa los datos de una observación. */
+function datosObservacion(x, pr) {
+  const ub = String(x.ubicacion || '');
+  if (!ubicacionesProyecto(pr.id)[ub]) fallar('La ubicación elegida no existe en el proyecto ' + pr.codigo + '. Elija otra.');
+  const recinto = txt(x.recinto, 60).replace(/\|/g, '');
+  const partida = txt(x.partida, 120);
+  if (!partida) fallar('Elija la partida.');
+  const descripcion = txt(x.descripcion, 1000);
+  if (!descripcion) fallar('Falta la descripción de la observación.');
+  let empresa = String(x.empresa || '');
+  if (empresa) { const e = buscar('Empresas', empresa); if (!e || e.proyecto !== pr.id) empresa = ''; }
+  const num = function (v) { const n = Number(v); return v === '' || v == null || !isFinite(n) ? '' : n; };
+  return {
+    ubicacion: ub, recinto: recinto, ubicacion_txt: textoDeUbicacion(pr, ub, recinto), referencia: txt(x.referencia, 120),
+    partida: partida, descripcion: descripcion, severidad: SEVERIDADES.indexOf(x.severidad) >= 0 ? x.severidad : 'Menor',
+    empresa: empresa, plazo: fechaTexto(x.plazo), lat: num(x.lat), lng: num(x.lng)
+  };
+}
+function cambiaAlgo(prev, datos) { return Object.keys(datos).some(function (k) { return String(prev[k]) !== String(datos[k]); }); }
+
+/**
+ * Crea o edita observaciones (una o varias, hasta 25). Al crearlas, el servidor asigna el correlativo
+ * OBS-‹código›-0001 con el candado tomado: dos ITO capturando a la vez nunca repiten un número.
+ * x.nuevo = true: el teléfono aún no recibió el correlativo; si la observación ya había llegado, no se duplica.
+ */
+function accObsGuardar(p, u) {
+  const lista = Array.isArray(p.obs) ? p.obs : (p.obs ? [p.obs] : []);
+  if (!lista.length || lista.length > 25) fallar('Envíe entre 1 y 25 observaciones.');
+  const out = {};
+  lista.forEach(function (x) {
+    const id = String(x.id || '');
+    if (!esId(id)) fallar('Falta el id de la observación.');
+    const prev = buscar('Observaciones', id);
+    const pr = proyectoExistente(prev ? prev.proyecto : x.proyecto);
+    const rol = exigirRol(u, pr.id, ['admin', 'ito']);
+    const vis = buscar('Recepciones', String(prev ? prev.recepcion : (x.recepcion || '')));
+    if (!vis || vis.proyecto !== pr.id) fallar('La visita de esta observación aún no llega al servidor. Se reintentará.', { kind: 'espera' });
+    if (prev && prev.estado === 'Anulada') fallar('La observación ' + prev.correlativo + ' está anulada.');
+    const datos = datosObservacion(x, pr);
+    if (!prev) {
+      if (pr.estado === 'cerrado') fallar('El proyecto ' + pr.codigo + ' está cerrado.');
+      /* Con la visita cerrada solo entra lo que se capturó antes del cierre (por ejemplo, sin señal). */
+      if (vis.estado === 'cerrada' && !(Date.parse(x.capturada_en) <= Date.parse(vis.cerrada_en))) fallar('La visita ' + vis.n_visita + ' ya está cerrada. Pídale al administrador del proyecto que la reabra.');
+      const n = (Number(proyectoFresco(pr.id).n_obs) || 0) + 1;
+      juntar(out, { Proyectos: guardarFilas('Proyectos', [{ id: pr.id, n_obs: n }], u.correo) });
+      const f = Object.assign({ id: id, correlativo: 'OBS-' + pr.codigo + '-' + String(n).padStart(4, '0'), proyecto: pr.id, recepcion: vis.id, estado: 'Abierta', veces_reobservada: 0, capturada_en: fechaIso(x.capturada_en) }, datos);
+      juntar(out, { Observaciones: guardarFilas('Observaciones', [f], u.correo) });
+      registrar(u.correo, 'observación creada', 'Observaciones', id, f.correlativo + ' · ' + f.ubicacion_txt + ' · ' + f.partida + ' · ' + f.severidad);
+      return;
+    }
+    const puede = rol === 'admin' || (prev.creado_por === u.correo && vis.estado === 'abierta');
+    if (!cambiaAlgo(prev, datos) || (x.nuevo && prev.creado_por === u.correo && !puede)) { juntar(out, { Observaciones: [prev] }); return; }
+    if (!puede) fallar('Solo quien registró la observación (con la visita abierta) o el administrador del proyecto pueden editarla.', { kind: 'permiso' });
+    juntar(out, { Observaciones: guardarFilas('Observaciones', [Object.assign({ id: id }, datos)], u.correo) });
+    registrar(u.correo, 'observación editada', 'Observaciones', id, prev.correlativo + ' · ' + datos.ubicacion_txt + ' · ' + datos.severidad);
+  });
+  return { ok: true, filas: salidaTablas(out) };
+}
+
+/** Anula una observación (no se borra nunca). El administrador siempre; la ITO, solo las suyas y con la visita abierta. */
+function accObsAnular(p, u) {
+  const prev = buscar('Observaciones', String(p.id || ''));
+  if (!prev) fallar('La observación aún no llega al servidor. Se reintentará.', { kind: 'espera' });
+  const pr = proyectoExistente(prev.proyecto);
+  const rol = exigirRol(u, pr.id, ['admin', 'ito']);
+  if (prev.estado === 'Anulada') return { ok: true, filas: { Observaciones: [salida('Observaciones', prev)] } };
+  const motivo = txt(p.motivo, 300);
+  if (!motivo) fallar('Escriba el motivo de la anulación.');
+  const vis = buscar('Recepciones', prev.recepcion);
+  if (rol !== 'admin' && !(prev.creado_por === u.correo && vis && vis.estado === 'abierta')) {
+    fallar('La ITO solo anula sus propias observaciones mientras la visita sigue abierta. El administrador del proyecto puede anular siempre.', { kind: 'permiso' });
+  }
+  const res = guardarFilas('Observaciones', [{ id: prev.id, estado: 'Anulada', motivo_anulacion: motivo }], u.correo);
+  registrar(u.correo, 'observación anulada', 'Observaciones', prev.id, prev.correlativo + ' · ' + motivo);
+  return { ok: true, filas: { Observaciones: res.map(function (r) { return salida('Observaciones', r); }) } };
+}
+
+/* ---------- unidades revisadas ---------- */
+
+/**
+ * Marca una unidad como revisada en una visita (aunque no tenga observaciones), o quita la marca.
+ * Hay una sola fila por visita y unidad: si otro teléfono ya la marcó, se actualiza esa y se avisa con «reemplaza».
+ */
+function accRevisionGuardar(p, u) {
+  const x = p.revision || {}, id = String(x.id || '');
+  if (!esId(id)) fallar('Falta el id de la revisión.');
+  const vis = buscar('Recepciones', String(x.recepcion || ''));
+  if (!vis) fallar('La visita aún no llega al servidor. Se reintentará.', { kind: 'espera' });
+  const pr = proyectoExistente(vis.proyecto);
+  const rol = exigirRol(u, pr.id, ['admin', 'ito']);
+  if (vis.estado === 'cerrada' && rol !== 'admin') fallar('La visita ' + vis.n_visita + ' ya está cerrada.');
+  const ub = ubicacionesProyecto(pr.id)[String(x.ubicacion || '')];
+  if (!ub) fallar('La ubicación no existe en el proyecto ' + pr.codigo + '.');
+  const prev = buscar('Revisiones', id) || leerTabla('Revisiones').filter(function (r) { return r.recepcion === vis.id && r.ubicacion === ub.id; })[0];
+  const f = { id: prev ? prev.id : id, proyecto: pr.id, recepcion: vis.id, ubicacion: ub.id, estado: x.estado === 'anulada' ? 'anulada' : 'revisada', comentario: txt(x.comentario, 300) };
+  const res = guardarFilas('Revisiones', [f], u.correo);
+  registrar(u.correo, f.estado === 'revisada' ? 'unidad revisada' : 'unidad sin marca de revisada', 'Revisiones', f.id, pr.codigo + ' · visita ' + vis.n_visita + ' · ' + textoDeUbicacion(pr, ub.id, ''));
+  return { ok: true, filas: { Revisiones: res.map(function (r) { return salida('Revisiones', r); }) }, reemplaza: f.id !== id ? id : '' };
+}
+
+/* ---------- fotos ---------- */
+
+function carpetaFotos(pr) {
+  if (pr.carpeta_fotos) { try { return DriveApp.getFolderById(pr.carpeta_fotos); } catch (e) { /* se vuelve a crear */ } }
+  return subcarpeta(DriveApp.getFolderById(prop('CARPETA_FOTOS')), pr.codigo);
+}
+
+/**
+ * Recibe una foto ya comprimida en el teléfono, en tres tamaños (base64): grande (1600 px), informe (800 px)
+ * y miniatura (480 px). Los archivos se crean en Fotos/‹código›/ sin tomar el candado (es lo lento);
+ * el candado se toma solo para anotar la fila. Si la misma foto llega dos veces, no se duplica.
+ */
+function accFotoSubir(p, u) {
+  const x = p.foto || {}, id = String(x.id || '');
+  if (!esId(id)) fallar('Falta el id de la foto.');
+  const ya = buscar('Fotos', id);
+  if (ya) return { ok: true, repetida: true, filas: { Fotos: [salida('Fotos', ya)] } };
+  const ob = buscar('Observaciones', String(x.observacion || ''));
+  if (!ob) fallar('La observación de esta foto aún no llega al servidor. Se reintentará.', { kind: 'espera' });
+  const pr = proyectoExistente(ob.proyecto);
+  exigirRol(u, pr.id, ['admin', 'ito']);
+  const datos = {};
+  ['grande', 'informe', 'mini'].forEach(function (k) {
+    const s = String(p[k] || '');
+    if (!s || s.length > FOTO_MAX[k] || !/^[A-Za-z0-9+\/]+=*$/.test(s)) fallar('La foto llegó dañada o es demasiado grande. Vuelva a tomarla.');
+    datos[k] = s;
+  });
+  const tipo = x.tipo === 'levantamiento' ? 'levantamiento' : 'hallazgo';
+  const orden = Math.max(1, Math.min(9, Math.round(Number(x.orden) || 1)));
+  const carpeta = carpetaFotos(pr), nombre = (ob.correlativo || ob.id) + ' ' + (tipo === 'levantamiento' ? 'L' : 'H') + orden;
+  const archivos = [];
+  try {
+    archivos.push(carpeta.createFile(Utilities.newBlob(Utilities.base64Decode(datos.grande), 'image/jpeg', nombre + '.jpg')));
+    archivos.push(subcarpeta(carpeta, 'Informe').createFile(Utilities.newBlob(Utilities.base64Decode(datos.informe), 'image/jpeg', nombre + ' (informe).jpg')));
+    archivos.push(subcarpeta(carpeta, 'Miniaturas').createFile(Utilities.newBlob(Utilities.base64Decode(datos.mini), 'image/jpeg', nombre + ' (mini).jpg')));
+  } catch (e) {
+    archivos.forEach(botar);
+    throw e;
+  }
+  const lock = LockService.getScriptLock();
+  try { lock.waitLock(20000); }
+  catch (e) { archivos.forEach(botar); return { ok: false, kind: 'busy', msg: 'El servidor está ocupado. Se reintentará en unos segundos.' }; }
+  try {
+    const ya2 = buscar('Fotos', id);
+    if (ya2) { archivos.forEach(botar); return { ok: true, repetida: true, filas: { Fotos: [salida('Fotos', ya2)] } }; }
+    const f = {
+      id: id, proyecto: pr.id, observacion: ob.id, tipo: tipo, orden: orden,
+      archivo: archivos[0].getId(), archivo_informe: archivos[1].getId(), miniatura: archivos[2].getId(),
+      ancho: Number(x.ancho) || 0, alto: Number(x.alto) || 0, bytes: Number(x.bytes) || 0, estado: 'subida', capturada_en: fechaIso(x.capturada_en)
+    };
+    const res = guardarFilas('Fotos', [f], u.correo);
+    if (datos.mini.length < 90000) cPut('FM_' + id, JSON.stringify({ p: pr.id, d: datos.mini }));
+    registrar(u.correo, 'foto', 'Fotos', id, (ob.correlativo || ob.id) + ' · ' + tipo + ' ' + orden + ' · ' + Math.round((Number(x.bytes) || 0) / 1024) + ' KB');
+    terminar();   // publica la versión antes de soltar el candado
+    return { ok: true, filas: { Fotos: res.map(function (r) { return salida('Fotos', r); }) } };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Entrega fotos (base64) a quien participa en el proyecto. tam: «mini» (hasta 12), «informe» (hasta 4) o «grande» (1). */
+function accFotoVer(p, u) {
+  const tam = p.tam === 'informe' || p.tam === 'grande' ? p.tam : 'mini';
+  const max = tam === 'mini' ? 12 : tam === 'informe' ? 4 : 1;
+  const ids = (Array.isArray(p.ids) ? p.ids : [p.id]).map(String).filter(esId).slice(0, max);
+  const out = {}, permitido = {};
+  const puede = function (pid) {
+    if (!(pid in permitido)) permitido[pid] = !!rolEn(u, pid);
+    return permitido[pid];
+  };
+  ids.forEach(function (id) {
+    if (tam === 'mini') {
+      const c = cGet('FM_' + id);
+      if (c) { try { const o = JSON.parse(c); if (puede(o.p)) { out[id] = o.d; return; } } catch (e) { /* se lee de Drive */ } }
+    }
+    const f = buscar('Fotos', id);
+    if (!f || !puede(f.proyecto)) return;
+    const fid = tam === 'grande' ? f.archivo : tam === 'informe' ? f.archivo_informe : f.miniatura;
+    try {
+      out[id] = Utilities.base64Encode(DriveApp.getFileById(fid).getBlob().getBytes());
+      if (tam === 'mini' && out[id].length < 90000) cPut('FM_' + id, JSON.stringify({ p: f.proyecto, d: out[id] }));
+    } catch (e) { /* el archivo ya no está en Drive */ }
+  });
+  return { ok: true, tam: tam, datos: out };
 }
 
 /* ================================================================ respaldos */
@@ -1324,6 +1608,79 @@ function pruebas() {
     r = llamar({ action: 'catalogo_guardar', token: tJ.token, items: [{ id: idForm, ambito: 'tipo:Hotelería', tipo: 'partida', nombre: '=HYPERLINK("x")', orden: 999 }] });
     const releida = leerTabla('Catalogos').filter(function (x) { return x.id === idForm; })[0];
     ok('Biblioteca: texto con «=» se guarda como texto, no como fórmula', r.ok && releida && releida.nombre === '=HYPERLINK("x")', JSON.stringify(releida));
+
+    /* 4. Etapa 2: visitas, observaciones con correlativo, fotos y unidades revisadas. */
+    const V1 = Utilities.getUuid(), O1 = Utilities.getUuid(), O2 = Utilities.getUuid(), F1 = Utilities.getUuid();
+    r = llamar({ action: 'visita_guardar', token: tL.token, visita: { id: V1, proyecto: P1, tipo: 'R0 · Primera revisión', fecha: '2026-12-04' } });
+    ok('Lectura no crea visitas', !r.ok && r.kind === 'permiso', corto(r));
+    r = llamar({ action: 'visita_guardar', token: tI.token, visita: { id: V1, proyecto: P1, tipo: 'R0 · Primera revisión', fecha: '04-12-2026' } });
+    ok('La ITO crea una visita y el servidor la numera', r.ok && r.filas.Recepciones[0].n_visita === 1 && r.filas.Recepciones[0].fecha === '2026-12-04' && r.filas.Recepciones[0].estado === 'abierta' && r.filas.Recepciones[0].ito === 'ito.prueba' + D, corto(r));
+    r = llamar({ action: 'visita_guardar', token: tI.token, visita: { id: V1, proyecto: P1, tipo: 'R0 · Primera revisión', fecha: '2026-12-04' } });
+    ok('Reenviar la visita no la duplica ni cambia su número', r.ok && r.filas.Recepciones[0].n_visita === 1 && leerTabla('Recepciones').length === 1, corto(r));
+    const obsP = function (id, extra) {
+      return Object.assign({ id: id, proyecto: P1, recepcion: V1, ubicacion: urg.id, recinto: 'Box 1', partida: 'Pinturas', descripcion: 'Retape visible', severidad: 'Menor', plazo: '2026-12-19', capturada_en: iso(new Date()), nuevo: true }, extra || {});
+    };
+    r = llamar({ action: 'obs_guardar', token: tI.token, obs: obsP(O1, { recepcion: Utilities.getUuid() }) });
+    ok('Observación cuya visita aún no llega: se reintenta después', !r.ok && r.kind === 'espera', corto(r));
+    r = llamar({ action: 'obs_guardar', token: tI.token, obs: obsP(O1) });
+    const o1 = r.ok && r.filas.Observaciones[0];
+    ok('Primera observación: OBS-ZZ-SALUD-0001, abierta y con la ubicación en texto', !!o1 && o1.correlativo === 'OBS-ZZ-SALUD-0001' && o1.estado === 'Abierta' && o1.ubicacion_txt === 'Edificio A · Nivel 1 · Urgencia · Box 1', corto(r));
+    r = llamar({ action: 'obs_guardar', token: tI.token, obs: obsP(O1) });
+    ok('Reenviar la misma observación no la duplica', r.ok && r.filas.Observaciones[0].correlativo === 'OBS-ZZ-SALUD-0001' && leerTabla('Observaciones').length === 1, corto(r));
+    r = llamar({ action: 'obs_guardar', token: tA.token, obs: obsP(O2, { severidad: 'Crítica', partida: 'Gases clínicos', descripcion: 'Toma de oxígeno sin rotular' }) });
+    ok('Otra persona registra la segunda: OBS-ZZ-SALUD-0002', r.ok && r.filas.Observaciones[0].correlativo === 'OBS-ZZ-SALUD-0002' && r.filas.Proyectos[0].n_obs === 2, corto(r));
+    r = llamar({ action: 'obs_guardar', token: tI.token, obs: obsP(O2, { nuevo: false, descripcion: 'Cambio ajeno' }) });
+    ok('La ITO no edita la observación de otra persona', !r.ok && r.kind === 'permiso', corto(r));
+    r = llamar({ action: 'obs_guardar', token: tI.token, obs: obsP(O1, { nuevo: false, severidad: 'Mayor', descripcion: 'Retape visible en muro norte' }) });
+    ok('Su autora la edita mientras la visita está abierta (el correlativo no cambia)', r.ok && r.filas.Observaciones[0].severidad === 'Mayor' && r.filas.Observaciones[0].correlativo === 'OBS-ZZ-SALUD-0001', corto(r));
+    r = llamar({ action: 'obs_guardar', token: tI.token, obs: obsP(Utilities.getUuid(), { descripcion: '  ' }) });
+    ok('Observación sin descripción se rechaza', !r.ok && !r.kind, corto(r));
+    const ubP2 = leerTabla('Ubicaciones').filter(function (x) { return x.proyecto === P2; })[0];
+    r = llamar({ action: 'obs_guardar', token: tI.token, obs: obsP(Utilities.getUuid(), { ubicacion: ubP2.id }) });
+    ok('Una ubicación de otro proyecto se rechaza', !r.ok, corto(r));
+    const jpg = Utilities.base64Encode(Utilities.newBlob('foto de prueba').getBytes());
+    r = llamar({ action: 'foto_subir', token: tI.token, foto: { id: F1, observacion: Utilities.getUuid(), orden: 1 }, grande: jpg, informe: jpg, mini: jpg });
+    ok('Foto cuya observación aún no llega: se reintenta después', !r.ok && r.kind === 'espera', corto(r));
+    r = llamar({ action: 'foto_subir', token: tL.token, foto: { id: F1, observacion: O1, orden: 1 }, grande: jpg, informe: jpg, mini: jpg });
+    ok('Lectura no sube fotos', !r.ok && r.kind === 'permiso', corto(r));
+    r = llamar({ action: 'foto_subir', token: tI.token, foto: { id: F1, observacion: O1, orden: 1, ancho: 1600, alto: 1200, bytes: 14 }, grande: jpg, informe: jpg, mini: 'no es base64!' });
+    ok('Foto dañada se rechaza sin dejar la fila', !r.ok && leerTabla('Fotos').length === 0, corto(r));
+    r = llamar({ action: 'foto_subir', token: tI.token, foto: { id: F1, observacion: O1, orden: 1, ancho: 1600, alto: 1200, bytes: 14 }, grande: jpg, informe: jpg, mini: jpg });
+    const f1 = r.ok && r.filas.Fotos[0];
+    ok('Foto subida: queda en Fotos con sus 3 archivos en Drive', !!f1 && f1.archivo && f1.archivo_informe && f1.miniatura && f1.tipo === 'hallazgo' && f1.observacion === O1, corto(r));
+    r = llamar({ action: 'foto_subir', token: tI.token, foto: { id: F1, observacion: O1, orden: 1 }, grande: jpg, informe: jpg, mini: jpg });
+    ok('Reenviar la foto no la duplica', r.ok && r.repetida === true && leerTabla('Fotos').length === 1, corto(r));
+    r = llamar({ action: 'foto_ver', token: tL.token, ids: [F1] });
+    ok('Lectura ve la miniatura', r.ok && r.datos[F1] === jpg, corto(r));
+    r = llamar({ action: 'foto_ver', token: tL.token, ids: [F1], tam: 'informe' });
+    ok('Y la foto del tamaño del informe', r.ok && r.datos[F1] === jpg, corto(r));
+    const RV = Utilities.getUuid();
+    r = llamar({ action: 'revision_guardar', token: tI.token, revision: { id: RV, recepcion: V1, ubicacion: urg.id, estado: 'revisada' } });
+    ok('La ITO marca una unidad como revisada', r.ok && r.filas.Revisiones[0].estado === 'revisada', corto(r));
+    r = llamar({ action: 'revision_guardar', token: tA.token, revision: { id: Utilities.getUuid(), recepcion: V1, ubicacion: urg.id, estado: 'revisada' } });
+    ok('Marcarla desde otro teléfono no la duplica', r.ok && r.filas.Revisiones[0].id === RV && !!r.reemplaza && leerTabla('Revisiones').length === 1, corto(r));
+    r = llamar({ action: 'obs_anular', token: tI.token, id: O1, motivo: '' });
+    ok('Anular pide motivo', !r.ok, corto(r));
+    r = llamar({ action: 'obs_anular', token: tI.token, id: O2, motivo: 'No corresponde' });
+    ok('La ITO no anula la observación de otra persona', !r.ok && r.kind === 'permiso', corto(r));
+    r = llamar({ action: 'visita_guardar', token: tI.token, visita: { id: V1, estado: 'cerrada' } });
+    ok('La ITO a cargo cierra su visita', r.ok && r.filas.Recepciones[0].estado === 'cerrada' && r.filas.Recepciones[0].cerrada_por === 'ito.prueba' + D, corto(r));
+    r = llamar({ action: 'obs_guardar', token: tI.token, obs: obsP(Utilities.getUuid(), { capturada_en: iso(new Date(Date.now() + 60000)) }) });
+    ok('Con la visita cerrada no entran observaciones nuevas', !r.ok, corto(r));
+    r = llamar({ action: 'obs_guardar', token: tI.token, obs: obsP(Utilities.getUuid(), { capturada_en: iso(new Date(Date.now() - 3600000)) }) });
+    ok('Pero sí las capturadas sin señal antes del cierre', r.ok && r.filas.Observaciones[0].correlativo === 'OBS-ZZ-SALUD-0003', corto(r));
+    r = llamar({ action: 'obs_guardar', token: tI.token, obs: obsP(O1, { nuevo: false, descripcion: 'Otro cambio' }) });
+    ok('Con la visita cerrada la ITO ya no edita', !r.ok && r.kind === 'permiso', corto(r));
+    r = llamar({ action: 'visita_guardar', token: tI.token, visita: { id: V1, estado: 'abierta' } });
+    ok('Solo el administrador del proyecto reabre una visita', !r.ok && r.kind === 'permiso', corto(r));
+    r = llamar({ action: 'obs_anular', token: tA.token, id: O1, motivo: 'Duplicada' });
+    ok('El administrador anula con motivo aunque la visita esté cerrada', r.ok && r.filas.Observaciones[0].estado === 'Anulada' && r.filas.Observaciones[0].motivo_anulacion === 'Duplicada', corto(r));
+    r = llamar({ action: 'visita_guardar', token: tA.token, visita: { id: V1, estado: 'abierta' } });
+    ok('El administrador reabre la visita', r.ok && r.filas.Recepciones[0].estado === 'abierta', corto(r));
+    r = llamar({ action: 'visita_guardar', token: tA.token, visita: { id: Utilities.getUuid(), proyecto: P1, tipo: 'R1 · Segunda revisión' } });
+    ok('La segunda visita recibe el n.º 2', r.ok && r.filas.Recepciones[0].n_visita === 2, corto(r));
+    r = llamar({ action: 'sync', token: tI.token, since: 0, epoca: 'prueba' });
+    ok('La ITO recibe visitas, observaciones, fotos y revisiones de su proyecto', r.ok && r.tablas.Recepciones.length === 2 && r.tablas.Observaciones.length === 3 && r.tablas.Fotos.length === 1 && r.tablas.Revisiones.length === 1, corto(r));
 
     r = llamar({ action: 'participante_guardar', token: tA.token, participante: { proyecto: P1, correo: 'ito.prueba' + D, rol: 'ito', estado: 'inactivo' } });
     r = llamar({ action: 'sync', token: tI.token, since: v1, epoca: 'prueba', proyectos: [P1] });

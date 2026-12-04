@@ -9,6 +9,9 @@
 <meta name="theme-color" content="#FFFFFF">
 <link rel="icon" type="image/png" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ITO GIP">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&display=swap">
@@ -191,7 +194,7 @@ pre.ej{margin:8px 0 0;padding:10px 12px;background:var(--surface-2);border-radiu
 .nav .badge{position:absolute;top:8px;left:calc(50% + 6px)}
 
 /* avisos flotantes y diálogos */
-.toast{position:fixed;left:16px;right:16px;bottom:calc(var(--nav-h) + 14px + env(safe-area-inset-bottom,0px));z-index:40;max-width:520px;margin:0 auto;padding:13px 16px;border-radius:12px;background:var(--grafito);color:var(--on-grafito);font-weight:500;box-shadow:0 6px 22px rgba(0,0,0,.25)}
+.toast{position:fixed;left:16px;right:16px;bottom:calc(var(--nav-h) + 14px + env(safe-area-inset-bottom,0px));z-index:70;max-width:520px;margin:0 auto;padding:13px 16px;border-radius:12px;background:var(--grafito);color:var(--on-grafito);font-weight:500;box-shadow:0 6px 22px rgba(0,0,0,.25)}
 .toast.err{background:var(--danger);color:#fff}
 .velo{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
 .dialogo{width:100%;max-width:520px;background:var(--surface);border-radius:18px 18px 0 0;padding:22px 18px calc(18px + env(safe-area-inset-bottom,0px))}
@@ -214,6 +217,91 @@ pre.ej{margin:8px 0 0;padding:10px 12px;background:var(--surface-2);border-radiu
 .lib{display:block;width:100%;text-align:left;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);box-shadow:var(--shadow);margin-bottom:10px}
 .lib b{display:block;font:700 16px/1.25 var(--f-title)}
 .lib span{display:block;font-size:14px;color:var(--muted);margin-top:3px}
+
+/* visitas y captura (etapa 2) */
+.btn.grande{min-height:56px;font-size:17px}
+.estado.err{background:var(--danger-soft);color:var(--danger)}.estado.err i{background:var(--danger)}
+.estado.cola{background:var(--accent-soft);color:var(--accent)}.estado.cola i{background:var(--primary)}
+.ubic{padding:8px 8px 10px;margin-bottom:14px}
+.ubic-top{display:flex;align-items:center;gap:4px}
+.ubic-txt{flex:1;min-width:0;border:0;background:transparent;text-align:center;padding:4px 2px;border-radius:10px}
+.ubic-txt:active{background:var(--surface-2)}
+.ubic-txt small{display:block;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ubic-txt b{display:block;font:700 24px/1.15 var(--f-title);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ubic-elegir{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;border:2px dashed var(--primary);border-radius:10px;background:var(--accent-soft);padding:10px 14px;text-align:left;color:var(--accent)}
+.ubic-elegir b{display:block;font:700 17px var(--f-title)}.ubic-elegir span span{display:block;font-size:14px;color:var(--muted)}
+.recintos{margin:6px -8px 0;padding:2px 8px 6px}
+.chip.r{min-height:44px;padding:0 14px;font-size:15px}
+.ubic-pie{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 6px 0}
+.rev{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line-2);background:var(--surface);font:600 14px var(--f-title);color:var(--ink);white-space:nowrap}
+.rev.on{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
+.rev .ico{width:18px;height:18px}
+.fotos{display:flex;gap:10px;flex-wrap:wrap;margin:2px 0 8px}
+.camara{position:relative;width:104px;height:104px;border:2px dashed var(--primary);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--accent);font:600 14px var(--f-title);cursor:pointer;background:var(--accent-soft);text-align:center}
+.camara .ico{width:34px;height:34px}
+.galeria{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--accent);font:600 14px var(--f-title);cursor:pointer;position:relative}
+.galeria .ico{width:20px;height:20px}
+.miniatura{position:relative;width:104px;height:104px;border-radius:12px;overflow:hidden;background:var(--surface-2);border:1px solid var(--line);flex:none}
+.miniatura img{width:100%;height:100%;object-fit:cover;display:block}
+.miniatura.mala{border-color:var(--danger)}
+.miniatura .quitar,.miniatura .marcar{position:absolute;width:36px;height:36px;border-radius:50%;border:0;background:rgba(0,0,0,.62);color:#fff;display:flex;align-items:center;justify-content:center;padding:0}
+.miniatura .quitar{top:4px;right:4px}.miniatura .marcar{left:4px;bottom:4px}
+.miniatura .quitar .ico,.miniatura .marcar .ico{width:18px;height:18px}
+.procesando{position:absolute;inset:auto 0 0 0;padding:4px 6px;background:rgba(0,0,0,.6);color:#fff;font-size:11.5px;line-height:1.2}
+.lbl{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-weight:600;font-size:15px;margin:16px 0 7px}
+.lbl small{font-weight:500;color:var(--muted);font-size:13px;text-align:right}
+textarea.desc{min-height:72px;font:16px/1.4 var(--f-body)}
+.chip.p{min-height:44px;font-size:14.5px;padding:0 14px}
+.chip.f{min-height:40px;font-size:14px;padding:0 12px;border-style:dashed}
+.chip.f.on{border-style:solid}
+.chip.mas{color:var(--accent);border-color:transparent;background:transparent}
+.chip.chico{min-height:38px;padding:0 12px;font-size:14px}
+.sev{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.sev button{min-height:56px;border-radius:10px;border:2px solid var(--line-2);background:var(--surface);font:700 16px var(--f-title);color:var(--ink)}
+.sev button.critica.on{background:var(--sev-critica);border-color:var(--sev-critica);color:#fff}
+.sev button.mayor.on{background:var(--sev-mayor);border-color:var(--sev-mayor);color:#fff}
+.sev button.menor.on{background:var(--sev-menor);border-color:var(--sev-menor);color:#fff}
+:root[data-tema="oscuro"] .sev button.on{color:#1B1C1E}
+.pill.sev-critica{background:var(--danger-soft);color:var(--sev-critica);border-color:transparent}
+.pill.sev-mayor{background:var(--warn-soft);color:var(--sev-mayor);border-color:transparent}
+.pill.sev-menor{background:var(--surface-2);color:var(--sev-menor)}
+.fila.obs .der{flex-direction:column;align-items:flex-end;gap:4px}
+.mini{width:56px;height:56px;border-radius:8px;object-fit:cover;background:var(--surface-2);flex:none;display:flex;align-items:center;justify-content:center;color:var(--muted)}
+.fila.apagada .mini{opacity:.5}
+.migas{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.chip.u.hecha{border-color:var(--ok);background:var(--ok-soft);color:var(--ok)}
+.chip.u.on{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
+.galeria-obs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-bottom:12px}
+.galeria-obs img{width:100%;border-radius:10px;display:block;background:var(--surface-2)}
+.foto-vacia{display:flex;align-items:center;justify-content:center;aspect-ratio:4/3;border-radius:10px;background:var(--surface-2);color:var(--muted);font-size:14px}
+.tabla-c{overflow-x:auto}
+.tabla{width:100%;border-collapse:collapse;font-size:14px}
+.tabla th{font:700 12.5px/1.2 var(--f-title);color:var(--muted);text-transform:uppercase;letter-spacing:.04em;padding:10px 8px;text-align:center;white-space:nowrap}
+.tabla td{padding:9px 8px;border-top:1px solid var(--line);text-align:center;white-space:nowrap}
+.tabla th:first-child,.tabla td:first-child{text-align:left;padding-left:14px}
+.tabla td b{display:block;font:700 15px var(--f-title)}
+.tabla td small{display:block;color:var(--muted);font-size:12px}
+.tabla tfoot td{font-weight:700;background:var(--surface-2)}
+.tabla tbody tr[data-act]{cursor:pointer}
+.tabla tbody tr.sel{background:var(--accent-soft)}
+.tabla .okc{color:var(--ok)}.tabla .medio{color:var(--warn)}.tabla .cero{color:var(--muted)}
+.tabla.det td.hecha{color:var(--ok)}
+.tabla.det td.hecha .ico{width:18px;height:18px;vertical-align:-4px}
+.marcador{position:fixed;inset:0;z-index:60;background:#0b0b0c;display:flex;flex-direction:column;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+.marc-lienzo{flex:1;position:relative;min-height:0}
+.marc-lienzo canvas{position:absolute;inset:0;touch-action:none}
+.marc-barra{display:flex;gap:6px;padding:10px;background:#18181a;overflow-x:auto}
+.marc-barra button{flex:1 0 auto;min-height:52px;min-width:64px;border:0;border-radius:10px;background:#2a2a2d;color:#fff;font:600 13px var(--f-title);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0 10px}
+.marc-barra button.on{background:#FF2D2D}
+.marc-barra button.listo{background:var(--primary)}
+.marc-barra button[disabled]{opacity:.4}
+.marc-barra .ico{width:20px;height:20px}
+.dialogo .inp{margin-bottom:16px}
+.galeria-obs.una{grid-template-columns:1fr}
+.foto-btn{display:block;padding:0;border:0;background:transparent;width:100%}
+.visor{position:fixed;inset:0;z-index:65;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center}
+.visor img{max-width:100%;max-height:100%;object-fit:contain}
+.visor .iconbtn{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));right:10px;background:rgba(255,255,255,.15);color:#fff}
 </style>
 </head>
 <body>
@@ -245,8 +333,8 @@ const ROL_DESC = {
   lectura: 'Ve las observaciones y descarga informes. No modifica nada.'
 };
 const SEVERIDADES = ['Crítica', 'Mayor', 'Menor'];
-const TABLAS = { Usuarios: 'correo', Proyectos: 'id', Participantes: 'id', Catalogos: 'id', Empresas: 'id', Ubicaciones: 'id', Recepciones: 'id', Observaciones: 'id', Fotos: 'id', Informes: 'id' };
-const POR_PROYECTO = ['Participantes', 'Empresas', 'Ubicaciones', 'Recepciones', 'Observaciones', 'Fotos', 'Informes'];
+const TABLAS = { Usuarios: 'correo', Proyectos: 'id', Participantes: 'id', Catalogos: 'id', Empresas: 'id', Ubicaciones: 'id', Recepciones: 'id', Observaciones: 'id', Fotos: 'id', Revisiones: 'id', Informes: 'id' };
+const POR_PROYECTO = ['Participantes', 'Empresas', 'Ubicaciones', 'Recepciones', 'Observaciones', 'Fotos', 'Revisiones', 'Informes'];
 /* Ejemplos de lista de estructura según el tipo de proyecto. */
 const EJEMPLOS = {
   'Habitacional': 'Torre A;1;Hall;Área común\nTorre A;5;501-504;Depto\nSubterráneo;-1;B01-B20;Bodega',
@@ -322,7 +410,14 @@ const ICO = {
   nube: '<path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 9.5 4.25 4.25 0 0 0 7 18z"/>',
   planilla: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M10 3v18"/>',
   tema: '<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>',
-  llave: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/>'
+  llave: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/>',
+  camara: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>',
+  foto: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  lapiz: '<path d="M4 20l4.5-1L19 8.5 15.5 5 5 15.5 4 20zM13.5 7l3.5 3.5"/>',
+  circulo: '<ellipse cx="12" cy="12" rx="8.5" ry="7"/>',
+  deshacer: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
+  enviar: '<path d="M21 3L10 14M21 3l-7 18-4-7-7-4 18-7z"/>'
 };
 function ico(n) { return '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">' + ICO[n] + '</svg>'; }
 
@@ -332,13 +427,13 @@ let db = null;
 function abrirDB() {
   return new Promise(function (res) {
     let r;
-    try { r = indexedDB.open(DEMO ? 'gip-ito-demo-v2' : 'gip-ito-v2', 1); } catch (e) { res(null); return; }
+    try { r = indexedDB.open(DEMO ? 'gip-ito-demo-v3' : 'gip-ito-v2', 2); } catch (e) { res(null); return; }
     r.onupgradeneeded = function () {
-      const d = r.result;
-      d.createObjectStore('kv');
-      Object.keys(TABLAS).forEach(function (n) { d.createObjectStore(n, { keyPath: TABLAS[n] }); });
-      d.createObjectStore('cola', { keyPath: 'id' });
-      d.createObjectStore('blobs');
+      const d = r.result, hay = function (n) { return d.objectStoreNames.contains(n); };
+      if (!hay('kv')) d.createObjectStore('kv');
+      Object.keys(TABLAS).forEach(function (n) { if (!hay(n)) d.createObjectStore(n, { keyPath: TABLAS[n] }); });
+      if (!hay('cola')) d.createObjectStore('cola', { keyPath: 'id' });
+      if (!hay('blobs')) d.createObjectStore('blobs');
     };
     r.onsuccess = function () { res(r.result); };
     r.onerror = function () { res(null); };
@@ -369,17 +464,30 @@ Object.keys(TABLAS).forEach(function (n) { D[n] = new Map(); });
 function filas(n) { return Array.from(D[n].values()); }
 async function cargarLocal() {
   for (const n of Object.keys(TABLAS)) { D[n] = new Map((await idb.all(n)).map(function (x) { return [x[TABLAS[n]], x]; })); }
+  ARB.sucio = true;
 }
+/* Lo que llega del servidor. Si el teléfono tiene cambios sin enviar de ese registro, se conservan
+   y solo se toman los campos que pone el servidor (correlativo, n.º de visita). */
 async function aplicarFilas(tablas) {
   for (const n of Object.keys(tablas || {})) {
     if (!D[n]) continue;
-    const arr = tablas[n];
+    const arr = tablas[n].map(function (x) { const loc = D[n].get(x[TABLAS[n]]); return loc && loc._pend ? mezclarServidor(loc, x) : x; });
     arr.forEach(function (x) { D[n].set(x[TABLAS[n]], x); });
     await idb.putMany(n, arr);
   }
+  ARB.sucio = true;
 }
 async function borrarLocal() {
   for (const n of Object.keys(TABLAS)) { D[n].clear(); await idb.clear(n); }
+  ARB.sucio = true;
+}
+/** Borra todo lo del teléfono, incluida la cola y las fotos (al cerrar sesión o cambiar de cuenta). */
+async function borrarTodo() {
+  await borrarLocal();
+  await idb.clear('cola'); await idb.clear('blobs');
+  COLA.items = [];
+  FOTO.urls.forEach(function (u) { try { if (u) URL.revokeObjectURL(u); } catch (e) { /* opcional */ } });
+  FOTO.urls.clear(); FOTO.cargando.clear();
 }
 
 /* ================================================================ estado */
@@ -393,7 +501,8 @@ function guardarPrefs() { try { localStorage.setItem('gip-ito-prefs', JSON.strin
 const ui = {
   pila: [{ p: 'proyectos' }], form: null, toast: null, confirm: null, guardando: false, guardadoAt: 0,
   ingreso: {}, buscar: '', verCerrados: false, sinSenal: false, catTab: null, catPartida: '', catEdit: null,
-  uFiltro: 'activo', sesionesDe: null, respaldos: null, preview: null, verInactivas: false, verQuitados: false
+  uFiltro: 'activo', sesionesDe: null, respaldos: null, preview: null, verInactivas: false, verQuitados: false,
+  cap: null, sel: null, ctlGrupo: '', ctlTip: null, salirCap: false, verVisitas: false, verFoto: null
 };
 function ruta() { return ui.pila[ui.pila.length - 1]; }
 function yo() { return S.sesion && S.sesion.yo || {}; }
@@ -419,14 +528,18 @@ function nivelesBiblioteca(tipo) {
 /* ================================================================ servidor */
 
 /* La solicitud va como texto plano (sin Content-Type): así el navegador no hace la consulta previa de CORS, que Apps Script no responde. */
-async function api(accion, datos) {
+async function api(accion, datos, ms) {
   const p = Object.assign({ action: accion }, datos || {});
   if (S.sesion && !p.token) p.token = S.sesion.token;
   let r;
   if (DEMO) r = await Demo.llamar(p);
   else {
-    const resp = await fetch(API, { method: 'POST', body: JSON.stringify(p), cache: 'no-store' });
-    r = await resp.json();
+    /* Sin respuesta en el tiempo máximo se trata como «sin señal» y se reintenta después. */
+    const ctl = window.AbortController ? new AbortController() : null, t = ctl ? setTimeout(function () { ctl.abort(); }, ms || 45000) : 0;
+    try {
+      const resp = await fetch(API, { method: 'POST', body: JSON.stringify(p), cache: 'no-store', signal: ctl ? ctl.signal : undefined });
+      r = await resp.json();
+    } finally { clearTimeout(t); }
   }
   if (r && !r.ok && r.kind === 'sesion' && S.sesion) await sesionPerdida(r.msg);
   return r || { ok: false, msg: 'El servidor no respondió.' };
@@ -449,7 +562,13 @@ async function sincronizar() {
 }
 async function aplicarSync(r) {
   if (r.same) return;
-  if (r.reinicio) await borrarLocal();
+  if (r.reinicio) {
+    /* Se restauró un respaldo: se recarga todo, pero sin perder lo registrado en el teléfono que aún no se envía. */
+    const guardar = {};
+    Object.keys(TABLAS).forEach(function (n) { const ps = filas(n).filter(function (x) { return x._pend; }); if (ps.length) guardar[n] = ps; });
+    await borrarLocal();
+    for (const n of Object.keys(guardar)) { guardar[n].forEach(function (x) { D[n].set(x[TABLAS[n]], x); }); await idb.putMany(n, guardar[n]); }
+  }
   await aplicarFilas(r.tablas || {});
   if (Array.isArray(r.proyectos)) {
     /* Proyectos que ya no ve (por ejemplo, porque lo quitaron como participante): se borran del teléfono. */
@@ -488,7 +607,7 @@ async function entrar(datos) {
 }
 async function iniciarSesion(r) {
   const antes = await idb.get('kv', 'ultimo');
-  if (antes && antes !== r.yo.correo) { await borrarLocal(); await idb.put('kv', null, 'sync'); Object.assign(SY, { v: 0, epoca: '', proyectos: [] }); }
+  if (antes && antes !== r.yo.correo) { await borrarTodo(); await idb.put('kv', null, 'sync'); Object.assign(SY, { v: 0, epoca: '', proyectos: [] }); }
   S.sesion = { token: r.token, vence: r.vence, yo: r.yo, planilla: r.planilla || '' };
   await idb.put('kv', S.sesion, 'sesion');
   await idb.put('kv', r.yo.correo, 'ultimo');
@@ -496,6 +615,7 @@ async function iniciarSesion(r) {
   toast('Hola, ' + (r.yo.nombre || r.yo.correo).split(' ')[0] + '.');
   render();
   sincronizar();
+  if (COLA.items.length) programarEnvio(1500);
 }
 async function solicitarAcceso() {
   const d = ui.ingreso.datos;
@@ -518,13 +638,22 @@ async function cerrarSesion() {
 async function salirLocal() {
   S.sesion = null;
   await idb.put('kv', null, 'sesion');
-  await borrarLocal();
+  await borrarTodo();
   await idb.put('kv', null, 'sync');
   Object.assign(SY, { v: 0, epoca: '', proyectos: [], at: 0, err: '' });
   ui.pila = [{ p: 'proyectos' }]; ui.ingreso = {}; ui.form = null;
   render();
 }
 async function sesionPerdida(msg) {
+  /* Si hay registros sin enviar, no se borran: al volver a ingresar con la misma cuenta se envían. */
+  if (COLA.items.length) {
+    S.sesion = null;
+    await idb.put('kv', null, 'sesion');
+    ui.pila = [{ p: 'proyectos' }]; ui.form = null; ui.cap = null;
+    ui.ingreso = { error: (msg || 'Su sesión se cerró.') + ' Vuelva a ingresar con la misma cuenta: hay ' + plural(COLA.items.length, 'registro', 'registros') + ' sin enviar guardados en este teléfono.' };
+    render();
+    return;
+  }
   await salirLocal();
   ui.ingreso = { error: msg || 'Su sesión se cerró. Vuelva a ingresar.' };
   render();
@@ -607,6 +736,525 @@ function contadores(pid) {
 function horas(h) { h = Number(h) || 0; return h % 24 === 0 ? plural(h / 24, 'día', 'días') : plural(h, 'hora', 'horas'); }
 function nombreAmbito(a) { return a === 'gip' ? 'Base GIP' : a.indexOf('tipo:') === 0 ? a.slice(5) : ((proyecto(a) || {}).codigo || 'Proyecto'); }
 
+/* ================================================================ árbol de ubicaciones (para capturar) */
+
+const ARB = { sucio: true, hijos: new Map(), hojas: new Map() };
+function prepararArbol() {
+  if (!ARB.sucio) return;
+  ARB.hijos = new Map(); ARB.hojas = new Map();
+  filas('Ubicaciones').forEach(function (u) {
+    if (u.activa === 'no') return;
+    const k = u.proyecto + '|' + (u.padre || '');
+    if (!ARB.hijos.has(k)) ARB.hijos.set(k, []);
+    ARB.hijos.get(k).push(u);
+  });
+  ARB.hijos.forEach(function (l) { l.sort(function (a, b) { return (a.orden - b.orden) || a.nombre.localeCompare(b.nombre, 'es', { numeric: true }); }); });
+  ARB.sucio = false;
+}
+function hijosDe(pid, padre) { prepararArbol(); return ARB.hijos.get(pid + '|' + (padre || '')) || []; }
+/** Unidades del proyecto (las ubicaciones sin hijos), en el orden de la estructura. */
+function hojasDe(pid) {
+  prepararArbol();
+  if (ARB.hojas.has(pid)) return ARB.hojas.get(pid);
+  const out = [];
+  const rec = function (padre, g) {
+    hijosDe(pid, padre).forEach(function (u) { if (hijosDe(pid, u.id).length && g < 8) rec(u.id, g + 1); else out.push(u); });
+  };
+  rec('', 0);
+  ARB.hojas.set(pid, out);
+  return out;
+}
+function rutaNodos(nodo) {
+  const out = []; let y = nodo, g = 0;
+  while (y && g++ < 10) { out.unshift(y); y = D.Ubicaciones.get(y.padre); }
+  return out;
+}
+function textoUbic(nodo, recinto) { return nodo ? textoUbicacion(rutaNodos(nodo), niveles(proyecto(nodo.proyecto)), recinto) : ''; }
+function etiquetaNodo(nodo) { return nodo ? textoUbicacion([nodo], niveles(proyecto(nodo.proyecto)), '') : ''; }
+function recintosDe(nodo) {
+  if (!nodo) return [];
+  if (nodo.recintos) return nodo.recintos.split('|').filter(Boolean);
+  const t = nodo.tipologia ? D.Catalogos.get(nodo.tipologia) : null;
+  return t ? String(t.valor || '').split('|').filter(Boolean) : [];
+}
+
+/* ================================================================ visitas y observaciones: datos derivados */
+
+function hoy() { const p = partes(new Date()); return p.year + '-' + p.month + '-' + p.day; }
+function visitasDe(pid) {
+  const orden = function (v) { return v.n_visita || 1e9; };
+  return filas('Recepciones').filter(function (v) { return v.proyecto === pid; }).sort(function (a, b) {
+    return ((a.estado === 'abierta' ? 0 : 1) - (b.estado === 'abierta' ? 0 : 1)) || (orden(b) - orden(a)) || String(b.creado_en).localeCompare(String(a.creado_en));
+  });
+}
+function tituloVisita(v) { return (v.n_visita ? 'Visita ' + v.n_visita : 'Visita nueva') + ' · ' + tipoCorto(v.tipo); }
+function obsDeVisita(vid) { return filas('Observaciones').filter(function (o) { return o.recepcion === vid; }); }
+function fotosDe(oid) { return filas('Fotos').filter(function (f) { return f.observacion === oid && f.estado !== 'quitada'; }).sort(function (a, b) { return (a.tipo === b.tipo ? 0 : a.tipo === 'hallazgo' ? -1 : 1) || (a.orden - b.orden); }); }
+function revisionDe(vid, ub) { return filas('Revisiones').filter(function (r) { return r.recepcion === vid && r.ubicacion === ub; })[0] || null; }
+function puedeCapturar(pid) { const r = rolEn(pid), p = proyecto(pid); return (r === 'admin' || r === 'ito') && p && p.estado !== 'cerrado'; }
+function puedeEditarObs(o) {
+  if (!o || o.estado === 'Anulada') return false;
+  const v = D.Recepciones.get(o.recepcion), r = rolEn(o.proyecto);
+  return r === 'admin' || (r === 'ito' && o.creado_por === yo().correo && v && v.estado === 'abierta');
+}
+function plazoHoras(pid, sev) {
+  const x = catalogo(pid, 'plazo').filter(function (p) { return p.nombre === sev; })[0];
+  return x ? Number(x.valor) || 0 : ({ 'Crítica': 48, 'Mayor': 168, 'Menor': 360 })[sev];
+}
+function fechaMasHoras(desde, h) { const p = partes(new Date(Date.parse(desde) + h * 3600000)); return p.year + '-' + p.month + '-' + p.day; }
+/** Partidas del proyecto con las más usadas primero (las propias pesan más). */
+function partidasOrdenadas(pid) {
+  const cuenta = {}, me = yo().correo;
+  filas('Observaciones').forEach(function (o) { if (o.proyecto === pid && o.estado !== 'Anulada') cuenta[o.partida] = (cuenta[o.partida] || 0) + (o.creado_por === me ? 3 : 1); });
+  return catalogo(pid, 'partida').slice().sort(function (a, b) { return ((cuenta[b.nombre] || 0) - (cuenta[a.nombre] || 0)) || (a.orden - b.orden); });
+}
+function empresasDe(pid) { return filas('Empresas').filter(function (e) { return e.proyecto === pid && e.activa !== 'no'; }).sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); }); }
+function empresaSugerida(pid, partidaId) { return empresasDe(pid).filter(function (e) { return lista(e.partidas).indexOf(partidaId) >= 0; })[0] || null; }
+function nombreEmpresa(id) { const e = D.Empresas.get(id); return e ? e.nombre : ''; }
+function idPartida(pid, nombre) { const x = catalogo(pid, 'partida', true).filter(function (p) { return p.nombre === nombre; })[0]; return x ? x.id : ''; }
+
+/** Tipos de visita que aparecen en el control: los del catálogo que ya tienen visitas, en el orden del catálogo. */
+function tiposControl(pid) {
+  const usados = {};
+  filas('Recepciones').forEach(function (v) { if (v.proyecto === pid) usados[v.tipo] = 1; });
+  const out = catalogo(pid, 'recepcion', true).map(function (c) { return c.nombre; }).filter(function (t) { return usados[t]; });
+  Object.keys(usados).forEach(function (t) { if (out.indexOf(t) < 0) out.push(t); });
+  return out;
+}
+/** Para cada unidad y tipo de visita: primera fecha, n.º de observaciones y si se revisó. */
+function controlProyecto(pid) {
+  const vis = {}, res = {};
+  filas('Recepciones').forEach(function (v) { if (v.proyecto === pid) vis[v.id] = v; });
+  const marca = function (ub, v, esObs) {
+    const a = res[ub] || (res[ub] = {}), c = a[v.tipo] || (a[v.tipo] = { fecha: '', n: 0 });
+    if (!c.fecha || v.fecha < c.fecha) c.fecha = v.fecha;
+    if (esObs) c.n++;
+  };
+  filas('Observaciones').forEach(function (o) { const v = vis[o.recepcion]; if (v && o.estado !== 'Anulada') marca(o.ubicacion, v, true); });
+  filas('Revisiones').forEach(function (r) { const v = vis[r.recepcion]; if (v && r.estado === 'revisada') marca(r.ubicacion, v, false); });
+  return res;
+}
+
+/* ================================================================ cola de envío (lo registrado sin señal) */
+
+/*
+ * Visitas, observaciones, fotos y unidades revisadas se guardan primero en el teléfono (IndexedDB) y
+ * quedan en esta cola. Se envían en orden: la visita antes que sus observaciones y la observación antes
+ * que sus fotos. Si no hay señal se reintenta con espera creciente, al volver la señal y al volver a la app.
+ */
+const COLA = { items: [], enviando: false, timer: null, fallos: 0, n: 0 };
+const TABLA_DE = { visita_guardar: 'Recepciones', obs_guardar: 'Observaciones', obs_anular: 'Observaciones', revision_guardar: 'Revisiones', foto_subir: 'Fotos' };
+function enCola() { return COLA.items.filter(function (q) { return !q.error; }).length; }
+function conError() { return COLA.items.filter(function (q) { return q.error; }).length; }
+function guardarQ(q) { return idb.put('cola', { id: q.id, seq: q.seq, accion: q.accion, ref: q.ref, intentos: q.intentos || 0, error: q.error || '', creado: q.creado }); }
+async function cargarCola() { COLA.items = (await idb.all('cola')).sort(function (a, b) { return a.seq - b.seq; }); }
+async function encolar(accion, ref) {
+  const ya = COLA.items.filter(function (q) { return q.accion === accion && q.ref === ref; })[0];
+  if (ya) {
+    if (ya.enVuelo) ya.sucio = true;           // cambió mientras se enviaba: se vuelve a enviar
+    if (ya.error) { ya.error = ''; await guardarQ(ya); }
+  } else {
+    const q = { id: uuid(), seq: Date.now() * 1000 + (++COLA.n % 1000), accion: accion, ref: ref, intentos: 0, error: '', creado: isoLocal() };
+    COLA.items.push(q);
+    await guardarQ(q);
+  }
+  COLA.fallos = 0;
+  programarEnvio(250);
+}
+async function quitarDeCola(q) { COLA.items = COLA.items.filter(function (x) { return x !== q; }); await idb.delMany('cola', [q.id]); }
+function programarEnvio(ms) { clearTimeout(COLA.timer); COLA.timer = setTimeout(enviarCola, ms); }
+function claveQ(q) { return q.accion + ':' + q.ref; }
+function dependencias(q) {
+  if (q.accion === 'obs_guardar' || q.accion === 'obs_anular') {
+    const o = D.Observaciones.get(q.ref), d = o ? ['visita_guardar:' + o.recepcion] : [];
+    if (q.accion === 'obs_anular') d.push('obs_guardar:' + q.ref);
+    return d;
+  }
+  if (q.accion === 'foto_subir') { const f = D.Fotos.get(q.ref); return f ? ['obs_guardar:' + f.observacion] : []; }
+  if (q.accion === 'revision_guardar') { const r = D.Revisiones.get(q.ref); return r ? ['visita_guardar:' + r.recepcion] : []; }
+  return [];
+}
+/** Un envío queda detenido si algo de lo que depende tiene error. */
+function detenida(q, g) {
+  const deps = dependencias(q);
+  return (g || 0) < 4 && COLA.items.some(function (x) { return x !== q && deps.indexOf(claveQ(x)) >= 0 && (x.error || detenida(x, (g || 0) + 1)); });
+}
+function sinLocal(x) { const o = {}; Object.keys(x).forEach(function (k) { if (k.charAt(0) !== '_') o[k] = x[k]; }); return o; }
+async function cargaDe(q) {
+  if (q.accion === 'visita_guardar') { const v = D.Recepciones.get(q.ref); return v ? { visita: sinLocal(v) } : null; }
+  if (q.accion === 'obs_guardar') { const o = D.Observaciones.get(q.ref); return o ? { obs: Object.assign(sinLocal(o), { nuevo: !o.correlativo }) } : null; }
+  if (q.accion === 'obs_anular') { const o = D.Observaciones.get(q.ref); return o && o.estado === 'Anulada' ? { id: o.id, motivo: o.motivo_anulacion } : null; }
+  if (q.accion === 'revision_guardar') { const r = D.Revisiones.get(q.ref); return r ? { revision: sinLocal(r) } : null; }
+  if (q.accion === 'foto_subir') {
+    const f = D.Fotos.get(q.ref);
+    if (!f) return null;
+    const b = await Promise.all(['g', 'i', 'm'].map(function (t) { return idb.get('blobs', claveBlob(f.id, t)); }));
+    if (!b[0] || !b[1] || !b[2]) return { falta: 'Los archivos de esta foto ya no están en el teléfono.' };
+    return { foto: sinLocal(f), grande: await aBase64(b[0]), informe: await aBase64(b[1]), mini: await aBase64(b[2]) };
+  }
+  return null;
+}
+function esperaCola() { COLA.fallos++; return [5, 10, 20, 40, 60, 120][Math.min(COLA.fallos - 1, 5)] * 1000; }
+async function enviarCola() {
+  clearTimeout(COLA.timer); COLA.timer = null;
+  if (COLA.enviando || !S.sesion || !COLA.items.length) return;
+  COLA.enviando = true; render();
+  let espera = 0, enviados = 0;
+  try {
+    for (;;) {
+      const q = COLA.items.filter(function (x) { return !x.error && !detenida(x); })[0];
+      if (!q || !S.sesion) break;
+      const carga = await cargaDe(q);
+      if (!carga) { await quitarDeCola(q); continue; }
+      if (carga.falta) { q.error = carga.falta; await guardarQ(q); continue; }
+      q.enVuelo = true; q.sucio = false;
+      let r;
+      try { r = await api(q.accion, carga, q.accion === 'foto_subir' ? 120000 : 45000); }
+      catch (e) { q.enVuelo = false; SY.err = 'red'; espera = esperaCola(); break; }
+      q.enVuelo = false;
+      if (r.ok) {
+        await alConfirmar(q, r);
+        enviados++; COLA.fallos = 0;
+        if (SY.err === 'red') SY.err = '';
+        if (q.sucio) q.sucio = false; else await quitarDeCola(q);
+        render();
+        continue;
+      }
+      if (r.kind === 'sesion') break;
+      q.intentos = (q.intentos || 0) + 1;
+      /* «Acción desconocida»: el servidor aún no tiene la versión nueva del código. Se espera, no es un error del registro. */
+      if (r.kind === 'busy' || r.kind === 'espera' || r.msg === 'Acción desconocida.') { await guardarQ(q); espera = esperaCola(); break; }
+      q.error = r.msg || 'El servidor no aceptó el envío.';
+      await guardarQ(q);
+      toast('No se pudo enviar: ' + q.error, true);
+    }
+  } finally {
+    COLA.enviando = false;
+    render();
+    if (espera) programarEnvio(espera);
+    else if (enviados) setTimeout(sincronizar, 400);
+  }
+}
+/** Campos que pone el servidor: se copian aunque el registro tenga cambios locales pendientes. */
+const DEL_SERVIDOR = ['correlativo', 'n_visita', 'creado_por', 'creado_en', 'ubicacion_txt', 'archivo', 'archivo_informe', 'miniatura'];
+function mezclarServidor(loc, x) { DEL_SERVIDOR.forEach(function (k) { if (x[k] !== undefined && x[k] !== '' && x[k] !== 0) loc[k] = x[k]; }); return loc; }
+function otrosPendientes(n, k, q) { return COLA.items.some(function (x) { return x !== q && TABLA_DE[x.accion] === n && x.ref === k; }); }
+async function alConfirmar(q, r) {
+  const fs = r.filas || {};
+  for (const n of Object.keys(fs)) {
+    if (!D[n]) continue;
+    const poner = fs[n].map(function (x) {
+      const k = x[TABLAS[n]], loc = D[n].get(k), esEste = n === TABLA_DE[q.accion] && k === q.ref;
+      return loc && loc._pend && (!esEste || q.sucio || otrosPendientes(n, k, q)) ? mezclarServidor(loc, x) : x;
+    });
+    poner.forEach(function (x) { D[n].set(x[TABLAS[n]], x); });
+    await idb.putMany(n, poner);
+  }
+  if (r.reemplaza) { D.Revisiones.delete(r.reemplaza); await idb.delMany('Revisiones', [r.reemplaza]); }
+  if (q.accion === 'foto_subir') await idb.delMany('blobs', [claveBlob(q.ref, 'g')]);    // la grande ya quedó en Drive
+}
+function textoCola(q) {
+  const n = TABLA_DE[q.accion], x = D[n] && D[n].get(q.ref);
+  if (!x) return 'Registro';
+  if (q.accion === 'visita_guardar') return tituloVisita(x) + (x.estado === 'cerrada' ? ' (cierre)' : '');
+  if (q.accion === 'revision_guardar') { const u = D.Ubicaciones.get(x.ubicacion); return 'Unidad revisada · ' + (u ? textoUbic(u, '') : ''); }
+  if (q.accion === 'foto_subir') { const o = D.Observaciones.get(x.observacion); return 'Foto ' + x.orden + ' · ' + (o ? (o.correlativo || o.partida) : 'observación'); }
+  return (q.accion === 'obs_anular' ? 'Anulación · ' : 'Observación · ') + (x.correlativo ? x.correlativo + ' · ' : '') + x.ubicacion_txt + ' · ' + x.partida;
+}
+/** Borra del teléfono una observación que nunca llegó al servidor, con sus fotos. */
+async function eliminarLocal(oid) {
+  const fotos = filas('Fotos').filter(function (f) { return f.observacion === oid; }).map(function (f) { return f.id; });
+  for (const q of COLA.items.slice()) if (q.ref === oid || fotos.indexOf(q.ref) >= 0) await quitarDeCola(q);
+  await idb.delMany('blobs', fotos.reduce(function (a, id) { return a.concat(['g', 'i', 'm'].map(function (t) { return claveBlob(id, t); })); }, []));
+  fotos.forEach(function (id) { D.Fotos.delete(id); });
+  await idb.delMany('Fotos', fotos);
+  D.Observaciones.delete(oid);
+  await idb.delMany('Observaciones', [oid]);
+}
+
+/** Descarta un envío con error. Lo nuevo se borra (con lo que depende de él); un cambio vuelve a lo del servidor. */
+async function descartarQ(q) {
+  const n = TABLA_DE[q.accion], x = D[n] && D[n].get(q.ref);
+  if (q.accion === 'obs_guardar' && x && !x.correlativo) await eliminarLocal(q.ref);
+  else if (q.accion === 'visita_guardar' && x && !x.n_visita) {
+    for (const o of obsDeVisita(q.ref)) await eliminarLocal(o.id);
+    const revs = filas('Revisiones').filter(function (r) { return r.recepcion === q.ref; }).map(function (r) { return r.id; });
+    for (const z of COLA.items.slice()) if (revs.indexOf(z.ref) >= 0 || z === q) await quitarDeCola(z);
+    revs.forEach(function (id) { D.Revisiones.delete(id); }); await idb.delMany('Revisiones', revs);
+    D.Recepciones.delete(q.ref); await idb.delMany('Recepciones', [q.ref]);
+  } else if (q.accion === 'foto_subir') {
+    await quitarDeCola(q);
+    D.Fotos.delete(q.ref); await idb.delMany('Fotos', [q.ref]);
+    await idb.delMany('blobs', ['g', 'i', 'm'].map(function (t) { return claveBlob(q.ref, t); }));
+  } else {
+    await quitarDeCola(q);
+    if (q.accion === 'revision_guardar') { D.Revisiones.delete(q.ref); await idb.delMany('Revisiones', [q.ref]); }
+    else if (x) { delete x._pend; await idb.put(n, x); }
+    SY.v = 0; sincronizar();
+  }
+  toast('Descartado.'); render();
+}
+
+/* ================================================================ fotos: compresión en el teléfono y miniaturas */
+
+const FOTO = { urls: new Map(), cargando: new Set(), pedir: new Set(), timer: null, pausa: 0 };
+function claveBlob(id, t) { return 'f:' + id + ':' + t; }
+function aBase64(blob) {
+  return new Promise(function (res, rej) {
+    const r = new FileReader();
+    r.onload = function () { res(String(r.result).split(',')[1] || ''); };
+    r.onerror = function () { rej(r.error); };
+    r.readAsDataURL(blob);
+  });
+}
+function deBase64(s) { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Blob([u], { type: 'image/jpeg' }); }
+/** Dirección para mostrar una foto ('m' miniatura, 'i' tamaño informe). Si no está en el teléfono, la pide al servidor. */
+function urlFoto(id, t) {
+  const k = claveBlob(id, t);
+  if (FOTO.urls.has(k)) return FOTO.urls.get(k);
+  if (!FOTO.cargando.has(k)) { FOTO.cargando.add(k); cargarFoto(id, t); }
+  return '';
+}
+async function cargarFoto(id, t) {
+  const k = claveBlob(id, t);
+  const b = await idb.get('blobs', k) || (t === 'i' ? await idb.get('blobs', claveBlob(id, 'g')) : null);
+  if (b) { FOTO.urls.set(k, URL.createObjectURL(b)); FOTO.cargando.delete(k); render(); return; }
+  const f = D.Fotos.get(id);
+  if (!f || f._pend || !S.sesion || Date.now() < FOTO.pausa) { setTimeout(function () { FOTO.cargando.delete(k); }, 20000); return; }
+  FOTO.pedir.add(id + '|' + t);
+  clearTimeout(FOTO.timer); FOTO.timer = setTimeout(pedirFotos, 80);
+}
+async function pedirFotos() {
+  const lote = { m: [], i: [] };
+  FOTO.pedir.forEach(function (x) { const p = x.split('|'); lote[p[1]].push(p[0]); });
+  FOTO.pedir.clear();
+  for (const t of ['m', 'i']) {
+    const ids = lote[t], max = t === 'm' ? 12 : 4;
+    for (let a = 0; a < ids.length; a += max) {
+      const parte = ids.slice(a, a + max);
+      try {
+        const r = await api('foto_ver', { ids: parte, tam: t === 'm' ? 'mini' : 'informe' });
+        for (const id of parte) {
+          const k = claveBlob(id, t), d = r.ok && r.datos ? r.datos[id] : '';
+          if (d) { const b = deBase64(d); await idb.put('blobs', b, k); FOTO.urls.set(k, URL.createObjectURL(b)); }
+          else FOTO.urls.set(k, '');
+          FOTO.cargando.delete(k);
+        }
+      } catch (e) {
+        FOTO.pausa = Date.now() + 20000;
+        parte.forEach(function (id) { const k = claveBlob(id, t); setTimeout(function () { FOTO.cargando.delete(k); }, 20000); });
+      }
+    }
+  }
+  render();
+}
+function cargarImagen(file) {
+  return new Promise(function (res, rej) {
+    const u = URL.createObjectURL(file), im = new Image();
+    im.onload = function () { URL.revokeObjectURL(u); res(im); };
+    im.onerror = function () { URL.revokeObjectURL(u); rej(new Error('No se pudo leer la foto.')); };
+    im.src = u;
+  });
+}
+/** Marcas a mano alzada y círculos, en coordenadas de 0 a 1 sobre la foto. */
+function dibujarMarcas(x, marcas, w, h) {
+  if (!marcas || !marcas.length) return;
+  x.save();
+  x.strokeStyle = '#FF2D2D'; x.lineWidth = Math.max(3, Math.round(Math.max(w, h) * 0.007)); x.lineCap = 'round'; x.lineJoin = 'round';
+  marcas.forEach(function (m) {
+    x.beginPath();
+    if (m.t === 'circulo') {
+      const cx = (m.a[0] + m.b[0]) / 2 * w, cy = (m.a[1] + m.b[1]) / 2 * h;
+      x.ellipse(cx, cy, Math.max(4, Math.abs(m.b[0] - m.a[0]) / 2 * w), Math.max(4, Math.abs(m.b[1] - m.a[1]) / 2 * h), 0, 0, Math.PI * 2);
+    } else {
+      m.p.forEach(function (pt, i) { if (i) x.lineTo(pt[0] * w, pt[1] * h); else x.moveTo(pt[0] * w, pt[1] * h); });
+      if (m.p.length === 1) x.lineTo(m.p[0][0] * w + 0.1, m.p[0][1] * h);
+    }
+    x.stroke();
+  });
+  x.restore();
+}
+/** Sello con fecha, hora y código del proyecto, abajo a la izquierda. */
+function dibujarSello(x, texto, w, h) {
+  const fs = Math.max(11, Math.round(w * 0.024)), pad = Math.round(fs * 0.45);
+  x.save();
+  x.font = '600 ' + fs + 'px system-ui, -apple-system, "Segoe UI", sans-serif';
+  const tw = x.measureText(texto).width;
+  x.fillStyle = 'rgba(0,0,0,.55)';
+  x.fillRect(pad, h - fs - pad * 3, tw + pad * 2, fs + pad * 2);
+  x.fillStyle = '#FFFFFF'; x.textBaseline = 'middle';
+  x.fillText(texto, pad * 2, h - pad * 2 - fs / 2);
+  x.restore();
+}
+/** Comprime en el teléfono: grande (1600 px), informe (800 px) y miniatura (480 px), JPEG ~0,7. */
+async function procesarFoto(f, sello) {
+  const img = f.img || (f.img = await cargarImagen(f.file));
+  const W = img.naturalWidth, H = img.naturalHeight;
+  if (!W || !H) throw new Error('La foto está vacía.');
+  const hacer = function (max, q, conSello) {
+    return new Promise(function (res, rej) {
+      const s = Math.min(1, max / Math.max(W, H)), w = Math.max(1, Math.round(W * s)), h = Math.max(1, Math.round(H * s));
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const x = c.getContext('2d');
+      x.drawImage(img, 0, 0, w, h);
+      dibujarMarcas(x, f.marcas, w, h);
+      if (conSello && sello) dibujarSello(x, sello, w, h);
+      c.toBlob(function (b) { if (b) res({ b: b, w: w, h: h }); else rej(new Error('No se pudo comprimir la foto.')); }, 'image/jpeg', q);
+    });
+  };
+  const g = await hacer(1600, 0.7, true), i = await hacer(800, 0.72, true), m = await hacer(480, 0.7, false);
+  return { g: g.b, i: i.b, m: m.b, ancho: g.w, alto: g.h, bytes: g.b.size };
+}
+
+/* ================================================================ captura «report and run» */
+
+function capSucia(c) { return !!c && (c.fotos.length > 0 || (!c.editando && String(c.descripcion || '').trim() !== '')); }
+function iniciarCaptura(visitaId, obsId) {
+  const v = D.Recepciones.get(visitaId);
+  if (!v) return;
+  const prev = obsId ? D.Observaciones.get(obsId) : null;
+  const ant = ui.cap && ui.cap.visita === visitaId && !ui.cap.editando ? ui.cap : null;
+  ui.cap = {
+    visita: visitaId, proyecto: v.proyecto,
+    ubic: prev ? prev.ubicacion : (ant ? ant.ubic : ''), recinto: prev ? prev.recinto : (ant ? ant.recinto : ''),
+    partida: prev ? idPartida(v.proyecto, prev.partida) : (ant ? ant.partida : ''), partidaNombre: prev ? prev.partida : '',
+    descripcion: prev ? prev.descripcion : '', severidad: prev ? prev.severidad : 'Menor', sevTocada: false,
+    empresa: prev ? prev.empresa : (ant ? ant.empresa : ''), empresaTocada: !!prev || !!(ant && ant.empresaTocada),
+    referencia: prev ? prev.referencia : '', fotos: [], editando: prev ? prev.id : null, masPartidas: false, guardando: false
+  };
+  if (ui.cap.ubic && !D.Ubicaciones.get(ui.cap.ubic)) { ui.cap.ubic = ''; ui.cap.recinto = ''; }
+  ir({ p: 'captura', id: visitaId });
+}
+async function agregarFotos(input) {
+  const c = ui.cap;
+  if (!c) return;
+  const files = Array.from(input.files || []);
+  input.value = '';
+  const ya = c.editando ? fotosDe(c.editando).length : 0;
+  for (const file of files) {
+    if (ya + c.fotos.length >= 4) { toast('Máximo 4 fotos por observación.', true); break; }
+    if (file.type && !/^image\//.test(file.type)) continue;
+    const f = { id: uuid(), file: file, url: URL.createObjectURL(file), marcas: [], res: null, error: '', capturada: isoLocal() };
+    c.fotos.push(f);
+    procesarCap(f);
+  }
+  render();
+}
+function procesarCap(f) {
+  const c = ui.cap, pr = c ? proyecto(c.proyecto) : null;
+  const sello = prefs.sello === false ? '' : fechaHora(f.capturada) + ' · ' + (pr ? pr.codigo : '');
+  f.res = null; f.error = '';
+  f.proc = procesarFoto(f, sello).then(function (res) { f.res = res; render(); }, function (e) { f.error = e.message || 'No se pudo leer la foto.'; render(); });
+}
+function soltarFoto(f) { try { URL.revokeObjectURL(f.url); } catch (e) { /* opcional */ } f.img = null; f.file = null; }
+function moverUnidad(d) {
+  const c = ui.cap, hs = hojasDe(c.proyecto);
+  if (!hs.length) return;
+  let i = hs.findIndex(function (u) { return u.id === c.ubic; });
+  i = i < 0 ? 0 : Math.max(0, Math.min(hs.length - 1, i + d));
+  if (hs[i].id !== c.ubic) { c.ubic = hs[i].id; c.recinto = ''; }
+}
+async function guardarObs(seguir) {
+  const c = ui.cap;
+  if (!c || c.guardando) return;
+  const pr = proyecto(c.proyecto), v = D.Recepciones.get(c.visita), nodo = D.Ubicaciones.get(c.ubic);
+  const part = D.Catalogos.get(c.partida), nombrePart = part ? part.nombre : c.partidaNombre;
+  if (!nodo) { toast('Elija la ubicación.', true); return; }
+  if (!nombrePart) { toast('Elija la partida.', true); return; }
+  if (!String(c.descripcion || '').trim()) { toast('Escriba la descripción o toque una frase.', true); return; }
+  if (c.fotos.some(function (f) { return f.error; })) { toast('Una foto no se pudo leer. Quítela y vuelva a tomarla.', true); return; }
+  c.guardando = true; render();
+  try {
+    await Promise.all(c.fotos.map(function (f) { return f.proc; }));
+    if (c.fotos.some(function (f) { return !f.res; })) { toast('Una foto no se pudo comprimir. Quítela y vuelva a tomarla.', true); return; }
+    const ahora = isoLocal(), me = yo().correo, id = c.editando || uuid();
+    const prev = c.editando ? D.Observaciones.get(id) : null;
+    const base = prev || { id: id, correlativo: '', proyecto: pr.id, recepcion: v.id, estado: 'Abierta', veces_reobservada: 0, capturada_en: ahora, creado_por: me, creado_en: ahora, lat: '', lng: '' };
+    const plazo = prev && !c.sevTocada && prev.plazo ? prev.plazo : fechaMasHoras(base.capturada_en, plazoHoras(pr.id, c.severidad));
+    const o = Object.assign({}, base, {
+      ubicacion: nodo.id, recinto: c.recinto, ubicacion_txt: textoUbic(nodo, c.recinto), referencia: String(c.referencia || '').trim(),
+      partida: nombrePart, descripcion: String(c.descripcion).trim(), severidad: c.severidad, empresa: c.empresa || '', plazo: plazo, _pend: true
+    });
+    D.Observaciones.set(id, o);
+    await idb.put('Observaciones', o);
+    await encolar('obs_guardar', id);
+    let orden = prev ? fotosDe(id).reduce(function (m, f) { return Math.max(m, f.orden || 0); }, 0) : 0;
+    for (const f of c.fotos) {
+      orden++;
+      const fr = { id: f.id, proyecto: pr.id, observacion: id, tipo: 'hallazgo', orden: orden, archivo: '', archivo_informe: '', miniatura: '', ancho: f.res.ancho, alto: f.res.alto, bytes: f.res.bytes, estado: 'pendiente', capturada_en: f.capturada, creado_por: me, creado_en: ahora, _pend: true };
+      await idb.put('blobs', f.res.g, claveBlob(f.id, 'g'));
+      await idb.put('blobs', f.res.i, claveBlob(f.id, 'i'));
+      await idb.put('blobs', f.res.m, claveBlob(f.id, 'm'));
+      FOTO.urls.set(claveBlob(f.id, 'm'), URL.createObjectURL(f.res.m));
+      D.Fotos.set(f.id, fr);
+      await idb.put('Fotos', fr);
+      await encolar('foto_subir', f.id);
+      soltarFoto(f);
+    }
+    const sinSenal = SY.err === 'red' || ui.sinSenal || navigator.onLine === false;
+    toast((prev ? 'Cambios guardados' : 'Guardada') + (sinSenal ? ' · se enviará al tener señal' : ' · enviando…'));
+    if (seguir && !prev) {
+      Object.assign(c, { fotos: [], descripcion: '', severidad: 'Menor', sevTocada: false, referencia: '', masPartidas: false });
+      window.scrollTo(0, 0);
+    } else {
+      c.fotos = []; ui.cap = Object.assign(c, { editando: null, descripcion: '' }); volver();
+    }
+  } finally {
+    c.guardando = false; render();
+  }
+}
+async function marcarRevisada(vid, ub) {
+  const v = D.Recepciones.get(vid), r = revisionDe(vid, ub);
+  const x = r ? Object.assign({}, r, { estado: r.estado === 'revisada' ? 'anulada' : 'revisada', _pend: true })
+    : { id: uuid(), proyecto: v.proyecto, recepcion: vid, ubicacion: ub, estado: 'revisada', comentario: '', creado_por: yo().correo, creado_en: isoLocal(), _pend: true };
+  D.Revisiones.set(x.id, x);
+  await idb.put('Revisiones', x);
+  await encolar('revision_guardar', x.id);
+  render();
+}
+async function crearVisita() {
+  const f = ui.form, pid = ruta().id;
+  if (!f.tipo) { toast('Elija el tipo de visita.', true); return; }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(f.fecha || '')) { toast('Revise la fecha.', true); return; }
+  const id = uuid(), ahora = isoLocal(), me = yo().correo;
+  const v = { id: id, proyecto: pid, tipo: f.tipo, n_visita: 0, fecha: f.fecha, ito: me, asistentes: String(f.asistentes || '').trim(), estado: 'abierta', comentario: String(f.comentario || '').trim(), cerrada_por: '', cerrada_en: '', creado_por: me, creado_en: ahora, _pend: true };
+  D.Recepciones.set(id, v);
+  await idb.put('Recepciones', v);
+  await encolar('visita_guardar', id);
+  ui.pila.pop(); ui.form = null; ui.pila.push({ p: 'visita', id: id });
+  iniciarCaptura(id);
+}
+async function cambiarVisita(id, cambio, msg) {
+  const v = D.Recepciones.get(id);
+  if (!v) return;
+  const x = Object.assign({}, v, cambio, { _pend: true });
+  D.Recepciones.set(id, x);
+  await idb.put('Recepciones', x);
+  await encolar('visita_guardar', id);
+  toast(msg); render();
+}
+function anularObs(id) {
+  const o = D.Observaciones.get(id);
+  if (!o) return;
+  if (!o.correlativo) {
+    if (COLA.items.some(function (q) { return q.ref === id && q.enVuelo; })) { toast('Se está enviando en este momento. Espere unos segundos.', true); return; }
+    confirmar('¿Eliminar esta observación?', 'Aún no llega al servidor, así que se borra de este teléfono junto con sus fotos.', 'Eliminar', async function () { await eliminarLocal(id); toast('Observación eliminada.'); volver(); }, true);
+    return;
+  }
+  ui.confirm = {
+    titulo: '¿Anular ' + o.correlativo + '?', texto: 'No se borra: queda como «Anulada», con el motivo, su autor y la hora en el registro.', si: 'Anular', peligro: true,
+    campo: { ph: 'Motivo (obligatorio)', valor: '' },
+    fn: async function (motivo) {
+      const x = Object.assign({}, D.Observaciones.get(id), { estado: 'Anulada', motivo_anulacion: motivo, _pend: true });
+      D.Observaciones.set(id, x);
+      await idb.put('Observaciones', x);
+      await encolar('obs_anular', id);
+      toast('Observación anulada.'); render();
+    }
+  };
+  render();
+}
+
 /* ================================================================ vistas */
 
 function view() {
@@ -627,6 +1275,9 @@ function estadoSync() {
   if (ui.guardando) return '<span class="estado run" role="status"><i></i>Guardando…</span>';
   if (ui.guardadoAt && Date.now() - ui.guardadoAt < 2200) return '<span class="estado ok" role="status">Guardado ✓</span>';
   const off = SY.err === 'red' || ui.sinSenal || (typeof navigator.onLine === 'boolean' && !navigator.onLine);
+  const nq = enCola(), ne = conError();
+  if (ne) return '<button class="estado err" data-act="ir" data-p="pendientes"><i></i>' + plural(ne, 'error', 'errores') + ' al enviar</button>';
+  if (nq) return '<button class="estado ' + (off ? 'off' : 'cola') + '" data-act="ir" data-p="pendientes"><i></i>' + (off ? 'Sin señal · ' : COLA.enviando ? 'Enviando · ' : '') + nq + ' por enviar</button>';
   if (off) return '<span class="estado off" role="status"><i></i>Sin señal</span>';
   if (SY.corriendo) return '<span class="estado run" role="status"><i></i>Actualizando</span>';
   if (SY.at) return '<button class="estado" data-act="sync" title="Última actualización"><i></i>' + hora(SY.at) + '</button>';
@@ -641,10 +1292,15 @@ function nav(activa) {
 }
 function extras() {
   let h = '';
+  if (ui.verFoto && S.sesion) {
+    const u = urlFoto(ui.verFoto, 'i') || urlFoto(ui.verFoto, 'm');
+    h += '<div class="visor" data-act="cerrar-foto" role="dialog" aria-label="Foto ampliada">' + (u ? '<img src="' + esc(u) + '" alt="Foto ampliada">' : '') + '<button class="iconbtn" data-act="cerrar-foto" aria-label="Cerrar">' + ico('x') + '</button></div>';
+  }
   if (ui.toast) h += '<div class="toast' + (ui.toast.err ? ' err' : '') + '" role="status">' + esc(ui.toast.msg) + '</div>';
   if (ui.confirm) {
     const c = ui.confirm;
     h += '<div class="velo" data-act="confirm-no"><div class="dialogo" role="dialog" aria-modal="true" data-stop="1"><h2>' + esc(c.titulo) + '</h2><p>' + esc(c.texto) + '</p>' +
+      (c.campo ? '<input class="inp" data-f="!confirmCampo" value="' + esc(c.campo.valor) + '" placeholder="' + esc(c.campo.ph) + '" aria-label="' + esc(c.campo.ph) + '" autofocus>' : '') +
       '<div class="btns"><button class="btn" data-act="confirm-no">Cancelar</button><button class="btn ' + (c.peligro ? 'peligro' : 'pri') + '" data-act="confirm-si">' + esc(c.si || 'Aceptar') + '</button></div></div></div>';
   }
   return h;
@@ -745,7 +1401,13 @@ VISTAS.proyecto = function (r) {
   const parts = catalogo(o.id, 'partida').length;
   let h = '<div class="kpis"><div class="kpi"><b>' + c.abiertas + '</b><span>Abiertas</span></div><div class="kpi"><b>' + c.verificar + '</b><span>Por verificar</span></div>' +
     '<div class="kpi crit"><b>' + c.criticas + '</b><span>Críticas</span></div><div class="kpi"><b>' + c.visitas + '</b><span>Visitas</span></div></div>';
-  h += '<h2 class="sec">Visitas</h2>' + vacio('La captura de observaciones (<b>Nueva visita</b>, foto, partida, severidad y envío sin señal) llega en la etapa 2.');
+  h += '<h2 class="sec">Visitas</h2>';
+  if (puedeCapturar(o.id)) h += '<button class="btn pri block grande" data-act="ir" data-p="visita-nueva" data-id="' + esc(o.id) + '">' + ico('camara') + 'Nueva visita</button>';
+  const vs = visitasDe(o.id), nVer = ui.verVisitas ? vs.length : 6;
+  if (!vs.length) h += '<div style="margin-top:10px">' + vacio(puedeCapturar(o.id) ? 'Aún no hay visitas. Cree la primera con «Nueva visita».' : 'Aún no hay visitas en este proyecto.') + '</div>';
+  else h += '<div class="card" style="margin-top:10px"><ul class="lista">' + vs.slice(0, nVer).map(filaVisita).join('') + '</ul></div>' +
+    (vs.length > 6 ? '<button class="btn block" style="margin-top:8px" data-act="ver-visitas">' + (ui.verVisitas ? 'Ver menos' : 'Ver las ' + vs.length + ' visitas') + '</button>' : '');
+  if (ubs.length) h += '<div class="card" style="margin-top:10px"><ul class="lista">' + fila('ir', 'data-p="control" data-id="' + esc(o.id) + '"', 'planilla', 'Control de unidades', 'Unidades revisadas por tipo de visita (R0, R1, Rf…), por piso') + '</ul></div>';
   h += '<h2 class="sec">Datos del proyecto</h2><div class="card pad"><dl class="datos">' +
     '<dt>Tipo</dt><dd>' + esc(o.tipo) + '</dd><dt>Mandante</dt><dd>' + esc(o.mandante || '—') + '</dd><dt>Contratista</dt><dd>' + esc(o.contratista || '—') + '</dd>' +
     '<dt>Dirección</dt><dd>' + esc([o.direccion, o.comuna].filter(Boolean).join(', ') || '—') + '</dd>' +
@@ -1119,6 +1781,370 @@ VISTAS.biblioteca = function () {
   return barra('Biblioteca GIP') + '<main class="wrap sin-nav">' + h + '</main>';
 };
 
+/* ---------- visitas ---------- */
+
+function pillSev(s) { return '<span class="pill sev-' + norm(s).replace(/[^a-z]/g, '') + '">' + esc(s) + '</span>'; }
+function pillEstadoObs(o) {
+  if (o.estado === 'Anulada') return '<span class="pill">Anulada</span>';
+  if (o.estado === 'Cerrada') return '<span class="pill ok">Cerrada</span>';
+  if (o.estado === 'Informada') return '<span class="pill pri">Por verificar</span>';
+  return '';
+}
+function filaVisita(v) {
+  const obs = obsDeVisita(v.id).filter(function (o) { return o.estado !== 'Anulada'; });
+  const unidades = {};
+  obs.forEach(function (o) { unidades[o.ubicacion] = 1; });
+  filas('Revisiones').forEach(function (r) { if (r.recepcion === v.id && r.estado === 'revisada') unidades[r.ubicacion] = 1; });
+  const sub = [fechaDia(v.fecha), nombreDe(v.ito).split(' ').slice(0, 2).join(' '), plural(obs.length, 'observación', 'observaciones'), plural(Object.keys(unidades).length, 'unidad', 'unidades')].join(' · ');
+  return fila('ir', 'data-p="visita" data-id="' + esc(v.id) + '"', '', tituloVisita(v) + (v.tipo.indexOf(' · ') > 0 ? ' · ' + v.tipo.split(' · ').slice(1).join(' · ') : ''), sub,
+    '<span class="der">' + (v._pend ? '<span class="pill warn">Por enviar</span>' : '') + '<span class="pill ' + (v.estado === 'abierta' ? 'ok' : '') + '">' + (v.estado === 'abierta' ? 'Abierta' : 'Cerrada') + '</span></span>');
+}
+
+VISTAS['visita-nueva'] = function (r) {
+  const o = proyecto(r.id);
+  if (!o || !puedeCapturar(o.id)) return barra('Nueva visita') + '<main class="wrap">' + vacio('No puede crear visitas en este proyecto.') + '</main>';
+  const tipos = catalogo(o.id, 'recepcion');
+  const mias = visitasDe(o.id).filter(function (v) { return v.estado === 'abierta' && v.ito === yo().correo; });
+  if (!ui.form) {
+    const ult = visitasDe(o.id).filter(function (v) { return v.ito === yo().correo; })[0];
+    ui.form = { tipo: ult ? ult.tipo : (tipos[0] ? tipos[0].nombre : ''), fecha: hoy(), asistentes: '', comentario: '' };
+  }
+  const f = ui.form;
+  let h = '';
+  if (mias.length) h += '<div class="aviso info" style="margin-bottom:14px"><div>Tiene ' + (mias.length === 1 ? 'una visita abierta' : mias.length + ' visitas abiertas') + ' en este proyecto. Puede retomarla en vez de crear otra.<div class="btns" style="margin-top:10px">' +
+    mias.slice(0, 2).map(function (v) { return '<button class="btn chico" data-act="ir" data-p="visita" data-id="' + esc(v.id) + '">Retomar ' + esc(tituloVisita(v)) + '</button>'; }).join('') + '</div></div></div>';
+  h += '<div class="campo"><span>Tipo de visita</span>' + (tipos.length ? tipos.map(function (t) {
+    return opcion(f.tipo === t.nombre, 'f-set', 'tipo', t.nombre, t.nombre, '');
+  }).join('') : '<div class="nota">El proyecto no tiene tipos de visita. El administrador los agrega en Catálogo del proyecto → Tipos de recepción.</div>') + '</div>';
+  h += campo('Fecha', 'fecha', f.fecha, { type: 'date' });
+  h += campo('Asistentes (opcional)', 'asistentes', f.asistentes, { ph: 'Ej.: Juan Muñoz (contratista), Ana Pérez (mandante)' });
+  h += campo('Comentario general (opcional)', 'comentario', f.comentario, { ph: 'Ej.: pisos 5 y 6, sin energía en el piso 6' });
+  h += '<p class="muted small">Se puede crear sin señal: el número de visita lo asigna el servidor al enviarla.</p>';
+  h += '<div class="pie"><button class="btn pri block" data-act="visita-crear"' + (tipos.length ? '' : ' disabled') + '>' + ico('camara') + 'Crear visita y registrar</button></div>';
+  return barra('Nueva visita', o.codigo + ' · ' + o.nombre) + '<main class="wrap sin-nav">' + h + '</main>';
+};
+
+VISTAS.visita = function (r) {
+  const v = D.Recepciones.get(r.id), o = v ? proyecto(v.proyecto) : null;
+  if (!v || !o || !rolEn(o.id)) return barra('Visita') + '<main class="wrap">' + vacio('Esta visita ya no está disponible.') + '</main>';
+  const rol = rolEn(o.id), esMia = v.ito === yo().correo, abierta = v.estado === 'abierta';
+  const todas = obsDeVisita(v.id), obs = todas.filter(function (x) { return x.estado !== 'Anulada'; }), anuladas = todas.length - obs.length;
+  const revs = filas('Revisiones').filter(function (x) { return x.recepcion === v.id && x.estado === 'revisada'; });
+  const pendV = todas.filter(function (x) { return x._pend; }).length;
+  let h = '<div class="card pad"><dl class="datos"><dt>Tipo</dt><dd>' + esc(v.tipo) + '</dd><dt>Fecha</dt><dd>' + fechaDia(v.fecha) + '</dd><dt>ITO a cargo</dt><dd>' + esc(nombreDe(v.ito)) + '</dd>' +
+    (v.asistentes ? '<dt>Asistentes</dt><dd>' + esc(v.asistentes) + '</dd>' : '') + (v.comentario ? '<dt>Comentario</dt><dd>' + esc(v.comentario) + '</dd>' : '') +
+    '<dt>Estado</dt><dd>' + (abierta ? '<span class="pill ok">Abierta</span>' : '<span class="pill">Cerrada</span> ' + (v.cerrada_en ? esc(fechaHora(v.cerrada_en)) : '')) + (v._pend ? ' <span class="pill warn">Por enviar</span>' : '') + '</dd></dl></div>';
+  if (abierta && puedeCapturar(o.id)) h += '<button class="btn pri block grande" style="margin-top:14px" data-act="cap-iniciar" data-v="' + esc(v.id) + '">' + ico('camara') + 'Registrar observaciones</button>';
+  const crit = obs.filter(function (x) { return x.severidad === 'Crítica'; }).length;
+  const unidades = {};
+  obs.forEach(function (x) { unidades[x.ubicacion] = 1; });
+  revs.forEach(function (x) { unidades[x.ubicacion] = 1; });
+  h += '<div class="kpis" style="margin-top:14px"><div class="kpi"><b>' + obs.length + '</b><span>Observaciones</span></div><div class="kpi crit"><b>' + crit + '</b><span>Críticas</span></div>' +
+    '<div class="kpi"><b>' + Object.keys(unidades).length + '</b><span>Unidades</span></div><div class="kpi"><b>' + pendV + '</b><span>Por enviar</span></div></div>';
+  /* Observaciones agrupadas por unidad, en el orden de la estructura. */
+  const orden = {};
+  hojasDe(o.id).forEach(function (u, i) { orden[u.id] = i; });
+  const grupos = {};
+  todas.forEach(function (x) { (grupos[x.ubicacion] = grupos[x.ubicacion] || []).push(x); });
+  revs.forEach(function (x) { if (!grupos[x.ubicacion]) grupos[x.ubicacion] = []; });
+  const ids = Object.keys(grupos).sort(function (a, b) { return ((orden[a] != null ? orden[a] : 1e6) - (orden[b] != null ? orden[b] : 1e6)) || a.localeCompare(b); });
+  if (!ids.length) h += '<div style="margin-top:14px">' + vacio('Aún no hay observaciones en esta visita.') + '</div>';
+  h += ids.map(function (ub) {
+    const nodo = D.Ubicaciones.get(ub), rev = revisionDe(v.id, ub), lst = grupos[ub].sort(function (a, b) { return String(a.capturada_en).localeCompare(String(b.capturada_en)); });
+    return '<h2 class="sec">' + esc(nodo ? textoUbic(nodo, '') : 'Ubicación') + (rev && rev.estado === 'revisada' ? ' <span class="pill ok">Revisada</span>' : '') + '</h2>' +
+      (lst.length ? '<div class="card"><ul class="lista">' + lst.map(filaObs).join('') + '</ul></div>' : '<div class="card pad muted small">Revisada sin observaciones.</div>');
+  }).join('');
+  if (anuladas) h += '<p class="muted small" style="margin-top:12px">' + plural(anuladas, 'observación anulada', 'observaciones anuladas') + ' (se muestran tachadas).</p>';
+  const pie = [];
+  if (abierta && (rol === 'admin' || (rol === 'ito' && esMia))) pie.push('<button class="btn" data-act="visita-cerrar" data-v="' + esc(v.id) + '">Cerrar visita</button>');
+  if (!abierta && rol === 'admin') pie.push('<button class="btn" data-act="visita-reabrir" data-v="' + esc(v.id) + '">Reabrir visita</button>');
+  if (pie.length) h += '<div class="btns" style="margin-top:20px">' + pie.join('') + '</div>';
+  return barra(tituloVisita(v), o.codigo + ' · ' + fechaDia(v.fecha)) + '<main class="wrap sin-nav">' + h + '</main>';
+};
+function filaObs(x) {
+  const f = fotosDe(x.id)[0], u = f ? urlFoto(f.id, 'm') : '';
+  return '<li><button class="fila obs' + (x.estado === 'Anulada' ? ' apagada' : '') + '" data-act="ir" data-p="obs" data-id="' + esc(x.id) + '">' +
+    (u ? '<img class="mini" src="' + esc(u) + '" alt="">' : '<span class="mini vacia">' + (f ? '' : ico('camara')) + '</span>') +
+    '<span class="tx"><b>' + esc(x.correlativo || 'Por numerar') + ' · ' + esc(x.partida) + '</b><span>' + esc([x.recinto, x.descripcion].filter(Boolean).join(' · ')) + '</span></span>' +
+    '<span class="der">' + (x._pend ? '<span class="pill warn">Por enviar</span>' : '') + pillEstadoObs(x) + (x.estado !== 'Anulada' ? pillSev(x.severidad) : '') + '</span></button></li>';
+}
+
+/* ---------- captura ---------- */
+
+VISTAS.captura = function () {
+  const c = ui.cap, v = c ? D.Recepciones.get(c.visita) : null, o = v ? proyecto(v.proyecto) : null;
+  if (!c || !v || !o) return barra('Registrar') + '<main class="wrap">' + vacio('No hay una captura en curso.') + '</main>';
+  const nodo = c.ubic ? D.Ubicaciones.get(c.ubic) : null;
+  let h = '<div class="ubic card">';
+  if (!nodo) {
+    h += '<button class="ubic-elegir" data-act="ir" data-p="elegir-ubic" data-id="' + esc(o.id) + '">' + ico('ubic') + '<span><b>Elegir ubicación</b><span>Piso y unidad donde está la observación</span></span></button>';
+  } else {
+    const hs = hojasDe(o.id), i = hs.findIndex(function (u) { return u.id === nodo.id; });
+    const ruta = rutaNodos(nodo), arriba = textoUbicacion(ruta.slice(0, -1), niveles(o), '');
+    h += '<div class="ubic-top"><button class="iconbtn" data-act="cap-mover" data-v="-1" aria-label="Unidad anterior"' + (i <= 0 ? ' disabled' : '') + '>' + ico('atras') + '</button>' +
+      '<button class="ubic-txt" data-act="ir" data-p="elegir-ubic" data-id="' + esc(o.id) + '" aria-label="Cambiar ubicación"><small>' + esc(arriba || ' ') + '</small><b>' + esc(etiquetaNodo(nodo)) + '</b></button>' +
+      '<button class="iconbtn" data-act="cap-mover" data-v="1" aria-label="Unidad siguiente"' + (i < 0 || i >= hs.length - 1 ? ' disabled' : '') + '>' + ico('sig') + '</button></div>';
+    const recs = recintosDe(nodo);
+    if (recs.length) h += '<div class="chips scroll recintos">' + recs.map(function (n) { return '<button class="chip r' + (c.recinto === n ? ' on' : '') + '" data-act="cap-recinto" data-v="' + esc(n) + '">' + esc(n) + '</button>'; }).join('') + '</div>';
+    const enUnidad = obsDeVisita(v.id).filter(function (x) { return x.ubicacion === nodo.id && x.estado !== 'Anulada'; }).length;
+    const rev = revisionDe(v.id, nodo.id), hecha = rev && rev.estado === 'revisada';
+    h += '<div class="ubic-pie"><span class="muted small">' + (enUnidad ? plural(enUnidad, 'observación', 'observaciones') + ' en esta visita' : 'Sin observaciones en esta visita') + '</span>' +
+      '<button class="rev' + (hecha ? ' on' : '') + '" data-act="cap-revisada">' + (hecha ? ico('check') + 'Revisada' : 'Marcar revisada') + '</button></div>';
+  }
+  h += '</div>';
+  /* fotos */
+  const guardadas = c.editando ? fotosDe(c.editando) : [];
+  h += '<div class="fotos">' + guardadas.map(function (f) {
+    return '<span class="miniatura"><img src="' + esc(urlFoto(f.id, 'm')) + '" alt="Foto ' + f.orden + '"></span>';
+  }).join('') + c.fotos.map(function (f, i) {
+    return '<span class="miniatura' + (f.error ? ' mala' : '') + '"><img src="' + esc(f.url) + '" alt="Foto nueva ' + (i + 1) + '">' +
+      (!f.res && !f.error ? '<span class="procesando">Comprimiendo…</span>' : '') + (f.error ? '<span class="procesando">' + esc(f.error) + '</span>' : '') +
+      '<button class="quitar" data-act="cap-foto-quitar" data-v="' + i + '" aria-label="Quitar foto">' + ico('x') + '</button>' +
+      (!f.error ? '<button class="marcar" data-act="cap-marcar" data-v="' + i + '" aria-label="Marcar sobre la foto">' + ico('lapiz') + '</button>' : '') + '</span>';
+  }).join('') + (guardadas.length + c.fotos.length < 4 ? '<label class="camara">' + ico('camara') + '<span>' + (guardadas.length + c.fotos.length ? 'Otra foto' : 'Tomar foto') + '</span><input type="file" accept="image/*" capture="environment" data-foto="1" class="sr"></label>' : '') + '</div>';
+  if (guardadas.length + c.fotos.length < 4) h += '<label class="galeria">' + ico('foto') + 'Elegir de la galería<input type="file" accept="image/*" multiple data-foto="1" class="sr"></label>';
+  /* partida */
+  const ps = partidasOrdenadas(o.id), corte = 8;
+  let vis = c.masPartidas ? ps : ps.slice(0, corte);
+  if (c.partida && !vis.some(function (p) { return p.id === c.partida; })) { const x = ps.filter(function (p) { return p.id === c.partida; })[0]; if (x) vis = vis.concat([x]); }
+  h += '<div class="lbl">Partida' + (c.partidaNombre && !c.partida ? '<small>' + esc(c.partidaNombre) + '</small>' : '') + '</div><div class="chips">' + vis.map(function (p) {
+    return '<button class="chip p' + (c.partida === p.id ? ' on' : '') + '" data-act="cap-partida" data-v="' + esc(p.id) + '">' + esc(p.nombre) + '</button>';
+  }).join('') + (ps.length > corte ? '<button class="chip p mas" data-act="cap-mas-partidas">' + (c.masPartidas ? 'Ver menos' : 'Ver todas (' + ps.length + ')') + '</button>' : '') + '</div>';
+  /* frases y descripción */
+  if (c.partida) {
+    const frs = filas('Catalogos').filter(function (x) { return x.ambito === o.id && x.tipo === 'frase' && x.partida === c.partida && x.activo !== 'no'; }).sort(function (a, b) { return a.orden - b.orden; });
+    if (frs.length) h += '<div class="lbl">Frase tipo<small>Un toque llena la descripción</small></div><div class="chips">' + frs.map(function (x) {
+      return '<button class="chip f' + (norm(c.descripcion) === norm(x.nombre) ? ' on' : '') + '" data-act="cap-frase" data-v="' + esc(x.nombre) + '">' + esc(x.nombre) + '</button>';
+    }).join('') + '</div>';
+  }
+  h += '<label class="lbl" for="cap-desc">Descripción<small>Puede editarla o dictarla</small></label><textarea id="cap-desc" class="inp desc" data-f="!capDesc" placeholder="Ej.: Fragüe incompleto bajo el lavamanos">' + esc(c.descripcion) + '</textarea>';
+  /* severidad y plazo */
+  const ph = plazoHoras(o.id, c.severidad), prev = c.editando ? D.Observaciones.get(c.editando) : null;
+  const vence = prev && !c.sevTocada && prev.plazo ? prev.plazo : fechaMasHoras(prev ? prev.capturada_en : isoLocal(), ph);
+  h += '<div class="lbl">Severidad<small>Plazo ' + horas(ph) + ' · vence ' + fechaDia(vence) + '</small></div><div class="sev">' + SEVERIDADES.map(function (s) {
+    return '<button class="' + norm(s).replace(/[^a-z]/g, '') + (c.severidad === s ? ' on' : '') + '" data-act="cap-sev" data-v="' + esc(s) + '">' + esc(s) + '</button>';
+  }).join('') + '</div>';
+  /* responsable */
+  const es = empresasDe(o.id);
+  if (es.length) {
+    const sug = c.partida ? empresaSugerida(o.id, c.partida) : null;
+    h += '<div class="lbl">Responsable' + (sug ? '<small>Sugerida por la partida</small>' : '') + '</div><div class="chips scroll">' +
+      '<button class="chip' + (!c.empresa ? ' on' : '') + '" data-act="cap-empresa" data-v="">Sin asignar</button>' + es.map(function (e) {
+        return '<button class="chip' + (c.empresa === e.id ? ' on' : '') + '" data-act="cap-empresa" data-v="' + esc(e.id) + '">' + esc(e.nombre) + '</button>';
+      }).join('') + '</div>';
+  }
+  h += '<label class="lbl" for="cap-ref">Referencia<small>Opcional</small></label><input id="cap-ref" class="inp" data-f="!capRef" value="' + esc(c.referencia) + '" placeholder="Ej.: muro norte, junto a la ventana">';
+  const procesando = c.fotos.some(function (f) { return !f.res && !f.error; });
+  h += '<div class="pie"><button class="btn pri block grande" data-act="cap-guardar"' + (c.guardando ? ' disabled' : '') + '>' +
+    (c.guardando ? (procesando ? 'Comprimiendo fotos…' : 'Guardando…') : c.editando ? 'Guardar cambios' : 'Guardar y siguiente') + '</button></div>';
+  const titulo = c.editando ? 'Editar ' + ((D.Observaciones.get(c.editando) || {}).correlativo || 'observación') : 'Registrar';
+  return barra(titulo, tituloVisita(v)) + '<main class="wrap sin-nav captura">' + h + '</main>';
+};
+
+/* ---------- elegir ubicación ---------- */
+
+VISTAS['elegir-ubic'] = function (r) {
+  const o = proyecto(r.id), c = ui.cap;
+  if (!o || !c) return barra('Ubicación') + '<main class="wrap">' + vacio('No disponible.') + '</main>';
+  if (!ui.sel || ui.sel.pid !== o.id) {
+    const actual = c.ubic ? D.Ubicaciones.get(c.ubic) : null;
+    ui.sel = { pid: o.id, padre: actual ? (actual.padre || '') : '', q: '' };
+  }
+  let padre = ui.sel.padre;
+  /* Si un nivel tiene una sola opción (por ejemplo, un solo edificio), se entra directo. */
+  for (let g = 0; g < 4; g++) { const hs = hijosDe(o.id, padre); if (hs.length === 1 && hijosDe(o.id, hs[0].id).length) padre = hs[0].id; else break; }
+  const v = D.Recepciones.get(c.visita), hechas = {};
+  if (v) {
+    obsDeVisita(v.id).forEach(function (x) { if (x.estado !== 'Anulada') hechas[x.ubicacion] = 1; });
+    filas('Revisiones').forEach(function (x) { if (x.recepcion === v.id && x.estado === 'revisada') hechas[x.ubicacion] = 1; });
+  }
+  let h = '<div class="busca">' + ico('buscar') + '<input class="inp" type="search" inputmode="search" data-f="!selQ" value="' + esc(ui.sel.q) + '" placeholder="Buscar unidad (ej.: 504)" aria-label="Buscar unidad"></div>';
+  const q = norm(ui.sel.q);
+  if (q) {
+    const res = hojasDe(o.id).filter(function (u) { return norm(u.nombre).indexOf(q) >= 0 || norm(textoUbic(u, '')).indexOf(q) >= 0; }).slice(0, 40);
+    h += res.length ? '<div class="card"><ul class="lista">' + res.map(function (u) {
+      return '<li><button class="fila" data-act="sel-elegir" data-v="' + esc(u.id) + '"><span class="tx"><b>' + esc(etiquetaNodo(u)) + '</b><span>' + esc(textoUbic(u, '')) + '</span></span>' + (hechas[u.id] ? '<span class="pill ok">Hecha</span>' : '') + ico('sig') + '</button></li>';
+    }).join('') + '</ul></div>' : vacio('No hay unidades que coincidan con «' + esc(ui.sel.q) + '».');
+    return barra('Ubicación', o.codigo) + '<main class="wrap sin-nav">' + h + '</main>';
+  }
+  const nodoPadre = padre ? D.Ubicaciones.get(padre) : null;
+  if (nodoPadre) {
+    h += '<div class="migas"><button class="chip chico" data-act="sel-padre" data-v="">Inicio</button>' + rutaNodos(nodoPadre).map(function (n) {
+      return '<button class="chip chico' + (n.id === padre ? ' on' : '') + '" data-act="sel-padre" data-v="' + esc(n.id) + '">' + esc(etiquetaNodo(n)) + '</button>';
+    }).join('') + '</div>';
+  }
+  const hs = hijosDe(o.id, padre), niv = niveles(o);
+  const nivelTxt = hs[0] ? niv[hs[0].nivel - 1] : '';
+  h += '<h2 class="sec">' + esc(nivelTxt || 'Ubicación') + '</h2>';
+  if (!hs.length) h += vacio('El proyecto aún no tiene estructura. El administrador del proyecto la carga en Estructura.');
+  else h += '<div class="chips">' + hs.map(function (u) {
+    const hoja = !hijosDe(o.id, u.id).length;
+    return '<button class="chip u' + (u.id === c.ubic ? ' on' : '') + (hoja && hechas[u.id] ? ' hecha' : '') + '" data-act="' + (hoja ? 'sel-elegir' : 'sel-padre') + '" data-v="' + esc(u.id) + '">' + esc(etiquetaNodo(u)) + (hoja ? '' : ' ›') + '</button>';
+  }).join('') + '</div>';
+  if (nodoPadre) h += '<button class="btn block" style="margin-top:16px" data-act="sel-elegir" data-v="' + esc(nodoPadre.id) + '">Usar «' + esc(etiquetaNodo(nodoPadre)) + '» completo</button><p class="muted small">Para observaciones de áreas comunes de ese nivel, sin unidad.</p>';
+  if (Object.keys(hechas).length) h += '<p class="muted small" style="margin-top:14px"><span class="pill ok">verde</span> = ya tiene observaciones o está revisada en esta visita.</p>';
+  return barra('Ubicación', o.codigo) + '<main class="wrap sin-nav">' + h + '</main>';
+};
+
+/* ---------- marcar sobre la foto ---------- */
+
+const MARC = { i: -1, marcas: [], modo: 'lapiz', trazo: null, img: null, caja: null };
+VISTAS.marcar = function () {
+  const c = ui.cap, f = c && c.fotos[MARC.i];
+  if (!f) return barra('Marcar') + '<main class="wrap">' + vacio('La foto ya no está.') + '</main>';
+  return '<div class="marcador"><div class="marc-lienzo" data-keep="1"><canvas id="marc-canvas"></canvas></div><div class="marc-barra">' +
+    '<button class="' + (MARC.modo === 'lapiz' ? 'on' : '') + '" data-act="marc-modo" data-v="lapiz">' + ico('lapiz') + 'Lápiz</button>' +
+    '<button class="' + (MARC.modo === 'circulo' ? 'on' : '') + '" data-act="marc-modo" data-v="circulo">' + ico('circulo') + 'Círculo</button>' +
+    '<button data-act="marc-deshacer"' + (MARC.marcas.length ? '' : ' disabled') + '>' + ico('deshacer') + 'Deshacer</button>' +
+    '<button data-act="marc-cancelar">Cancelar</button><button class="listo" data-act="marc-listo">Listo</button></div></div>';
+};
+async function montarMarcador() {
+  const cv = document.getElementById('marc-canvas');
+  if (!cv || cv.getAttribute('data-montado')) return;
+  cv.setAttribute('data-montado', '1');
+  const f = ui.cap && ui.cap.fotos[MARC.i];
+  if (!f) return;
+  try { MARC.img = f.img || (f.img = await cargarImagen(f.file)); } catch (e) { toast('No se pudo abrir la foto.', true); volver(); return; }
+  const dibujar = function () {
+    const box = cv.parentNode.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    cv.width = Math.round(box.width * dpr); cv.height = Math.round(box.height * dpr);
+    cv.style.width = box.width + 'px'; cv.style.height = box.height + 'px';
+    const im = MARC.img, s = Math.min(box.width / im.naturalWidth, box.height / im.naturalHeight);
+    const w = im.naturalWidth * s, h = im.naturalHeight * s, x0 = (box.width - w) / 2, y0 = (box.height - h) / 2;
+    MARC.caja = { x0: x0, y0: y0, w: w, h: h };
+    const x = cv.getContext('2d');
+    x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    x.clearRect(0, 0, box.width, box.height);
+    x.drawImage(im, x0, y0, w, h);
+    x.save(); x.translate(x0, y0);
+    dibujarMarcas(x, MARC.marcas.concat(MARC.trazo ? [MARC.trazo] : []), w, h);
+    x.restore();
+  };
+  MARC.dibujar = dibujar;
+  const punto = function (e) { const r = cv.getBoundingClientRect(), b = MARC.caja; return [Math.max(0, Math.min(1, (e.clientX - r.left - b.x0) / b.w)), Math.max(0, Math.min(1, (e.clientY - r.top - b.y0) / b.h))]; };
+  cv.addEventListener('pointerdown', function (e) {
+    e.preventDefault(); cv.setPointerCapture(e.pointerId);
+    const p = punto(e);
+    MARC.trazo = MARC.modo === 'circulo' ? { t: 'circulo', a: p, b: p } : { t: 'lapiz', p: [p] };
+    dibujar();
+  });
+  cv.addEventListener('pointermove', function (e) {
+    if (!MARC.trazo) return;
+    const p = punto(e);
+    if (MARC.trazo.t === 'circulo') MARC.trazo.b = p; else MARC.trazo.p.push(p);
+    dibujar();
+  });
+  const fin = function () { if (!MARC.trazo) return; MARC.marcas.push(MARC.trazo); MARC.trazo = null; dibujar(); render(); };
+  cv.addEventListener('pointerup', fin); cv.addEventListener('pointercancel', fin);
+  window.addEventListener('resize', function () { if (document.body.contains(cv)) dibujar(); });
+  dibujar();
+}
+
+/* ---------- observación ---------- */
+
+VISTAS.obs = function (r) {
+  const x = D.Observaciones.get(r.id), o = x ? proyecto(x.proyecto) : null;
+  if (!x || !o || !rolEn(o.id)) return barra('Observación') + '<main class="wrap">' + vacio('Esta observación ya no está disponible.') + '</main>';
+  const v = D.Recepciones.get(x.recepcion), fs = fotosDe(x.id);
+  let h = '';
+  if (x._pend) h += '<div class="aviso" style="margin-bottom:12px">' + (x.correlativo ? 'Tiene cambios por enviar.' : 'Aún no llega al servidor: se numerará al enviar.') + '</div>';
+  if (fs.length) h += '<div class="galeria-obs' + (fs.length === 1 ? ' una' : '') + '">' + fs.map(function (f) {
+    const u = urlFoto(f.id, 'i') || urlFoto(f.id, 'm');
+    return u ? '<button class="foto-btn" data-act="ver-foto" data-v="' + esc(f.id) + '" aria-label="Ampliar foto ' + f.orden + '"><img src="' + esc(u) + '" alt="Foto ' + f.orden + '"></button>' : '<span class="foto-vacia">' + (f._pend ? 'Por enviar' : 'Cargando foto…') + '</span>';
+  }).join('') + '</div>';
+  h += '<div class="card pad"><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">' + pillEstadoObs(x) + (x.estado !== 'Anulada' ? pillSev(x.severidad) : '') + '</div>' +
+    '<p style="margin:0 0 12px;font-size:17px">' + esc(x.descripcion) + '</p><dl class="datos">' +
+    '<dt>Ubicación</dt><dd>' + esc(x.ubicacion_txt) + '</dd>' + (x.referencia ? '<dt>Referencia</dt><dd>' + esc(x.referencia) + '</dd>' : '') +
+    '<dt>Partida</dt><dd>' + esc(x.partida) + '</dd>' + (x.empresa ? '<dt>Responsable</dt><dd>' + esc(nombreEmpresa(x.empresa)) + '</dd>' : '') +
+    '<dt>Plazo</dt><dd>' + (x.plazo ? fechaDia(x.plazo) : '—') + '</dd>' +
+    '<dt>Visita</dt><dd>' + esc(v ? tituloVisita(v) + ' · ' + fechaDia(v.fecha) : '—') + '</dd>' +
+    '<dt>Registró</dt><dd>' + esc(nombreDe(x.creado_por)) + ' · ' + esc(fechaHora(x.capturada_en)) + '</dd>' +
+    (x.estado === 'Anulada' ? '<dt>Motivo</dt><dd>' + esc(x.motivo_anulacion) + '</dd>' : '') + '</dl></div>';
+  const btns = [];
+  if (puedeEditarObs(x)) {
+    btns.push('<button class="btn peligro" data-act="obs-anular" data-v="' + esc(x.id) + '">' + (x.correlativo ? 'Anular' : 'Eliminar') + '</button>');
+    btns.push('<button class="btn pri" data-act="obs-editar" data-v="' + esc(x.id) + '">' + ico('editar') + 'Editar</button>');
+  }
+  if (btns.length) h += '<div class="pie btns">' + btns.join('') + '</div>';
+  return barra(x.correlativo || 'Observación', o.codigo + (v ? ' · ' + tituloVisita(v) : '')) + '<main class="wrap sin-nav">' + h + '</main>';
+};
+
+/* ---------- control de unidades (R0 · R1 · Rf) ---------- */
+
+VISTAS.control = function (r) {
+  const o = proyecto(r.id);
+  if (!o || !rolEn(o.id)) return barra('Control de unidades') + '<main class="wrap">' + vacio('No disponible.') + '</main>';
+  const hs = hojasDe(o.id), tipos = tiposControl(o.id), est = controlProyecto(o.id);
+  let h = '';
+  if (!hs.length) h += vacio('El proyecto aún no tiene estructura.');
+  else if (!tipos.length) h += vacio('Aún no hay visitas. Cuando se registren, aquí se verá qué unidades se revisaron en cada tipo de visita (por ejemplo R0, R1 y Rf), con su fecha y el n.º de observaciones.');
+  if (!hs.length || !tipos.length) return barra('Control de unidades', o.codigo) + '<main class="wrap">' + h + '</main>';
+  /* Filtro por tipología (por ejemplo, solo deptos, sin bodegas ni estacionamientos). */
+  const porTip = {};
+  hs.forEach(function (u) { const k = u.tipologia || ''; porTip[k] = (porTip[k] || 0) + 1; });
+  let hsF = hs;
+  if (Object.keys(porTip).length > 1) {
+    if (ui.ctlTip == null || (ui.ctlTip !== '*' && !(ui.ctlTip in porTip))) ui.ctlTip = '*';
+    const nomTip = function (k) { const t = D.Catalogos.get(k); return t ? t.nombre : 'Sin tipología'; };
+    h += '<div class="chips scroll" style="margin-bottom:12px"><button class="chip chico' + (ui.ctlTip === '*' ? ' on' : '') + '" data-act="ctl-tip" data-v="*">Todas (' + hs.length + ')</button>' +
+      Object.keys(porTip).sort(function (a, b) { return porTip[b] - porTip[a]; }).map(function (k) {
+        return '<button class="chip chico' + (ui.ctlTip === k ? ' on' : '') + '" data-act="ctl-tip" data-v="' + esc(k) + '">' + esc(nomTip(k)) + ' (' + porTip[k] + ')</button>';
+      }).join('') + '</div>';
+    if (ui.ctlTip !== '*') hsF = hs.filter(function (u) { return (u.tipologia || '') === ui.ctlTip; });
+  }
+  /* Grupos: el nivel de arriba de las unidades (por ejemplo, cada piso). */
+  const grupos = [], porId = {};
+  hsF.forEach(function (u) {
+    const k = u.padre || '';
+    if (!porId[k]) { porId[k] = { id: k, nodo: D.Ubicaciones.get(k), unidades: [] }; grupos.push(porId[k]); }
+    porId[k].unidades.push(u);
+  });
+  const nombreG = function (g) { return g.nodo ? textoUbic(g.nodo, '') : 'Sin nivel'; };
+  const raices = {};
+  grupos.forEach(function (g) { raices[g.nodo ? rutaNodos(g.nodo)[0].id : ''] = 1; });
+  const corto = function (g) { const t = nombreG(g); return Object.keys(raices).length > 1 ? t : t.split(' · ').pop(); };
+  const celdaRes = function (lst, t) {
+    const n = lst.filter(function (u) { return est[u.id] && est[u.id][t]; }).length, pc = Math.round(n * 100 / lst.length);
+    return '<td><b class="' + (pc === 100 ? 'okc' : pc ? 'medio' : 'cero') + '">' + pc + '%</b><small>' + n + '/' + lst.length + '</small></td>';
+  };
+  h += '<p class="muted small" style="margin-top:0">Unidades revisadas por tipo de visita. Cuenta como revisada si tiene observaciones en una visita de ese tipo o si se marcó «Revisada».</p>';
+  h += '<div class="card tabla-c"><table class="tabla"><thead><tr><th>' + esc(niveles(o)[Math.max(0, (hs[0].nivel || 2) - 2)] || 'Grupo') + '</th><th>Unid.</th>' + tipos.map(function (t) { return '<th>' + esc(tipoCorto(t)) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+    grupos.map(function (g) { return '<tr data-act="ctl-grupo" data-v="' + esc(g.id) + '" class="' + (ui.ctlGrupo === g.id ? 'sel' : '') + '"><td>' + esc(corto(g)) + '</td><td>' + g.unidades.length + '</td>' + tipos.map(function (t) { return celdaRes(g.unidades, t); }).join('') + '</tr>'; }).join('') +
+    '</tbody><tfoot><tr><td>Total</td><td>' + hsF.length + '</td>' + tipos.map(function (t) { return celdaRes(hsF, t); }).join('') + '</tr></tfoot></table></div>';
+  if (!ui.ctlGrupo || !porId[ui.ctlGrupo]) ui.ctlGrupo = grupos[0].id;
+  const g = porId[ui.ctlGrupo];
+  h += '<h2 class="sec">' + esc(nombreG(g)) + '</h2><div class="chips scroll" style="margin-bottom:10px">' + grupos.map(function (x) {
+    return '<button class="chip chico' + (x.id === g.id ? ' on' : '') + '" data-act="ctl-grupo" data-v="' + esc(x.id) + '">' + esc(corto(x)) + '</button>';
+  }).join('') + '</div>';
+  h += '<div class="card tabla-c"><table class="tabla det"><thead><tr><th>Unidad</th>' + tipos.map(function (t) { return '<th>' + esc(tipoCorto(t)) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+    g.unidades.map(function (u) {
+      return '<tr><td><b>' + esc(etiquetaNodo(u)) + '</b></td>' + tipos.map(function (t) {
+        const x = est[u.id] && est[u.id][t];
+        return x ? '<td class="hecha">' + ico('check') + '<small>' + fechaDia(x.fecha).slice(0, 5) + ' · ' + x.n + ' obs.</small></td>' : '<td class="muted">—</td>';
+      }).join('') + '</tr>';
+    }).join('') + '</tbody></table></div>';
+  return barra('Control de unidades', o.codigo + ' · ' + o.nombre) + '<main class="wrap sin-nav">' + h + '</main>';
+};
+
+/* ---------- por enviar ---------- */
+
+VISTAS.pendientes = function () {
+  const n = enCola(), e = conError();
+  let h = '<p class="muted small" style="margin-top:0">Lo registrado se guarda primero en este teléfono y se envía solo cuando hay señal: la visita, luego cada observación y después sus fotos.</p>';
+  if (!COLA.items.length) h += vacio('Todo está enviado.');
+  else {
+    h += '<div class="card"><ul class="lista">' + COLA.items.map(function (q) {
+      const est = q.error ? '<span class="pill err">Error</span>' : q.enVuelo ? '<span class="pill pri">Enviando…</span>' : detenida(q) ? '<span class="pill warn">Detenido</span>' : '<span class="pill">En espera</span>';
+      return '<li class="fila"><span class="tx"><b>' + esc(textoCola(q)) + '</b><span>' + (q.error ? esc(q.error) : 'Guardado ' + esc(fechaHora(q.creado)) + (q.intentos ? ' · ' + plural(q.intentos, 'intento', 'intentos') : '')) + '</span>' +
+        (q.error ? '<span class="btns" style="margin-top:8px"><button class="btn chico" data-act="cola-reintentar" data-v="' + esc(q.id) + '">Reintentar</button><button class="btn chico peligro" data-act="cola-descartar" data-v="' + esc(q.id) + '">Descartar</button></span>' : '') +
+        '</span>' + est + '</li>';
+    }).join('') + '</ul></div>';
+    if (e) h += '<p class="muted small">Un envío con error detiene lo que depende de él (por ejemplo, las fotos de esa observación). Corrija y reintente, o descártelo.</p>';
+    h += '<div class="pie"><button class="btn pri block" data-act="cola-enviar"' + (COLA.enviando || !n ? ' disabled' : '') + '>' + (COLA.enviando ? 'Enviando…' : 'Enviar ahora') + '</button></div>';
+  }
+  return barra('Por enviar', n ? plural(n, 'pendiente', 'pendientes') : '') + '<main class="wrap sin-nav">' + h + '</main>';
+};
+
 /* ---------- ajustes ---------- */
 
 VISTAS.ajustes = function () {
@@ -1129,7 +2155,9 @@ VISTAS.ajustes = function () {
     '<div class="cont">' + (u.perfil !== 'usuario' ? '<span class="pill pri">' + esc(PERFIL_TXT[u.perfil]) + '</span>' : '') +
     mios.map(function (x) { const p = proyecto(x.proyecto); return p ? '<span class="pill">' + esc(p.codigo + ' · ' + ROL_CORTO[x.rol]) + '</span>' : ''; }).join('') + '</div></div>';
   h += '<h2 class="sec">Pantalla</h2><div class="seg" role="group" aria-label="Tema"><button class="' + (prefs.tema !== 'oscuro' ? 'on' : '') + '" data-act="tema" data-v="claro">Claro</button><button class="' + (prefs.tema === 'oscuro' ? 'on' : '') + '" data-act="tema" data-v="oscuro">' + ico('tema') + 'Oscuro</button></div>';
+  h += '<h2 class="sec">Fotos</h2>' + opcion(prefs.sello !== false, 'pref-sello', null, null, 'Sello con fecha, hora y código', 'Se imprime abajo a la izquierda de cada foto nueva (no en la miniatura).', true);
   h += '<h2 class="sec">Datos</h2><div class="card"><ul class="lista">' +
+    (COLA.items.length ? fila('ir', 'data-p="pendientes"', 'enviar', 'Por enviar', plural(enCola(), 'registro en espera', 'registros en espera') + (conError() ? ' · ' + plural(conError(), 'con error', 'con error') : '')) : '') +
     '<li><button class="fila" data-act="sync">' + ico('nube') + '<span class="tx"><b>Actualizar ahora</b><span>' + (SY.at ? 'Última actualización: ' + fechaHora(SY.at) : 'Aún no se actualiza') + (SY.err && SY.err !== 'red' ? ' · ' + esc(SY.err) : '') + '</span></span></button></li>' +
     (S.sesion.planilla && esAdminGeneral() ? '<li><a class="fila" href="' + esc(S.sesion.planilla) + '" target="_blank" rel="noopener">' + ico('planilla') + '<span class="tx"><b>Abrir la planilla de datos</b><span>Google Sheets · solo para mirar</span></span></a></li>' : '') +
     '</ul></div>';
@@ -1145,8 +2173,9 @@ VISTAS.ajustes = function () {
       fila('ir', 'data-p="respaldos"', 'respaldo', 'Respaldos', 'Copias diarias de la planilla y restauración') +
       '</ul></div>';
   }
+  h += '<h2 class="sec">Instalar en el teléfono</h2><div class="card pad small">Así se abre como app y funciona sin señal.<br><b>Android (Chrome):</b> menú ⋮ → «Instalar app» o «Agregar a la pantalla principal».<br><b>iPhone (Safari):</b> botón Compartir → «Agregar a inicio».</div>';
   h += '<div style="margin-top:24px"><button class="btn peligro block" data-act="salir">' + ico('salir') + 'Cerrar sesión</button></div>';
-  h += '<p class="muted small" style="text-align:center;margin-top:22px">GIP · ITO Recepciones · etapa 1b<br>GIP Gestión Integral de Proyectos</p>';
+  h += '<p class="muted small" style="text-align:center;margin-top:22px">GIP · ITO Recepciones · etapa 2<br>GIP Gestión Integral de Proyectos</p>';
   return barra('Ajustes') + '<main class="wrap">' + h + '</main>' + nav('ajustes');
 };
 
@@ -1244,7 +2273,20 @@ function ir(r) {
 function volver() { if (ui.pila.length > 1) { try { history.back(); } catch (e) { alPopstate(); } } }
 function alPopstate() {
   if (ui.confirm) { ui.confirm = null; render(); return; }
-  if (ui.pila.length > 1) { ui.pila.pop(); ui.form = null; ui.preview = null; ui.catEdit = null; render(); }
+  if (ui.verFoto) { ui.verFoto = null; }
+  if (ruta().p === 'captura' && capSucia(ui.cap) && !ui.salirCap) {
+    try { history.pushState({ n: ui.pila.length }, ''); } catch (e) { /* opcional */ }
+    confirmar('¿Descartar lo que no guardó?', 'Tiene fotos o texto sin guardar en esta observación.', 'Descartar', function () {
+      ui.cap.fotos.forEach(soltarFoto); ui.cap.fotos = []; ui.cap.descripcion = ''; ui.salirCap = true; volver();
+    }, true);
+    return;
+  }
+  ui.salirCap = false;
+  if (ui.pila.length > 1) {
+    ui.pila.pop(); ui.form = null; ui.preview = null; ui.catEdit = null;
+    if (ruta().p !== 'elegir-ubic') ui.sel = null;
+    render();
+  }
 }
 window.addEventListener('popstate', alPopstate);
 
@@ -1253,6 +2295,10 @@ function onCampo(el) {
   if (k === '!buscar') { ui.buscar = el.value; render(); return; }
   if (k === '!catNombre') { if (ui.catEdit) ui.catEdit.nombre = el.value; return; }
   if (k === '!nivel') { if (ui.form && ui.form.niveles) ui.form.niveles[Number(el.getAttribute('data-i'))] = el.value; return; }
+  if (k === '!capDesc') { if (ui.cap) ui.cap.descripcion = el.value; return; }
+  if (k === '!capRef') { if (ui.cap) ui.cap.referencia = el.value; return; }
+  if (k === '!selQ') { if (ui.sel) { ui.sel.q = el.value; render(); } return; }
+  if (k === '!confirmCampo') { if (ui.confirm && ui.confirm.campo) ui.confirm.campo.valor = el.value; return; }
   if (ui.form) ui.form[k] = el.value;
   if (k === 'correo' && ruta().p === 'participante') render();
 }
@@ -1271,12 +2317,22 @@ function act(a, el) {
     case 'raiz': ui.pila = [{ p: v }]; ui.form = null; window.scrollTo(0, 0); break;
     case 'sync': sincronizar(); return;
     case 'confirm-no': ui.confirm = null; break;
-    case 'confirm-si': { const fn = ui.confirm && ui.confirm.fn; ui.confirm = null; render(); if (fn) fn(); return; }
+    case 'confirm-si': {
+      const c = ui.confirm;
+      if (c && c.campo && !String(c.campo.valor || '').trim()) { toast('Escriba el motivo.', true); return; }
+      const fn = c && c.fn, val = c && c.campo ? String(c.campo.valor).trim() : undefined;
+      ui.confirm = null; render(); if (fn) fn(val); return;
+    }
     case 'tema': prefs.tema = v; guardarPrefs(); if (v === 'oscuro') document.documentElement.setAttribute('data-tema', 'oscuro'); else document.documentElement.removeAttribute('data-tema'); break;
     case 'ver-cerrados': ui.verCerrados = !ui.verCerrados; break;
     case 'ver-inactivas': ui.verInactivas = !ui.verInactivas; break;
     case 'ver-quitados': ui.verQuitados = !ui.verQuitados; break;
-    case 'salir': confirmar('¿Cerrar sesión?', 'Se borrarán de este teléfono los datos descargados. Para volver a entrar necesitará señal.', 'Cerrar sesión', cerrarSesion, true); return;
+    case 'salir': {
+      const nq = COLA.items.length;
+      if (nq) confirmar('Hay ' + plural(nq, 'registro', 'registros') + ' sin enviar', 'Si cierra sesión ahora, lo que no se ha enviado se pierde. Espere a tener señal y revise «Por enviar» antes de salir.', 'Cerrar sesión igual', cerrarSesion, true);
+      else confirmar('¿Cerrar sesión?', 'Se borrarán de este teléfono los datos descargados. Para volver a entrar necesitará señal.', 'Cerrar sesión', cerrarSesion, true);
+      return;
+    }
     case 'solicitar': solicitarAcceso(); return;
     case 'ingreso-otra': ui.ingreso = {}; break;
     case 'demo-entrar': entrar({ demo_correo: v }); return;
@@ -1326,6 +2382,65 @@ function act(a, el) {
     case 'niveles-guardar': guardarNivelesTipo(); return;
     case 'tip-guardar': guardarTipologia(); return;
     case 'tip-quitar': catCambiar(ruta().id, { activo: 'no' }, 'Tipología quitada.', volver); return;
+    /* visitas y captura */
+    case 'ver-visitas': ui.verVisitas = !ui.verVisitas; break;
+    case 'visita-crear': crearVisita(); return;
+    case 'visita-cerrar': {
+      const vv = D.Recepciones.get(v);
+      confirmar('¿Cerrar la ' + (vv.n_visita ? 'visita ' + vv.n_visita : 'visita') + '?', 'Ya no se podrán agregar ni editar observaciones en ella. El administrador del proyecto puede reabrirla.', 'Cerrar visita', function () {
+        cambiarVisita(v, { estado: 'cerrada', cerrada_por: yo().correo, cerrada_en: isoLocal() }, 'Visita cerrada.');
+      });
+      return;
+    }
+    case 'visita-reabrir': cambiarVisita(v, { estado: 'abierta', cerrada_por: '', cerrada_en: '' }, 'Visita reabierta.'); return;
+    case 'cap-iniciar': iniciarCaptura(v); return;
+    case 'cap-mover': moverUnidad(Number(v)); break;
+    case 'cap-recinto': ui.cap.recinto = ui.cap.recinto === v ? '' : v; break;
+    case 'cap-revisada': if (ui.cap && ui.cap.ubic) marcarRevisada(ui.cap.visita, ui.cap.ubic); return;
+    case 'cap-partida': {
+      const c = ui.cap;
+      if (c.partida !== v && c.fraseUsada && c.descripcion === c.fraseUsada) c.descripcion = '';
+      c.partida = v; c.partidaNombre = '';
+      if (!c.empresaTocada) { const sg = empresaSugerida(c.proyecto, v); c.empresa = sg ? sg.id : ''; }
+      break;
+    }
+    case 'cap-mas-partidas': ui.cap.masPartidas = !ui.cap.masPartidas; break;
+    case 'cap-frase': {
+      const c = ui.cap, d = String(c.descripcion || '').trim();
+      c.descripcion = !d || d === c.fraseUsada ? v : d.replace(/[.;\s]+$/, '') + '; ' + v.charAt(0).toLowerCase() + v.slice(1);
+      c.fraseUsada = c.descripcion;
+      break;
+    }
+    case 'cap-sev': ui.cap.severidad = v; ui.cap.sevTocada = true; break;
+    case 'cap-empresa': ui.cap.empresa = v; ui.cap.empresaTocada = true; break;
+    case 'cap-foto-quitar': { const fq = ui.cap.fotos.splice(Number(v), 1)[0]; if (fq) soltarFoto(fq); break; }
+    case 'cap-marcar': {
+      const fm = ui.cap.fotos[Number(v)];
+      if (!fm || !fm.file) return;
+      Object.assign(MARC, { i: Number(v), marcas: (fm.marcas || []).slice(), modo: 'lapiz', trazo: null, dibujar: null });
+      ir({ p: 'marcar' }); return;
+    }
+    case 'cap-guardar': guardarObs(true); return;
+    case 'sel-padre': ui.sel.padre = v; ui.sel.q = ''; window.scrollTo(0, 0); break;
+    case 'sel-elegir': if (ui.cap) { if (ui.cap.ubic !== v) ui.cap.recinto = ''; ui.cap.ubic = v; } ui.sel = null; volver(); return;
+    case 'marc-modo': MARC.modo = v; break;
+    case 'marc-deshacer': MARC.marcas.pop(); if (MARC.dibujar) MARC.dibujar(); break;
+    case 'marc-cancelar': volver(); return;
+    case 'marc-listo': { const fl = ui.cap && ui.cap.fotos[MARC.i]; if (fl) { fl.marcas = MARC.marcas.slice(); procesarCap(fl); } volver(); return; }
+    case 'obs-editar': { const ox = D.Observaciones.get(v); if (ox) iniciarCaptura(ox.recepcion, v); return; }
+    case 'obs-anular': anularObs(v); return;
+    case 'ctl-grupo': ui.ctlGrupo = v; break;
+    case 'ctl-tip': ui.ctlTip = v; break;
+    case 'ver-foto': ui.verFoto = v; break;
+    case 'cerrar-foto': ui.verFoto = null; break;
+    case 'cola-enviar': COLA.fallos = 0; enviarCola(); return;
+    case 'cola-reintentar': { const q = COLA.items.filter(function (x) { return x.id === v; })[0]; if (q) { q.error = ''; guardarQ(q); COLA.fallos = 0; programarEnvio(100); } break; }
+    case 'cola-descartar': {
+      const q = COLA.items.filter(function (x) { return x.id === v; })[0];
+      if (q) confirmar('¿Descartar este envío?', textoCola(q) + '. Si es algo nuevo, se borra de este teléfono (con lo que depende de él). Si es un cambio, se vuelve a lo que tiene el servidor.', 'Descartar', function () { descartarQ(q); }, true);
+      return;
+    }
+    case 'pref-sello': prefs.sello = prefs.sello === false; guardarPrefs(); break;
     /* respaldos */
     case 'respaldar': guardar('respaldar', {}, 'Respaldo creado.', function () { ui.respaldos = null; }); return;
     case 'restaurar': confirmar('¿Volver a esta copia?', 'Se restaura la copia del ' + fechaHora(el.getAttribute('data-w')) + '. Lo que hay ahora queda guardado como otra copia. Todos los teléfonos recargarán los datos.', 'Restaurar', function () {
@@ -1512,6 +2627,7 @@ function render() {
   tpl.innerHTML = view();
   if (!app.firstChild) app.appendChild(tpl.content); else morphChildren(app, tpl.content);
   if (!S.sesion && !DEMO && S.cargado) prepararGoogle();
+  if (S.sesion && ruta().p === 'marcar') montarMarcador();
   const af = app.querySelector('[autofocus]');
   if (af && document.activeElement !== af && !renderPend) { renderPend = true; setTimeout(function () { renderPend = false; if (document.body.contains(af)) af.focus(); }, 0); }
 }
@@ -1524,11 +2640,13 @@ app.addEventListener('click', function (e) {
   act(el.getAttribute('data-act'), el);
 });
 app.addEventListener('input', function (e) { const el = e.target; if (el.hasAttribute && el.hasAttribute('data-f')) onCampo(el); });
+app.addEventListener('change', function (e) { const el = e.target; if (el.matches && el.matches('input[data-foto]')) agregarFotos(el); });
 app.addEventListener('keydown', function (e) {
   if (e.key !== 'Enter' || !e.target.hasAttribute || !e.target.hasAttribute('data-f')) return;
   const k = e.target.getAttribute('data-f');
   if (k === '!catNombre') { e.preventDefault(); guardarCatalogo(); }
   if (k === 'nuevo') { e.preventDefault(); act('rec-agregar', e.target); }
+  if (k === '!confirmCampo') { e.preventDefault(); act('confirm-si', e.target); }
 });
 
 /* ================================================================ modo demostración: un servidor de mentira dentro de la página */
@@ -1579,6 +2697,7 @@ const Demo = (function () {
         empresas: [['Montajes Demo Ltda.', ['Estructura metálica', 'Cubierta y revestimientos']], ['Pavimentos Ejemplo SpA', ['Pavimento industrial']]] }
     ];
     const lib = E.t.Catalogos.slice();
+    const ids = {};
     P.forEach(function (p) {
       const id = uuid();
       const niv = BIBLIOTECA.tipos[p.tipo].niveles;
@@ -1589,12 +2708,111 @@ const Demo = (function () {
       const pid = {};
       cat.filter(function (c) { return c.tipo === 'partida'; }).forEach(function (c) { pid[c.nombre] = c.id; });
       put('Empresas', p.empresas.map(function (e) { return { id: uuid(), proyecto: id, nombre: e[0], rut: '', contacto: '', correo: '', partidas: e[1].map(function (n) { return pid[n]; }).filter(Boolean).join(', '), activa: 'si' }; }), ana);
+      ids[p.codigo] = id;
     });
+    semillaVisitas(ids['ED-VITA']);
     E.t.Usuarios.push({ correo: 'javiera.perez@gip.cl', nombre: 'Javiera Pérez', cargo: '', perfil: 'usuario', estado: 'pendiente', notas: 'Solicitó acceso (ejemplo)', creado_por: 'javiera.perez@gip.cl', creado_en: isoLocal(), modificado_por: 'javiera.perez@gip.cl', modificado_en: isoLocal(), v: 1 });
     E.respaldos.push({ cuando: isoLocal(new Date(Date.now() - 864e5)), archivo: 'demo-' + uuid(), motivo: 'diario', por: 'activador', copia: JSON.stringify(E.t) });
     E.V = V; V = null;
   }
-  async function cargar() { if (E) return; E = await idb.get('kv', 'demo-servidor'); if (!E) { semilla(); await guardarE(); } }
+  function textoUbicD(pr, ubId, recinto) {
+    const porId = {};
+    E.t.Ubicaciones.forEach(function (x) { if (x.proyecto === pr.id) porId[x.id] = x; });
+    const ruta = []; let y = porId[ubId], g = 0;
+    while (y && g++ < 10) { ruta.unshift(y); y = porId[y.padre]; }
+    return textoUbicacion(ruta, pr.niveles.split('|'), recinto);
+  }
+  /* Misma validación que datosObservacion del servidor. */
+  function datosObsD(x, pr) {
+    const ub = buscar('Ubicaciones', x.ubicacion);
+    if (!ub || ub.proyecto !== pr.id) fallar('La ubicación elegida no existe en el proyecto ' + pr.codigo + '. Elija otra.');
+    if (!String(x.partida || '').trim()) fallar('Elija la partida.');
+    if (!String(x.descripcion || '').trim()) fallar('Falta la descripción de la observación.');
+    let empresa = String(x.empresa || '');
+    if (empresa) { const e = buscar('Empresas', empresa); if (!e || e.proyecto !== pr.id) empresa = ''; }
+    const recinto = String(x.recinto || '').trim();
+    return { ubicacion: ub.id, recinto: recinto, ubicacion_txt: textoUbicD(pr, ub.id, recinto), referencia: String(x.referencia || '').trim(), partida: String(x.partida).trim(), descripcion: String(x.descripcion).trim(),
+      severidad: SEVERIDADES.indexOf(x.severidad) >= 0 ? x.severidad : 'Menor', empresa: empresa, plazo: String(x.plazo || '').slice(0, 10), lat: x.lat || '', lng: x.lng || '' };
+  }
+  /* Fotos de ejemplo dibujadas en el momento (un muro con palmetas y una marca roja). */
+  function fotoEjemplo(texto, n, sello) {
+    const tonos = [['#DCD5C8', '#B8AE9C'], ['#D3DCE0', '#9FB0B8'], ['#E6DED0', '#C4B6A0'], ['#D8D3CD', '#A99F94']], t = tonos[n % tonos.length];
+    const hacer = function (w, h, conSello) {
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, w, h);
+      g.addColorStop(0, t[0]); g.addColorStop(1, t[1]); x.fillStyle = g; x.fillRect(0, 0, w, h);
+      x.strokeStyle = 'rgba(255,255,255,.6)'; x.lineWidth = Math.max(1, w / 300);
+      for (let i = 1; i < 8; i++) { x.beginPath(); x.moveTo(i * w / 8, h * 0.55); x.lineTo(i * w / 8, h); x.stroke(); }
+      for (let j = 0; j < 3; j++) { x.beginPath(); x.moveTo(0, h * (0.55 + j * 0.15)); x.lineTo(w, h * (0.55 + j * 0.15)); x.stroke(); }
+      dibujarMarcas(x, [{ t: 'circulo', a: [0.38 + (n % 3) * 0.08, 0.22], b: [0.66 + (n % 3) * 0.08, 0.5] }], w, h);
+      x.fillStyle = 'rgba(30,30,31,.75)'; x.font = '700 ' + Math.round(w * 0.045) + 'px system-ui, sans-serif'; x.fillText('Foto de ejemplo', w * 0.05, h * 0.13);
+      x.font = '500 ' + Math.round(w * 0.032) + 'px system-ui, sans-serif'; x.fillText(texto, w * 0.05, h * 0.2);
+      if (conSello) dibujarSello(x, sello, w, h);
+      return c.toDataURL('image/jpeg', 0.7).split(',')[1];
+    };
+    return { g: hacer(1200, 900, true), i: hacer(800, 600, true), m: hacer(480, 360, false) };
+  }
+  /* Visitas de ejemplo en ED-VITA: R0 del piso 2 (cerrada), R0 del piso 3 (abierta) y R1 del piso 2. */
+  function semillaVisitas(pid) {
+    const pr = buscar('Proyectos', pid);
+    if (!pr) return;
+    const hojas = function (piso) {
+      const piso2 = E.t.Ubicaciones.filter(function (u) { return u.proyecto === pid && u.nivel === 2 && u.nombre === piso; })[0];
+      return E.t.Ubicaciones.filter(function (u) { return piso2 && u.padre === piso2.id; }).sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es', { numeric: true }); });
+    };
+    const emp = {};
+    E.t.Empresas.filter(function (e) { return e.proyecto === pid; }).forEach(function (e) { emp[e.nombre] = e.id; });
+    const dia = function (d) { const x = new Date(Date.now() - d * 864e5); return isoLocal(x).slice(0, 10); };
+    const hora = function (d, h) { return dia(d) + 'T' + h + ':00-03:00'; };
+    const p2 = hojas('2'), p3 = hojas('3');
+    const V = [
+      { tipo: 'R0 · Primera revisión', d: 16, ito: 'pedro.soto@gip.cl', cerrada: true, asist: 'Juan Muñoz (Constructora Demo)', obs: [
+        [p2[0], 'Cocina', 'Muebles de cocina', 'Bisagra suelta o desregulada', 'Menor', ''],
+        [p2[0], 'Baño principal', 'Cerámicos y porcelanatos', 'Fragüe incompleto', 'Mayor', 'Cerámicas Ejemplo SpA'],
+        [p2[1], 'Living-comedor', 'Pinturas', 'Retape visible', 'Menor', 'Pinturas Ejemplo Ltda.'],
+        [p2[2], 'Terraza', 'Ventanas y aluminios', 'Silicona perimetral incompleta', 'Mayor', 'Ventanas Ejemplo SpA'],
+        [p2[2], 'Baño principal', 'Artefactos sanitarios y grifería', 'Filtración en grifería', 'Crítica', '']
+      ], rev: [p2[3]] },
+      { tipo: 'R0 · Primera revisión', d: 2, ito: 'pedro.soto@gip.cl', cerrada: false, asist: '', obs: [
+        [p3[0], 'Dormitorio principal', 'Puertas y quincallería', 'Puerta roza con marco o piso', 'Menor', ''],
+        [p3[1], 'Cocina', 'Cerámicos y porcelanatos', 'Palmeta quebrada o trizada', 'Mayor', 'Cerámicas Ejemplo SpA'],
+        [p3[1], 'Logia', 'Pinturas', 'Mancha en muro', 'Menor', 'Pinturas Ejemplo Ltda.']
+      ], rev: [p3[2]] },
+      { tipo: 'R1 · Segunda revisión', d: 1, ito: 'rodrigo.fuentes@gip.cl', cerrada: false, asist: 'Juan Muñoz (Constructora Demo)', obs: [
+        [p2[2], 'Baño principal', 'Artefactos sanitarios y grifería', 'Flexible con filtración', 'Crítica', '']
+      ], rev: [p2[0], p2[1], p2[3]] }
+    ];
+    let nObs = 0, nFoto = 0;
+    V.forEach(function (v, iv) {
+      const vid = uuid();
+      put('Recepciones', [{ id: vid, proyecto: pid, tipo: v.tipo, n_visita: iv + 1, fecha: dia(v.d), ito: v.ito, asistentes: v.asist, estado: v.cerrada ? 'cerrada' : 'abierta', comentario: '', cerrada_por: v.cerrada ? v.ito : '', cerrada_en: v.cerrada ? hora(v.d, '13:10') : '' }], v.ito);
+      v.obs.forEach(function (o, k) {
+        if (!o[0]) return;
+        nObs++;
+        const oid = uuid(), cuando = hora(v.d, '10:' + String(10 + k * 7).padStart(2, '0'));
+        const ph = ({ 'Crítica': 48, 'Mayor': 168, 'Menor': 360 })[o[4]];
+        put('Observaciones', [Object.assign({ id: oid, correlativo: 'OBS-' + pr.codigo + '-' + String(nObs).padStart(4, '0'), proyecto: pid, recepcion: vid, estado: 'Abierta', veces_reobservada: 0, capturada_en: cuando, motivo_anulacion: '' },
+          datosObsD({ ubicacion: o[0].id, recinto: o[1], partida: o[2], descripcion: o[3], severidad: o[4], empresa: emp[o[5]] || '', plazo: isoLocal(new Date(Date.parse(cuando) + ph * 36e5)).slice(0, 10) }, pr))], v.ito);
+        const fid = uuid(), f = fotoEjemplo(o[0].nombre + ' · ' + o[1], nFoto++, fecha(cuando) + ' ' + cuando.slice(11, 16) + ' · ' + pr.codigo);
+        const ids = { g: 'demo-' + uuid(), i: 'demo-' + uuid(), m: 'demo-' + uuid() };
+        put('Fotos', [{ id: fid, proyecto: pid, observacion: oid, tipo: 'hallazgo', orden: 1, archivo: ids.g, archivo_informe: ids.i, miniatura: ids.m, ancho: 1200, alto: 900, bytes: Math.round(f.g.length * 0.75), estado: 'subida', capturada_en: cuando }], v.ito);
+        E._archivos = E._archivos || {};
+        E._archivos[ids.g] = f.g; E._archivos[ids.i] = f.i; E._archivos[ids.m] = f.m;
+      });
+      v.rev.forEach(function (u) { if (u) put('Revisiones', [{ id: uuid(), proyecto: pid, recepcion: vid, ubicacion: u.id, estado: 'revisada', comentario: '' }], v.ito); });
+    });
+    put('Proyectos', [{ id: pid, n_obs: nObs, n_vis: V.length }], 'ana.rojas@gip.cl');
+  }
+  async function cargar() {
+    if (E) return;
+    E = await idb.get('kv', 'demo-servidor');
+    if (!E) {
+      semilla();
+      const arch = E._archivos || {}; delete E._archivos;
+      for (const k of Object.keys(arch)) await idb.put('kv', arch[k], 'demo-archivo:' + k);
+      await guardarE();
+    }
+  }
   function guardarE() { return idb.put('kv', E, 'demo-servidor'); }
   async function reiniciar() { E = null; await idb.put('kv', null, 'demo-servidor'); }
 
@@ -1816,6 +3034,110 @@ const Demo = (function () {
       reg(u.correo, 'ubicación editada', 'Ubicaciones', x.id, '');
       return { ok: true, filas: { Ubicaciones: put('Ubicaciones', [{ id: x.id, nombre: String(x.nombre).trim(), tipologia: x.tipologia || '', recintos: limpiarLista(x.recintos), activa: x.activa === 'no' ? 'no' : 'si' }], u.correo) } };
     } },
+    visita_guardar: { fn: function (p, u) {
+      const x = p.visita || {}, prev = buscar('Recepciones', x.id);
+      const pr = buscar('Proyectos', prev ? prev.proyecto : x.proyecto);
+      if (!pr) fallar('El proyecto no existe.');
+      exigir(u, pr.id, ['admin', 'ito']);
+      const r = rol(u, pr.id);
+      if (!prev) {
+        if (pr.estado === 'cerrado') fallar('El proyecto ' + pr.codigo + ' está cerrado.');
+        if (!String(x.tipo || '').trim()) fallar('Elija el tipo de visita.');
+        const n = (Number(pr.n_vis) || 0) + 1, cerrada = x.estado === 'cerrada';
+        const out = { Proyectos: put('Proyectos', [{ id: pr.id, n_vis: n }], u.correo) };
+        out.Recepciones = put('Recepciones', [{ id: x.id, proyecto: pr.id, tipo: String(x.tipo).trim(), n_visita: n, fecha: x.fecha || hoy(), ito: u.correo, asistentes: x.asistentes || '', estado: cerrada ? 'cerrada' : 'abierta', comentario: x.comentario || '', cerrada_por: cerrada ? u.correo : '', cerrada_en: cerrada ? (x.cerrada_en || isoLocal()) : '' }], u.correo);
+        reg(u.correo, 'visita creada', 'Recepciones', x.id, pr.codigo + ' · visita ' + n);
+        return { ok: true, filas: out };
+      }
+      const esDueno = prev.ito === u.correo, f = { id: prev.id };
+      ['tipo', 'asistentes', 'comentario', 'fecha'].forEach(function (k) { if (x[k] !== undefined && String(x[k]) !== String(prev[k]) && (k !== 'tipo' || x[k])) f[k] = x[k]; });
+      if (Object.keys(f).length > 1 && r !== 'admin' && !esDueno) fallar('Solo la ITO a cargo o el administrador del proyecto editan la visita.', { kind: 'permiso' });
+      if (x.estado !== undefined && x.estado !== prev.estado) {
+        if (x.estado === 'cerrada') {
+          if (r !== 'admin' && !esDueno) fallar('Solo la ITO a cargo o el administrador del proyecto cierran la visita.', { kind: 'permiso' });
+          Object.assign(f, { estado: 'cerrada', cerrada_por: u.correo, cerrada_en: x.cerrada_en || isoLocal() });
+        } else {
+          if (r !== 'admin') fallar('Solo el administrador del proyecto reabre una visita cerrada.', { kind: 'permiso' });
+          Object.assign(f, { estado: 'abierta', cerrada_por: '', cerrada_en: '' });
+        }
+      }
+      if (Object.keys(f).length === 1) return { ok: true, filas: { Recepciones: [prev] } };
+      reg(u.correo, 'visita editada', 'Recepciones', prev.id, f.estado || '');
+      return { ok: true, filas: { Recepciones: put('Recepciones', [f], u.correo) } };
+    } },
+    obs_guardar: { fn: function (p, u) {
+      const lst = Array.isArray(p.obs) ? p.obs : [p.obs || {}], out = {};
+      lst.forEach(function (x) {
+        const prev = buscar('Observaciones', x.id), pr = buscar('Proyectos', prev ? prev.proyecto : x.proyecto);
+        if (!pr) fallar('El proyecto no existe.');
+        exigir(u, pr.id, ['admin', 'ito']);
+        const r = rol(u, pr.id), vis = buscar('Recepciones', prev ? prev.recepcion : x.recepcion);
+        if (!vis || vis.proyecto !== pr.id) fallar('La visita de esta observación aún no llega al servidor. Se reintentará.', { kind: 'espera' });
+        if (prev && prev.estado === 'Anulada') fallar('La observación ' + prev.correlativo + ' está anulada.');
+        const datos = datosObsD(x, pr), junta = function (n, fs) { out[n] = (out[n] || []).concat(fs); };
+        if (!prev) {
+          if (vis.estado === 'cerrada' && !(Date.parse(x.capturada_en) <= Date.parse(vis.cerrada_en))) fallar('La visita ' + vis.n_visita + ' ya está cerrada. Pídale al administrador del proyecto que la reabra.');
+          const n = (Number(buscar('Proyectos', pr.id).n_obs) || 0) + 1;
+          junta('Proyectos', put('Proyectos', [{ id: pr.id, n_obs: n }], u.correo));
+          junta('Observaciones', put('Observaciones', [Object.assign({ id: x.id, correlativo: 'OBS-' + pr.codigo + '-' + String(n).padStart(4, '0'), proyecto: pr.id, recepcion: vis.id, estado: 'Abierta', veces_reobservada: 0, capturada_en: x.capturada_en || isoLocal() }, datos)], u.correo));
+          reg(u.correo, 'observación creada', 'Observaciones', x.id, datos.ubicacion_txt);
+          return;
+        }
+        const puede = r === 'admin' || (prev.creado_por === u.correo && vis.estado === 'abierta');
+        const cambia = Object.keys(datos).some(function (k) { return String(prev[k]) !== String(datos[k]); });
+        if (!cambia || (x.nuevo && prev.creado_por === u.correo && !puede)) { junta('Observaciones', [prev]); return; }
+        if (!puede) fallar('Solo quien registró la observación (con la visita abierta) o el administrador del proyecto pueden editarla.', { kind: 'permiso' });
+        junta('Observaciones', put('Observaciones', [Object.assign({ id: x.id }, datos)], u.correo));
+        reg(u.correo, 'observación editada', 'Observaciones', x.id, prev.correlativo);
+      });
+      return { ok: true, filas: out };
+    } },
+    obs_anular: { fn: function (p, u) {
+      const prev = buscar('Observaciones', p.id);
+      if (!prev) fallar('La observación aún no llega al servidor. Se reintentará.', { kind: 'espera' });
+      exigir(u, prev.proyecto, ['admin', 'ito']);
+      if (prev.estado === 'Anulada') return { ok: true, filas: { Observaciones: [prev] } };
+      const motivo = String(p.motivo || '').trim(), vis = buscar('Recepciones', prev.recepcion);
+      if (!motivo) fallar('Escriba el motivo de la anulación.');
+      if (rol(u, prev.proyecto) !== 'admin' && !(prev.creado_por === u.correo && vis && vis.estado === 'abierta')) fallar('La ITO solo anula sus propias observaciones mientras la visita sigue abierta. El administrador del proyecto puede anular siempre.', { kind: 'permiso' });
+      reg(u.correo, 'observación anulada', 'Observaciones', prev.id, motivo);
+      return { ok: true, filas: { Observaciones: put('Observaciones', [{ id: prev.id, estado: 'Anulada', motivo_anulacion: motivo }], u.correo) } };
+    } },
+    revision_guardar: { fn: function (p, u) {
+      const x = p.revision || {}, vis = buscar('Recepciones', x.recepcion);
+      if (!vis) fallar('La visita aún no llega al servidor. Se reintentará.', { kind: 'espera' });
+      exigir(u, vis.proyecto, ['admin', 'ito']);
+      if (vis.estado === 'cerrada' && rol(u, vis.proyecto) !== 'admin') fallar('La visita ' + vis.n_visita + ' ya está cerrada.');
+      const ub = buscar('Ubicaciones', x.ubicacion);
+      if (!ub || ub.proyecto !== vis.proyecto) fallar('La ubicación no existe en el proyecto.');
+      const prev = buscar('Revisiones', x.id) || E.t.Revisiones.filter(function (y) { return y.recepcion === vis.id && y.ubicacion === ub.id; })[0];
+      const f = { id: prev ? prev.id : x.id, proyecto: vis.proyecto, recepcion: vis.id, ubicacion: ub.id, estado: x.estado === 'anulada' ? 'anulada' : 'revisada', comentario: x.comentario || '' };
+      reg(u.correo, 'unidad revisada', 'Revisiones', f.id, f.estado);
+      return { ok: true, filas: { Revisiones: put('Revisiones', [f], u.correo) }, reemplaza: f.id !== x.id ? x.id : '' };
+    } },
+    foto_subir: { fn: function (p, u) {
+      const x = p.foto || {}, ya = buscar('Fotos', x.id);
+      if (ya) return { ok: true, repetida: true, filas: { Fotos: [ya] } };
+      const ob = buscar('Observaciones', x.observacion);
+      if (!ob) fallar('La observación de esta foto aún no llega al servidor. Se reintentará.', { kind: 'espera' });
+      exigir(u, ob.proyecto, ['admin', 'ito']);
+      ['grande', 'informe', 'mini'].forEach(function (k) { if (!/^[A-Za-z0-9+/]+=*$/.test(String(p[k] || ''))) fallar('La foto llegó dañada. Vuelva a tomarla.'); });
+      const ids = { g: 'demo-' + uuid(), i: 'demo-' + uuid(), m: 'demo-' + uuid() };
+      reg(u.correo, 'foto', 'Fotos', x.id, ob.correlativo);
+      const res = { ok: true, filas: { Fotos: put('Fotos', [{ id: x.id, proyecto: ob.proyecto, observacion: ob.id, tipo: x.tipo === 'levantamiento' ? 'levantamiento' : 'hallazgo', orden: Number(x.orden) || 1, archivo: ids.g, archivo_informe: ids.i, miniatura: ids.m, ancho: x.ancho || 0, alto: x.alto || 0, bytes: x.bytes || 0, estado: 'subida', capturada_en: x.capturada_en || isoLocal() }], u.correo) } };
+      res._archivos = {}; res._archivos[ids.g] = p.grande; res._archivos[ids.i] = p.informe; res._archivos[ids.m] = p.mini;
+      return res;
+    } },
+    foto_ver: { fn: async function (p, u) {
+      const tam = p.tam === 'informe' || p.tam === 'grande' ? p.tam : 'mini', out = {};
+      for (const id of (p.ids || [p.id]).slice(0, 12)) {
+        const f = buscar('Fotos', id);
+        if (!f || !rol(u, f.proyecto)) continue;
+        const d = await idb.get('kv', 'demo-archivo:' + (tam === 'grande' ? f.archivo : tam === 'informe' ? f.archivo_informe : f.miniatura));
+        if (d) out[id] = d;
+      }
+      return { ok: true, tam: tam, datos: out };
+    } },
     respaldos: { admin: true, fn: function () {
       return { ok: true, respaldos: E.respaldos.slice().reverse().map(function (r) { return { cuando: r.cuando, archivo: r.archivo, motivo: r.motivo, por: r.por }; }) };
     } },
@@ -1850,7 +3172,9 @@ const Demo = (function () {
         u = sesion(p.token);
         if (a.admin && u.perfil !== 'admin') fallar('Esta acción es solo para el administrador general.', { kind: 'permiso' });
       }
-      return JSON.parse(JSON.stringify(a.fn(p, u)));
+      const res = await a.fn(p, u);
+      if (res && res._archivos) { for (const k of Object.keys(res._archivos)) await idb.put('kv', res._archivos[k], 'demo-archivo:' + k); delete res._archivos; }
+      return JSON.parse(JSON.stringify(res));
     } catch (e) {
       return Object.assign({ ok: false, msg: e.usuario ? e.message : 'Error: ' + e.message }, e.extra || {});
     } finally {
@@ -1872,16 +3196,29 @@ async function iniciar() {
     if (sy) Object.assign(SY, { v: sy.v || 0, epoca: sy.epoca || '', proyectos: sy.proyectos || [] });
     await cargarLocal();
   }
+  await cargarCola();
   S.cargado = true;
   try { history.replaceState({ n: 1 }, ''); } catch (e) { /* opcional */ }
   render();
   if (!db) toast('Este navegador no permite guardar datos en el teléfono. La app funcionará solo con señal.', true);
-  if (S.sesion) sincronizar();
+  if (S.sesion) { sincronizar(); if (COLA.items.length) programarEnvio(1500); }
   /* Consulta cada 30 segundos mientras la app está a la vista, y al volver la señal o volver a la pestaña. */
-  setInterval(function () { if (S.sesion && !document.hidden && Date.now() - SY.at >= 30000) sincronizar(); }, 5000);
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && S.sesion && Date.now() - SY.at > 10000) sincronizar(); });
-  window.addEventListener('online', function () { if (S.sesion) sincronizar(); });
+  setInterval(function () {
+    if (!S.sesion || document.hidden) return;
+    if (Date.now() - SY.at >= 30000) sincronizar();
+    if (enCola() && !COLA.enviando && !COLA.timer) enviarCola();
+  }, 5000);
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden || !S.sesion) return;
+    if (Date.now() - SY.at > 10000) sincronizar();
+    if (enCola()) { COLA.fallos = 0; programarEnvio(500); }
+  });
+  window.addEventListener('online', function () { if (S.sesion) { sincronizar(); COLA.fallos = 0; programarEnvio(800); } });
   window.addEventListener('offline', render);
+  /* La app queda guardada en el teléfono para abrir sin señal (no en la demostración publicada como artefacto). */
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && (!DEMO || location.hostname === 'localhost')) {
+    navigator.serviceWorker.register('sw.js').catch(function () { /* sin modo sin conexión */ });
+  }
 }
 iniciar();
 })();
