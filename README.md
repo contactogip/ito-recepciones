@@ -7,7 +7,7 @@ Aplicación de **GIP Gestión Integral de Proyectos** para que los profesionales
 - Se entra con la cuenta de Google **@gip.cl**.
 - Los datos quedan en una planilla de Google y las fotos en la unidad compartida **ITO Recepciones** de Drive.
 
-> **Estado:** etapa 1b de 5 (servidor, acceso, proyectos y administración). La captura en terreno, la verificación y los informes llegan en las etapas siguientes. Las secciones marcadas *(próxima etapa)* se completarán entonces.
+> **Estado:** etapas 1, 1b, 2 y 4 instaladas (acceso, proyectos, captura sin señal, borrar, dashboard e informes PDF). Falta la etapa 3: lista de observaciones y verificación de levantamientos.
 
 ## Quién hace qué
 
@@ -218,7 +218,33 @@ Desde ahí se abre como una app y funciona sin señal.
 
 > **Tipos de visita R0, R1 y Rf.** Los proyectos habitacionales nuevos los traen en el catálogo. En un proyecto creado antes, agréguelos en *Catálogo del proyecto → Tipos de recepción*: `R0 · Primera revisión`, `R1 · Segunda revisión` y `Rf · Revisión final`. Lo que va antes del « · » es el nombre corto que se ve en el control.
 
-## 9. Generar informes *(próxima etapa)*
+## 9. Reportes e informes PDF
+
+En el proyecto, toque **Reportes e informes PDF**.
+
+**Dashboard.** Muestra las cifras del proyecto. Se puede ver todo o solo un tipo de visita (por ejemplo, solo R1).
+- **Resumen:** vigentes, críticas, mayores, menores, con plazo vencido y unidades con observaciones. Vigentes son las que no están anuladas ni cerradas.
+- **Severidad.**
+- **Avance de unidades:** % de unidades revisadas en cada tipo de visita (R0, R1, Rf…), en total y por piso.
+- **Por partida.**
+- **Empresas responsables:** vigentes, críticas y vencidas de cada una.
+- **Evolución por visita:** observaciones nuevas en cada visita.
+
+**Generar un informe PDF** (administrador del proyecto e ITO residentes). Elija el tipo:
+- **Informe de visita:** las observaciones de una visita con sus fotos, agrupadas por unidad, y las unidades revisadas sin observaciones.
+- **Consolidado del proyecto:** todas las observaciones vigentes, con fotos.
+- **Por empresa responsable:** solo las de un contratista (o las que no tienen responsable).
+- **Resumen ejecutivo:** solo el dashboard, en una o dos páginas.
+
+Opcional: acotar a un sector (por ejemplo, un piso). Antes de generar, la app muestra cuántas observaciones, unidades y fotos incluirá.
+
+Cada informe empieza con los datos del proyecto y el dashboard, y sigue con el detalle (hasta 2 fotos por observación). Se arma en el servidor con su número **INF-‹código›-0001** y queda en Drive › **Informes › ‹código›**. Al terminar se descarga solo. Puede tardar hasta 2 minutos y necesita señal. Los informes anteriores quedan en la lista para volver a descargarlos; el perfil de lectura también puede descargarlos.
+
+**Límites.** Hasta 300 observaciones por informe (si son más, elija un piso o haga uno por empresa). Con más de 60 fotos se usa la foto más liviana y con más de 150, una sola foto por observación.
+
+**Borrar un informe** (solo el administrador del proyecto): la ✕ junto al informe. Se quitan la fila y el PDF, sin dejar registro; si era el último número, queda libre.
+
+> En la demostración (sin servidor), el informe se muestra en pantalla para imprimirlo o guardarlo como PDF desde el navegador.
 
 ## 10. Respaldos y restauración
 

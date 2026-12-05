@@ -575,7 +575,7 @@ function htmlInforme(inf, fotos, logo) {
     '.av td{font-size:8.5pt;padding:3pt;border-bottom:1px solid ' + C.linea + ';text-align:center}.av td.iz{text-align:left}' +
     '.emp th{font-size:8pt;color:' + C.gris + ';text-align:right;padding:3pt;border-bottom:1px solid ' + C.linea + '}.emp th.iz{text-align:left}' +
     '.emp td{font-size:8.5pt;padding:3pt;border-bottom:1px solid ' + C.linea + ';text-align:right}.emp td.iz{text-align:left}' +
-    '.salto{page-break-before:always}' +
+    '.salto{page-break-before:always}.blq{page-break-inside:avoid;margin:0}.blq>tbody>tr>td,.blq>tr>td{padding:0}' +
     'h3{font-size:10pt;margin:12pt 0 4pt 0;padding:4pt 6pt;background:' + C.suave + ';border-left:3pt solid ' + C.pet + '}' +
     '.obs{border:1px solid ' + C.linea + ';margin:0 0 6pt 0;page-break-inside:avoid}.obs td{padding:4pt 6pt}' +
     '.obs .c1{font-weight:bold;font-size:9.5pt}.sev{font-weight:bold;font-size:8pt;text-transform:uppercase}' +
@@ -594,13 +594,15 @@ function htmlInforme(inf, fotos, logo) {
   filasDatos = filasDatos.concat(inf.alcance);
   h.push('<table class="datos">' + filasDatos.map(function (r) { return '<tr><td class="k">' + e(r[0]) + '</td><td>' + e(r[1]) + '</td></tr>'; }).join('') + '</table>');
 
-  /* ---- dashboard ---- */
+  /* ---- dashboard: cada sección va en un bloque que no se corta entre páginas ---- */
+  var B = [], secs = [];
+  var cerrar = function () { if (B.length) secs.push('<table class="blq"><tr><td>' + B.join('') + '</td></tr></table>'); B = []; };
   var kp = [['Vigentes', T.n.vigentes], ['Críticas', T.n.criticas], ['Mayores', T.n.mayores], ['Menores', T.n.menores], ['Plazo vencido', T.n.vencidas], ['Unidades con obs.', T.n.unidades]];
-  h.push('<h2>Resumen</h2><table class="kpi"><tr>' + kp.map(function (k, i) {
+  cerrar(); B.push('<h2>Resumen</h2><table class="kpi"><tr>' + kp.map(function (k, i) {
     var col = i === 1 && k[1] ? C['Crítica'] : i === 4 && k[1] ? C['Crítica'] : C.tinta;
     return '<td><b style="color:' + col + '">' + k[1] + '</b><span>' + e(k[0]) + '</span></td>';
   }).join('') + '</tr></table>');
-  h.push('<p class="nota">Vigentes = observaciones no anuladas ni cerradas' + (T.n.anuladas ? ' · ' + T.n.anuladas + ' anulada' + (T.n.anuladas === 1 ? '' : 's') + ' no se cuentan' : '') + '. Plazo vencido = vigentes con plazo anterior a la fecha de corte.</p>');
+  B.push('<p class="nota">Vigentes = observaciones no anuladas ni cerradas' + (T.n.anuladas ? ' · ' + T.n.anuladas + ' anulada' + (T.n.anuladas === 1 ? '' : 's') + ' no se cuentan' : '') + '. Plazo vencido = vigentes con plazo anterior a la fecha de corte.</p>');
   var pix = function (k, w) { return w > 0 ? '<img src="data:image/png;base64,' + (PIXEL_INF[k] || PIXEL_INF.pet) + '" width="' + w + '" height="8" alt="">' : ''; };
   var barras = function (lst, max, color, extra) {
     return '<table class="bar">' + lst.map(function (x) {
@@ -611,28 +613,30 @@ function htmlInforme(inf, fotos, logo) {
     }).join('') + '</table>';
   };
   var maxSev = Math.max.apply(null, T.severidad.map(function (x) { return x.n; }).concat([1]));
-  h.push('<h2>Severidad</h2>' + barras(T.severidad, maxSev, function (x) { return x.nombre; }));
+  cerrar(); B.push('<h2>Severidad</h2>' + barras(T.severidad, maxSev, function (x) { return x.nombre; }));
   if (T.avance.tipos.length) {
-    h.push('<h2>Avance de revisión de unidades</h2><p class="nota">' + T.avance.total + ' unidades' + (T.avance.tipologias.length ? ' (' + e(T.avance.tipologias.join(', ')) + ')' : '') + '. Una unidad cuenta como revisada en un tipo de visita si tiene observaciones en esa visita o se marcó «Revisada».</p>');
-    h.push(barras(T.avance.tipos.map(function (x) { return { nombre: x.tipo, n: x.r.pc, r: x.r }; }), 100, 'pet', function (x) { return '% <span style="color:' + C.gris + ';font-size:7.5pt">' + x.r.revisadas + '/' + x.r.total + '</span>'; }));
+    cerrar(); B.push('<h2>Avance de revisión de unidades</h2><p class="nota">' + T.avance.total + ' unidades' + (T.avance.tipologias.length ? ' (' + e(T.avance.tipologias.join(', ')) + ')' : '') + '. Una unidad cuenta como revisada en un tipo de visita si tiene observaciones en esa visita o se marcó «Revisada».</p>');
+    B.push(barras(T.avance.tipos.map(function (x) { return { nombre: x.tipo, n: x.r.pc, r: x.r }; }), 100, 'pet', function (x) { return '% <span style="color:' + C.gris + ';font-size:7.5pt">' + x.r.revisadas + '/' + x.r.total + '</span>'; }));
     if (T.avance.grupos.length > 1) {
-      h.push('<table class="av" style="margin-top:6pt"><tr><th class="iz">Sector</th><th>Unid.</th>' + T.avance.tipos.map(function (x) { return '<th>' + e(x.corto) + '</th>'; }).join('') + '</tr>' +
+      B.push('<table class="av" style="margin-top:6pt"><tr><th class="iz">Sector</th><th>Unid.</th>' + T.avance.tipos.map(function (x) { return '<th>' + e(x.corto) + '</th>'; }).join('') + '</tr>' +
         T.avance.grupos.map(function (g) { return '<tr><td class="iz">' + e(g.nombre) + '</td><td>' + g.total + '</td>' + g.porTipo.map(function (r) { return '<td' + (r.pc === 100 ? ' style="font-weight:bold;color:' + C.pet + '"' : '') + '>' + r.pc + '%<span style="color:' + C.gris + ';font-size:7pt"> ' + r.revisadas + '/' + r.total + '</span></td>'; }).join('') + '</tr>'; }).join('') + '</table>');
     }
   }
   if (T.partidas.length) {
     var maxP = T.partidas.reduce(function (m, x) { return Math.max(m, x.n); }, 1);
-    h.push('<h2>Observaciones por partida</h2>' + barras(T.partidas, maxP, 'pet', function (x) { return x.criticas ? ' <span style="color:' + C['Crítica'] + '">(' + x.criticas + ' crít.)</span>' : ''; }));
+    cerrar(); B.push('<h2>Observaciones por partida</h2>' + barras(T.partidas, maxP, 'pet', function (x) { return x.criticas ? ' <span style="color:' + C['Crítica'] + '">(' + x.criticas + ' crít.)</span>' : ''; }));
   }
   if (T.empresas.length && inf.tipo !== 'empresa') {
-    h.push('<h2>Empresas responsables</h2><table class="emp"><tr><th class="iz">Empresa</th><th>Vigentes</th><th>Críticas</th><th>Plazo vencido</th></tr>' +
+    cerrar(); B.push('<h2>Empresas responsables</h2><table class="emp"><tr><th class="iz">Empresa</th><th>Vigentes</th><th>Críticas</th><th>Plazo vencido</th></tr>' +
       T.empresas.map(function (x) { return '<tr><td class="iz">' + e(x.nombre) + '</td><td>' + x.n + '</td><td>' + (x.criticas || '—') + '</td><td>' + (x.vencidas || '—') + '</td></tr>'; }).join('') + '</table>');
   }
   if (T.evolucion.length) {
     var maxE = T.evolucion.reduce(function (m, x) { return Math.max(m, x.n); }, 1);
-    h.push('<h2>Evolución por visita</h2><p class="nota">Observaciones nuevas vigentes registradas en cada visita.</p>' +
+    cerrar(); B.push('<h2>Evolución por visita</h2><p class="nota">Observaciones nuevas vigentes registradas en cada visita.</p>' +
       barras(T.evolucion.map(function (x) { return { nombre: x.titulo + ' · ' + fechaCl(x.fecha), n: x.n, criticas: x.criticas }; }), maxE, 'pet', function (x) { return x.criticas ? ' <span style="color:' + C['Crítica'] + '">(' + x.criticas + ' crít.)</span>' : ''; }));
   }
+  cerrar();
+  h.push(secs.join(''));
 
   /* ---- detalle ---- */
   if (inf.detalle) {
