@@ -444,6 +444,7 @@ function req(r) { return new Promise(function (res, rej) { r.onsuccess = functio
 const idb = {
   get: function (st, k) { return db ? req(db.transaction(st).objectStore(st).get(k)).catch(function () { return undefined; }) : Promise.resolve(undefined); },
   all: function (st) { return db ? req(db.transaction(st).objectStore(st).getAll()).catch(function () { return []; }) : Promise.resolve([]); },
+  keys: function (st) { return db ? req(db.transaction(st).objectStore(st).getAllKeys()).catch(function () { return []; }) : Promise.resolve([]); },
   escribir: function (st, fn) {
     if (!db) return Promise.resolve();
     return new Promise(function (res) {
@@ -563,13 +564,15 @@ async function sincronizar() {
 async function aplicarSync(r) {
   if (r.same) return;
   if (r.reinicio) {
-    /* Se restauró un respaldo: se recarga todo, pero sin perder lo registrado en el teléfono que aún no se envía. */
+    /* Se restauró un respaldo o el administrador borró algo: se recarga todo, pero sin perder lo registrado
+       en el teléfono que aún no se envía. */
     const guardar = {};
     Object.keys(TABLAS).forEach(function (n) { const ps = filas(n).filter(function (x) { return x._pend; }); if (ps.length) guardar[n] = ps; });
     await borrarLocal();
     for (const n of Object.keys(guardar)) { guardar[n].forEach(function (x) { D[n].set(x[TABLAS[n]], x); }); await idb.putMany(n, guardar[n]); }
   }
   await aplicarFilas(r.tablas || {});
+  if (r.reinicio) await limpiarFotos();
   if (Array.isArray(r.proyectos)) {
     /* Proyectos que ya no ve (por ejemplo, porque lo quitaron como participante): se borran del teléfono. */
     const vis = new Set(r.proyectos);
@@ -921,6 +924,7 @@ async function enviarCola() {
         continue;
       }
       if (r.kind === 'sesion') break;
+      if (r.kind === 'borrado') { await quitarBorrado(q); enviados++; toast(r.msg || 'El administrador borró un registro. Se quitó de este teléfono.'); render(); continue; }
       q.intentos = (q.intentos || 0) + 1;
       /* «Acción desconocida»: el servidor aún no tiene la versión nueva del código. Se espera, no es un error del registro. */
       if (r.kind === 'busy' || r.kind === 'espera' || r.msg === 'Acción desconocida.') { await guardarQ(q); espera = esperaCola(); break; }
@@ -965,24 +969,46 @@ function textoCola(q) {
 async function eliminarLocal(oid) {
   const fotos = filas('Fotos').filter(function (f) { return f.observacion === oid; }).map(function (f) { return f.id; });
   for (const q of COLA.items.slice()) if (q.ref === oid || fotos.indexOf(q.ref) >= 0) await quitarDeCola(q);
-  await idb.delMany('blobs', fotos.reduce(function (a, id) { return a.concat(['g', 'i', 'm'].map(function (t) { return claveBlob(id, t); })); }, []));
+  const ks = fotos.reduce(function (a, id) { return a.concat(['g', 'i', 'm'].map(function (t) { return claveBlob(id, t); })); }, []);
+  await idb.delMany('blobs', ks);
+  soltarUrls(ks);
   fotos.forEach(function (id) { D.Fotos.delete(id); });
   await idb.delMany('Fotos', fotos);
   D.Observaciones.delete(oid);
   await idb.delMany('Observaciones', [oid]);
+}
+/** Borra del teléfono una visita con sus observaciones, fotos y unidades revisadas (y lo que tenían en la cola). */
+async function eliminarVisitaLocal(vid) {
+  if (!vid) return;
+  for (const o of obsDeVisita(vid)) await eliminarLocal(o.id);
+  const revs = filas('Revisiones').filter(function (r) { return r.recepcion === vid; }).map(function (r) { return r.id; });
+  for (const z of COLA.items.slice()) if (revs.indexOf(z.ref) >= 0 || (z.accion === 'visita_guardar' && z.ref === vid)) await quitarDeCola(z);
+  revs.forEach(function (id) { D.Revisiones.delete(id); }); await idb.delMany('Revisiones', revs);
+  D.Recepciones.delete(vid); await idb.delMany('Recepciones', [vid]);
+}
+function soltarUrls(ks) {
+  ks.forEach(function (k) { const u = FOTO.urls.get(k); if (u) { try { URL.revokeObjectURL(u); } catch (e) { /* opcional */ } } FOTO.urls.delete(k); FOTO.cargando.delete(k); });
+}
+/** Tras recargar todo, quita del teléfono las fotos de registros que ya no existen (por ejemplo, borrados). */
+async function limpiarFotos() {
+  const ks = (await idb.keys('blobs')).map(String).filter(function (k) { const m = /^f:(.+):[gim]$/.exec(k); return m && !D.Fotos.has(m[1]); });
+  if (ks.length) { await idb.delMany('blobs', ks); soltarUrls(ks); }
+}
+/** El servidor avisa que el administrador borró el registro de este envío: se quita del teléfono. */
+async function quitarBorrado(q) {
+  if (q.accion === 'visita_guardar') await eliminarVisitaLocal(q.ref);
+  else if (q.accion === 'revision_guardar') { const r = D.Revisiones.get(q.ref); await eliminarVisitaLocal(r ? r.recepcion : ''); }
+  else if (q.accion === 'foto_subir') { const f = D.Fotos.get(q.ref); if (f) await eliminarLocal(f.observacion); }
+  else await eliminarLocal(q.ref);
+  if (COLA.items.indexOf(q) >= 0) await quitarDeCola(q);
 }
 
 /** Descarta un envío con error. Lo nuevo se borra (con lo que depende de él); un cambio vuelve a lo del servidor. */
 async function descartarQ(q) {
   const n = TABLA_DE[q.accion], x = D[n] && D[n].get(q.ref);
   if (q.accion === 'obs_guardar' && x && !x.correlativo) await eliminarLocal(q.ref);
-  else if (q.accion === 'visita_guardar' && x && !x.n_visita) {
-    for (const o of obsDeVisita(q.ref)) await eliminarLocal(o.id);
-    const revs = filas('Revisiones').filter(function (r) { return r.recepcion === q.ref; }).map(function (r) { return r.id; });
-    for (const z of COLA.items.slice()) if (revs.indexOf(z.ref) >= 0 || z === q) await quitarDeCola(z);
-    revs.forEach(function (id) { D.Revisiones.delete(id); }); await idb.delMany('Revisiones', revs);
-    D.Recepciones.delete(q.ref); await idb.delMany('Recepciones', [q.ref]);
-  } else if (q.accion === 'foto_subir') {
+  else if (q.accion === 'visita_guardar' && x && !x.n_visita) await eliminarVisitaLocal(q.ref);
+  else if (q.accion === 'foto_subir') {
     await quitarDeCola(q);
     D.Fotos.delete(q.ref); await idb.delMany('Fotos', [q.ref]);
     await idb.delMany('blobs', ['g', 'i', 'm'].map(function (t) { return claveBlob(q.ref, t); }));
@@ -1253,6 +1279,58 @@ function anularObs(id) {
     }
   };
   render();
+}
+
+/*
+ * Borrar (solo el administrador del proyecto): a diferencia de Anular, no deja nada. Se hace con señal,
+ * directo en el servidor; después cada teléfono recarga sus datos y lo borrado desaparece también de él.
+ */
+let BORRANDO = false;
+async function borrarEnServidor(accion, id, listo) {
+  if (BORRANDO) return;
+  BORRANDO = true; toast('Borrando…');
+  let r;
+  try { r = await api(accion, { id: id }); }
+  catch (e) { r = { ok: false, msg: 'Sin señal: para borrar se necesita conexión.' }; }
+  finally { BORRANDO = false; }
+  if (!r.ok) { toast(r.msg === 'Acción desconocida.' ? 'El servidor aún no tiene esta función. Avise al administrador general.' : (r.msg || 'No se pudo borrar.'), true); return; }
+  await listo();
+  render();
+  sincronizar();
+}
+function borrarObs(id) {
+  const o = D.Observaciones.get(id);
+  if (!o || !o.correlativo) return;
+  const nf = fotosDe(id).length;
+  confirmar('¿Borrar ' + o.correlativo + '?',
+    'Se elimina por completo' + (nf ? ' junto con ' + (nf === 1 ? 'su foto' : 'sus ' + nf + ' fotos') : '') + ', sin dejar registro en la app ni en la planilla. No se puede deshacer.' +
+    (o.estado !== 'Anulada' ? ' Para dejarla sin efecto conservando su historia, use Anular.' : ''),
+    'Borrar', function () {
+      borrarEnServidor('obs_borrar', id, async function () {
+        await eliminarLocal(id);
+        toast(o.correlativo + ' se borró.');
+        if (ruta().p === 'obs' && ruta().id === id) volver();
+      });
+    }, true);
+}
+function borrarVisita(id) {
+  const v = D.Recepciones.get(id);
+  if (!v || !v.n_visita) return;
+  const obs = obsDeVisita(id), nf = obs.reduce(function (n, o) { return n + fotosDe(o.id).length; }, 0);
+  const nr = filas('Revisiones').filter(function (r) { return r.recepcion === id; }).length;
+  const partes = [];
+  if (obs.length) partes.push(plural(obs.length, 'observación', 'observaciones') + (nf ? ' (con ' + plural(nf, 'foto', 'fotos') + ')' : ''));
+  if (nr) partes.push(nr === 1 ? 'la unidad marcada como revisada' : 'las ' + nr + ' unidades marcadas como revisadas');
+  confirmar('¿Borrar ' + tituloVisita(v) + '?',
+    'Se eliminan la visita' + (partes.length ? ', ' + partes.join(' y ') : '') + ', sin dejar registro en la app ni en la planilla. No se puede deshacer.',
+    'Borrar visita', function () {
+      borrarEnServidor('visita_borrar', id, async function () {
+        const t = tituloVisita(v);
+        await eliminarVisitaLocal(id);
+        toast(t + ' se borró.');
+        if (ruta().p === 'visita' && ruta().id === id) volver();
+      });
+    }, true);
 }
 
 /* ================================================================ vistas */
@@ -1858,6 +1936,7 @@ VISTAS.visita = function (r) {
   const pie = [];
   if (abierta && (rol === 'admin' || (rol === 'ito' && esMia))) pie.push('<button class="btn" data-act="visita-cerrar" data-v="' + esc(v.id) + '">Cerrar visita</button>');
   if (!abierta && rol === 'admin') pie.push('<button class="btn" data-act="visita-reabrir" data-v="' + esc(v.id) + '">Reabrir visita</button>');
+  if (rol === 'admin' && v.n_visita) pie.push('<button class="btn peligro" data-act="visita-borrar" data-v="' + esc(v.id) + '">Borrar visita</button>');
   if (pie.length) h += '<div class="btns" style="margin-top:20px">' + pie.join('') + '</div>';
   return barra(tituloVisita(v), o.codigo + ' · ' + fechaDia(v.fecha)) + '<main class="wrap sin-nav">' + h + '</main>';
 };
@@ -2060,6 +2139,7 @@ VISTAS.obs = function (r) {
     '<dt>Visita</dt><dd>' + esc(v ? tituloVisita(v) + ' · ' + fechaDia(v.fecha) : '—') + '</dd>' +
     '<dt>Registró</dt><dd>' + esc(nombreDe(x.creado_por)) + ' · ' + esc(fechaHora(x.capturada_en)) + '</dd>' +
     (x.estado === 'Anulada' ? '<dt>Motivo</dt><dd>' + esc(x.motivo_anulacion) + '</dd>' : '') + '</dl></div>';
+  if (x.correlativo && administra(o.id)) h += '<div class="btns" style="margin-top:14px"><button class="btn chico peligro" data-act="obs-borrar" data-v="' + esc(x.id) + '">Borrar observación</button></div>';
   const btns = [];
   if (puedeEditarObs(x)) {
     btns.push('<button class="btn peligro" data-act="obs-anular" data-v="' + esc(x.id) + '">' + (x.correlativo ? 'Anular' : 'Eliminar') + '</button>');
@@ -2429,6 +2509,8 @@ function act(a, el) {
     case 'marc-listo': { const fl = ui.cap && ui.cap.fotos[MARC.i]; if (fl) { fl.marcas = MARC.marcas.slice(); procesarCap(fl); } volver(); return; }
     case 'obs-editar': { const ox = D.Observaciones.get(v); if (ox) iniciarCaptura(ox.recepcion, v); return; }
     case 'obs-anular': anularObs(v); return;
+    case 'obs-borrar': borrarObs(v); return;
+    case 'visita-borrar': borrarVisita(v); return;
     case 'ctl-grupo': ui.ctlGrupo = v; break;
     case 'ctl-tip': ui.ctlTip = v; break;
     case 'ver-foto': ui.verFoto = v; break;
@@ -3103,6 +3185,26 @@ const Demo = (function () {
       reg(u.correo, 'observación anulada', 'Observaciones', prev.id, motivo);
       return { ok: true, filas: { Observaciones: put('Observaciones', [{ id: prev.id, estado: 'Anulada', motivo_anulacion: motivo }], u.correo) } };
     } },
+    obs_borrar: { fn: async function (p, u) {
+      const prev = buscar('Observaciones', p.id);
+      if (!prev) fallar('La observación no está en el servidor.');
+      if (rol(u, prev.proyecto) !== 'admin') fallar('Solo el administrador del proyecto borra observaciones. Puede anularla.', { kind: 'permiso' });
+      const ids = await borrarObsD([prev]);
+      cerrarBorradoD(prev.proyecto, u.correo, ids);
+      return { ok: true, borrados: ids };
+    } },
+    visita_borrar: { fn: async function (p, u) {
+      const vis = buscar('Recepciones', p.id);
+      if (!vis) fallar('La visita no está en el servidor.');
+      if (rol(u, vis.proyecto) !== 'admin') fallar('Solo el administrador del proyecto borra visitas.', { kind: 'permiso' });
+      const obs = E.t.Observaciones.filter(function (o) { return o.recepcion === vis.id; });
+      const revs = E.t.Revisiones.filter(function (r) { return r.recepcion === vis.id; }).map(function (r) { return r.id; });
+      const ids = (await borrarObsD(obs)).concat(revs, [vis.id]);
+      E.t.Revisiones = E.t.Revisiones.filter(function (r) { return r.recepcion !== vis.id; });
+      E.t.Recepciones = E.t.Recepciones.filter(function (r) { return r.id !== vis.id; });
+      cerrarBorradoD(vis.proyecto, u.correo, ids);
+      return { ok: true, borrados: ids, observaciones: obs.length };
+    } },
     revision_guardar: { fn: function (p, u) {
       const x = p.revision || {}, vis = buscar('Recepciones', x.recepcion);
       if (!vis) fallar('La visita aún no llega al servidor. Se reintentará.', { kind: 'espera' });
@@ -3154,6 +3256,33 @@ const Demo = (function () {
       return { ok: true };
     } }
   };
+  async function borrarObsD(obs) {
+    const set = {};
+    obs.forEach(function (o) { set[o.id] = 1; });
+    const fotos = E.t.Fotos.filter(function (f) { return set[f.observacion]; });
+    for (const f of fotos) await idb.delMany('kv', [f.archivo, f.archivo_informe, f.miniatura].map(function (a) { return 'demo-archivo:' + a; }));
+    const fs = {};
+    fotos.forEach(function (f) { fs[f.id] = 1; });
+    E.t.Fotos = E.t.Fotos.filter(function (f) { return !fs[f.id]; });
+    E.t.Observaciones = E.t.Observaciones.filter(function (o) { return !set[o.id]; });
+    return Object.keys(set).concat(Object.keys(fs));
+  }
+  /* Igual que el servidor real: sin líneas en el registro, números libres y nueva época (todos recargan). */
+  function cerrarBorradoD(pid, quien, ids) {
+    const s = {};
+    ids.forEach(function (id) { s[id] = 1; });
+    E.registro = E.registro.filter(function (r) { return !s[r[4]]; });
+    const pr = buscar('Proyectos', pid);
+    let maxO = 0, maxV = 0;
+    E.t.Observaciones.forEach(function (o) { const m = o.proyecto === pid && String(o.correlativo).match(/-(\d+)$/); if (m) maxO = Math.max(maxO, Number(m[1])); });
+    E.t.Recepciones.forEach(function (v) { if (v.proyecto === pid) maxV = Math.max(maxV, Number(v.n_visita) || 0); });
+    const f = { id: pid };
+    if (maxO < (Number(pr.n_obs) || 0)) f.n_obs = maxO;
+    if (maxV < (Number(pr.n_vis) || 0)) f.n_vis = maxV;
+    if (Object.keys(f).length > 1) put('Proyectos', [f], quien);
+    ver();
+    E.EPOCA = uuid().slice(0, 8);
+  }
   function respaldoD(motivo, quien) {
     E.respaldos.push({ cuando: isoLocal(), archivo: 'demo-' + uuid(), motivo: motivo, por: quien, copia: JSON.stringify(E.t) });
     if (E.respaldos.length > 10) E.respaldos.shift();

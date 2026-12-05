@@ -14,7 +14,7 @@ Aplicación de **GIP Gestión Integral de Proyectos** para que los profesionales
 | Perfil | Alcance | Qué hace |
 | --- | --- | --- |
 | **Administrador general** | Toda la app | Crea proyectos y nombra a su administrador. Mantiene la Biblioteca GIP, las personas y los respaldos. Ve todo. |
-| **Administrador del proyecto** | Sus proyectos | Ingresa y edita los datos principales, la estructura, las empresas y el catálogo del proyecto. Da y quita acceso a las ITO residentes. Reabre y anula. |
+| **Administrador del proyecto** | Sus proyectos | Ingresa y edita los datos principales, la estructura, las empresas y el catálogo del proyecto. Da y quita acceso a las ITO residentes. Reabre, anula y borra. |
 | **ITO residente** | Proyectos donde participa | Registra observaciones, verifica levantamientos y genera informes. |
 | **Lectura** | Proyectos donde participa | Ve observaciones y descarga informes, sin modificar nada. |
 
@@ -210,6 +210,8 @@ Desde ahí se abre como una app y funciona sin señal.
 
 **Editar o anular.** Toque la observación. Quien la registró la edita mientras la visita esté abierta; el administrador del proyecto, siempre. **Anular** pide un motivo y no borra nada (si aún no se había enviado, se puede **Eliminar**).
 
+**Borrar (solo el administrador del proyecto).** Para pruebas y errores. En la observación, **Borrar observación**; en la visita, **Borrar visita** (con todas sus observaciones, fotos y unidades revisadas). Se necesita señal. Se quita de la app, de la planilla y del Registro, y las fotos van a la papelera de Drive (que se vacía sola a los 30 días). Si era el último número del proyecto, el número vuelve a quedar libre. Los demás teléfonos recargan sus datos y también dejan de verla; si alguno tenía cambios sin enviar de ese registro, los descarta con un aviso. No se puede deshacer, salvo restaurando un respaldo diario (los respaldos de los días anteriores todavía la contienen).
+
 **Cerrar la visita.** Al terminar, la ITO a cargo toca **Cerrar visita**. Solo el administrador del proyecto puede reabrirla.
 
 **Control de unidades.** En el proyecto, *Control de unidades* muestra por piso cuántas unidades se revisaron en cada tipo de visita (por ejemplo R0, R1 y Rf), y en cada unidad la fecha y el n.º de observaciones. Se puede filtrar por tipología (por ejemplo, solo deptos).
@@ -269,4 +271,4 @@ No suba a este repositorio un `index.html` descargado desde la vista previa de l
 | Resumen | Cantidad de observaciones por proyecto, estado, partida y severidad. Se reescribe sola cada 10 minutos. |
 | Respaldos | Lista de copias de seguridad. |
 
-Mire la planilla, pero no la edite a mano: los cambios se hacen desde la app. Cada hoja guarda la trazabilidad en sus últimas columnas (`creado_por`, `creado_en`, `modificado_por`, `modificado_en`, `v`). No se borra nada: lo que se quita queda marcado como inactivo o anulado.
+Mire la planilla, pero no la edite a mano: los cambios se hacen desde la app. Cada hoja guarda la trazabilidad en sus últimas columnas (`creado_por`, `creado_en`, `modificado_por`, `modificado_en`, `v`). No se borra nada, salvo cuando el administrador del proyecto usa **Borrar**: lo demás que se quita queda marcado como inactivo o anulado.
