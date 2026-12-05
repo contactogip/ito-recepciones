@@ -36,7 +36,7 @@ const FALLOS_SECS = 600;             // duración del bloqueo: 10 minutos
 const RESPALDOS_MAX = 30;
 const TEXTO_MAX = 4000;
 
-const PERFILES = ['admin', 'lectura', 'usuario'];
+const PERFILES = ['admin', 'lectura', 'usuario', 'externo'];     // «externo»: correo que no es @gip.cl; solo lectura en los proyectos donde lo invitan
 const ROLES_PROYECTO = ['admin', 'ito', 'lectura'];
 const ESTADOS_USUARIO = ['activo', 'inactivo', 'pendiente'];
 const TIPOS_CATALOGO = ['partida', 'frase', 'tipologia', 'recepcion', 'plazo', 'niveles'];
@@ -231,13 +231,18 @@ function amable(err) { return err && err.usuario ? err.message : 'Error del serv
 
 function participantes() { return tablaPequena('Participantes'); }
 
-/** Perfil de la persona en un proyecto: «admin», «ito», «lectura» o null si no participa. */
+/**
+ * Perfil de la persona en un proyecto: «admin», «ito», «lectura» o null si no participa.
+ * Una persona externa (correo que no es @gip.cl) solo puede tener «lectura», y solo donde la invitaron.
+ */
 function rolEn(u, proyectoId) {
-  if (u.perfil === 'admin') return 'admin';
+  const externo = esExterno(u);
+  if (!externo && u.perfil === 'admin') return 'admin';
   const p = participantes().filter(function (x) { return x.proyecto === proyectoId && x.correo === u.correo && x.estado === 'activo'; })[0];
-  if (p) return p.rol;
-  return u.perfil === 'lectura' ? 'lectura' : null;
+  if (p) return externo ? 'lectura' : p.rol;
+  return !externo && u.perfil === 'lectura' ? 'lectura' : null;
 }
+function esExterno(u) { return !u || u.perfil === 'externo' || !esCorreoGip(u.correo); }
 function exigirRol(u, proyectoId, roles) {
   const r = rolEn(u, proyectoId);
   if (roles.indexOf(r) < 0) {
@@ -297,13 +302,17 @@ function accLogin(p) {
     u = guardarFilas('Usuarios', [{ correo: g.correo, nombre: g.nombre, cargo: 'Administración', perfil: 'admin', estado: 'activo' }], g.correo)[0];
   }
   if (!u || u.estado !== 'activo') {
-    registrar(g.correo, 'ingreso rechazado', 'Usuarios', g.correo, u ? 'Cuenta ' + u.estado : 'Sin alta');
+    registrar(g.correo, 'ingreso rechazado', 'Usuarios', g.correo, (u ? 'Cuenta ' + u.estado : 'Sin alta') + (g.externo ? ' · externo' : ''));
     return {
-      ok: false, kind: 'sin_acceso', correo: g.correo, nombre: g.nombre,
+      ok: false, kind: 'sin_acceso', correo: g.correo, nombre: g.nombre, externo: g.externo,
       pendiente: !!(u && u.estado === 'pendiente'),
-      msg: u && u.estado === 'inactivo' ? 'Su cuenta está desactivada. Consulte al administrador.' : 'Su cuenta aún no tiene acceso. Solicítelo al administrador.'
+      msg: u && u.estado === 'inactivo' ? 'Su cuenta está desactivada. Consulte al administrador.'
+        : g.externo ? 'Este correo no está invitado a ningún proyecto. Pídale al administrador del proyecto que lo agregue como participante.'
+        : 'Su cuenta aún no tiene acceso. Solicítelo al administrador.'
     };
   }
+  /* Un correo que no es @gip.cl siempre es «externo», aunque alguien haya editado la planilla a mano. */
+  if (g.externo && u.perfil !== 'externo') u = guardarFilas('Usuarios', [{ correo: u.correo, perfil: 'externo' }], u.correo)[0];
   if (!u.nombre && g.nombre) u = guardarFilas('Usuarios', [{ correo: u.correo, nombre: g.nombre }], u.correo)[0];
   const s = crearSesion(u.correo, p.dispositivo);
   registrar(u.correo, 'ingreso', 'Sesiones', '', String(p.dispositivo || '').slice(0, 120));
@@ -316,6 +325,7 @@ function accLogin(p) {
 function accSolicitarAcceso(p) {
   bloqueado();
   const g = verificarGoogle(p.id_token);
+  if (g.externo) fallar('Las personas externas a GIP no piden acceso: las invita el administrador del proyecto.', { kind: 'externo' });
   const u = usuario(g.correo);
   if (u && u.estado === 'activo') return { ok: true, msg: 'Su cuenta ya tiene acceso. Vuelva a ingresar.' };
   if (cGet('SOL_' + g.correo)) return { ok: true, msg: 'Su solicitud ya fue enviada. El administrador le avisará.' };
@@ -335,7 +345,11 @@ function accSalir(p, u) {
   return { ok: true };
 }
 
-/** Verifica el token de Google: firma (vía tokeninfo), destinatario, emisor, vigencia, correo verificado y dominio gip.cl. */
+/**
+ * Verifica el token de Google: firma (vía tokeninfo), destinatario, emisor, vigencia y correo verificado.
+ * Un correo @gip.cl debe venir de la cuenta de Google de GIP (hd = gip.cl). Cualquier otro correo es «externo»:
+ * solo entra si un administrador de proyecto lo invitó, y solo con perfil de lectura.
+ */
 function verificarGoogle(idToken) {
   if (!idToken || typeof idToken !== 'string' || idToken.length > 4096) { contarFallo(); fallar('Falta el ingreso con Google.'); }
   const r = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(idToken), { muteHttpExceptions: true });
@@ -352,9 +366,10 @@ function validarGoogle(t, clientId, ahoraMs) {
   const ok = t && t.aud === clientId && (iss === 'accounts.google.com' || iss === 'https://accounts.google.com') &&
     Number(t.exp) * 1000 > ahoraMs && String(t.email_verified) === 'true';
   if (!ok) { contarFallo(); fallar('El ingreso con Google no es válido o venció. Vuelva a intentar.'); }
-  const correo = normCorreo(t.email);
-  if (t.hd !== DOMINIO || !esCorreoGip(correo)) { contarFallo(); fallar('Solo se puede ingresar con una cuenta @' + DOMINIO + '.', { kind: 'dominio' }); }
-  return { correo: correo, nombre: String(t.name || '').slice(0, 80) };
+  const correo = normCorreo(t.email), deGip = esCorreoGip(correo);
+  if (!esCorreo(correo)) { contarFallo(); fallar('El ingreso con Google no trae un correo válido.'); }
+  if (deGip && t.hd !== DOMINIO) { contarFallo(); fallar('Las cuentas @' + DOMINIO + ' deben ingresar con la cuenta de Google de GIP.', { kind: 'dominio' }); }
+  return { correo: correo, nombre: String(t.name || '').slice(0, 80), externo: !deGip };
 }
 
 function crearSesion(correo, dispositivo) {
@@ -382,7 +397,7 @@ function usuarioDeToken(token) {
   if (!(s.vence > Date.now())) fallar('Su sesión venció. Vuelva a ingresar.', { kind: 'sesion' });
   const u = usuario(s.correo);
   if (!u || u.estado !== 'activo') fallar('Su cuenta no está activa. Consulte al administrador.', { kind: 'sesion' });
-  return Object.assign({}, u, { hash: h });
+  return Object.assign({}, u, { hash: h }, esCorreoGip(u.correo) ? {} : { perfil: 'externo' });
 }
 
 /** Anota el último uso de la sesión (cuando se vuelve a leer de la hoja, cada ~10 minutos de uso). */
@@ -429,13 +444,20 @@ function accSync(p, u) {
   nuevos.forEach(function (id) { nuevosSet[id] = 1; });
   const pasa = function (x, campo) { return x.v > since || !!nuevosSet[x[campo]]; };
 
+  /* Una persona externa ve, de las demás, solo al equipo GIP de sus proyectos (no a otros externos). */
+  const externo = esExterno(u);
+  let quienes = null;
+  if (externo) {
+    quienes = {}; quienes[u.correo] = 1;
+    participantes().forEach(function (x) { if (visSet[x.proyecto] && x.estado === 'activo' && esCorreoGip(x.correo)) quienes[x.correo] = 1; });
+  }
   const tablas = {};
   SINCRONIZA.forEach(function (n) {
     /* Si a la planilla le falta una hoja nueva (se actualizó el código sin volver a ejecutar setup()), se omite. */
     if (!libro().getSheetByName(n)) return;
     let filas;
     if (n === 'Usuarios') {
-      filas = tablaPequena(n).filter(function (x) { return x.v > since; }).map(function (x) { return usuarioPublico(x, u); }).filter(Boolean);
+      filas = tablaPequena(n).filter(function (x) { return quienes ? quienes[x.correo] && (x.v > since || nuevos.length) : x.v > since; }).map(function (x) { return usuarioPublico(x, u); }).filter(Boolean);
     } else if (n === 'Proyectos') {
       filas = proyectos.filter(function (x) { return visSet[x.id] && pasa(x, 'id'); });
     } else if (n === 'Catalogos') {
@@ -445,7 +467,7 @@ function accSync(p, u) {
       });
     } else {
       const base = PEQUENAS[n] ? tablaPequena(n) : filasDesde(n, nuevos.length ? 0 : since);
-      filas = base.filter(function (x) { return visSet[x.proyecto] && pasa(x, 'proyecto'); });
+      filas = base.filter(function (x) { return visSet[x.proyecto] && pasa(x, 'proyecto') && (n !== 'Participantes' || !externo || esCorreoGip(x.correo) || x.correo === u.correo); });
     }
     if (filas.length) tablas[n] = filas.map(function (x) { return salida(n, x); });
   });
@@ -530,32 +552,43 @@ function validarNiveles(v) {
 
 /* ---------- participantes ---------- */
 
-/** El administrador del proyecto da o quita acceso a una persona @gip.cl en su proyecto. */
+/**
+ * El administrador del proyecto da o quita acceso a una persona en su proyecto. Las de GIP (@gip.cl) pueden
+ * ser administrador, ITO o lectura; las externas (mandante, asesores…), solo lectura.
+ */
 function accParticipanteGuardar(p, u) {
   const x = p.participante || {}, pr = proyectoExistente(x.proyecto);
   exigirRol(u, pr.id, ['admin']);
   const correo = normCorreo(x.correo);
-  if (!esCorreoGip(correo)) fallar('El correo debe terminar en @' + DOMINIO + '.');
+  if (!esCorreo(correo)) fallar('Escriba un correo válido.');
   if (ROLES_PROYECTO.indexOf(x.rol) < 0) fallar('Elija el perfil en el proyecto.');
   const estado = x.estado === 'inactivo' ? 'inactivo' : 'activo';
+  const externo = !esCorreoGip(correo);
+  if (externo && x.rol !== 'lectura') fallar('Las personas externas a GIP solo pueden tener perfil de lectura.');
+  if (externo && estado === 'activo' && !usuario(correo) && !txt(x.nombre, 80)) fallar('Escriba el nombre de la persona.');
   const prev = participantes().filter(function (y) { return y.proyecto === pr.id && y.correo === correo; })[0];
   if (prev && prev.rol === 'admin' && prev.estado === 'activo' && (x.rol !== 'admin' || estado !== 'activo') && u.perfil !== 'admin') {
     const otros = participantes().filter(function (y) { return y.proyecto === pr.id && y.rol === 'admin' && y.estado === 'activo' && y.correo !== correo; });
     if (!otros.length) fallar('El proyecto debe tener al menos un administrador. Nombre a otra persona antes de cambiar este perfil.');
   }
-  const out = agregarParticipante(pr.id, correo, x.nombre, x.rol, estado, u.correo);
-  const txtRol = { admin: 'administrador del proyecto', ito: 'ITO residente', lectura: 'lectura' }[x.rol];
+  const out = agregarParticipante(pr.id, correo, x.nombre, x.rol, estado, u.correo, x.organizacion);
+  const txtRol = { admin: 'administrador del proyecto', ito: 'ITO residente', lectura: externo ? 'lectura (externo)' : 'lectura' }[x.rol];
   registrar(u.correo, estado === 'activo' ? (prev ? 'participante editado' : 'participante agregado') : 'participante quitado', 'Participantes', correo, pr.codigo + ' · ' + txtRol);
   if (p.avisar && estado === 'activo' && !(prev && prev.estado === 'activo')) avisarAcceso(correo, pr, x.rol, u);
   return { ok: true, filas: salidaTablas(out) };
 }
 
-/** Agrega o actualiza un participante. Si la persona no tiene cuenta en la app, se le crea (perfil «usuario»). */
-function agregarParticipante(proyectoId, correo, nombre, rol, estado, quien) {
+/**
+ * Agrega o actualiza un participante. Si la persona no tiene cuenta en la app, se le crea: perfil «usuario»
+ * si es de GIP, «externo» si no (su organización queda en «cargo»).
+ */
+function agregarParticipante(proyectoId, correo, nombre, rol, estado, quien, organizacion) {
   const out = {};
-  const usr = usuario(correo), nom = txt(nombre, 80);
+  const usr = usuario(correo), nom = txt(nombre, 80), org = txt(organizacion, 80), externo = !esCorreoGip(correo);
   if (!usr) {
-    out.Usuarios = guardarFilas('Usuarios', [{ correo: correo, nombre: nom, cargo: '', perfil: 'usuario', estado: 'activo', notas: '' }], quien);
+    out.Usuarios = guardarFilas('Usuarios', [{ correo: correo, nombre: nom, cargo: org, perfil: externo ? 'externo' : 'usuario', estado: 'activo', notas: '' }], quien);
+  } else if (externo && usr.perfil !== 'externo') {
+    out.Usuarios = guardarFilas('Usuarios', [{ correo: correo, perfil: 'externo' }], quien);
   } else if (usr.estado === 'inactivo' && estado === 'activo') {
     fallar('La cuenta ' + correo + ' está desactivada. Pídale al administrador general que la active.');
   } else if (usr.estado === 'pendiente' && estado === 'activo') {
@@ -569,6 +602,15 @@ function agregarParticipante(proyectoId, correo, nombre, rol, estado, quien) {
 }
 
 function avisarAcceso(correo, pr, rol, quien) {
+  if (!esCorreoGip(correo)) {
+    enviarAviso(correo, 'Invitación al proyecto ' + pr.codigo + ' · ' + pr.nombre + ' · GIP',
+      (quien.nombre || quien.correo) + ', de GIP Gestión Integral de Proyectos, lo invitó a consultar el proyecto ' + pr.codigo + ' · ' + pr.nombre +
+      ' en ITO Recepciones: observaciones de recepción, fotos, avance e informes PDF. Su acceso es de solo lectura.\n\n' +
+      'Para entrar:\n1. Abra ' + appUrl() + '\n2. Toque «Acceder con Google» y elija la cuenta de este mismo correo: ' + correo + '\n\n' +
+      'Si este correo aún no es una cuenta de Google, puede crearla gratis sin cambiar de correo: entre a https://accounts.google.com/signup ' +
+      'y elija «Usar mi dirección de correo electrónico actual».\n\nEn el teléfono, puede instalar la app en la pantalla de inicio.');
+    return;
+  }
   const txtRol = { admin: 'administrador del proyecto', ito: 'ITO residente', lectura: 'consulta (solo lectura)' }[rol];
   enviarAviso(correo, 'Acceso al proyecto ' + pr.codigo + ' · ' + APP,
     (quien.nombre || quien.correo) + ' le dio acceso al proyecto ' + pr.codigo + ' · ' + pr.nombre + ' como ' + txtRol + '.\n\n' +
@@ -579,9 +621,11 @@ function avisarAcceso(correo, pr, rol, quien) {
 
 function accUsuarioGuardar(p, u) {
   const x = p.usuario || {}, correo = normCorreo(x.correo);
-  if (!esCorreoGip(correo)) fallar('El correo debe terminar en @' + DOMINIO + '.');
-  const prev = usuario(correo);
-  const perfil = PERFILES.indexOf(x.perfil) >= 0 ? x.perfil : (prev ? prev.perfil : 'usuario');
+  if (!esCorreo(correo)) fallar('Escriba un correo válido.');
+  const prev = usuario(correo), externo = !esCorreoGip(correo);
+  const perfil = externo ? 'externo' : PERFILES.indexOf(x.perfil) >= 0 ? x.perfil : (prev ? prev.perfil : 'usuario');
+  if (externo && x.perfil && x.perfil !== 'externo') fallar('Las personas externas a GIP solo pueden tener perfil de lectura en los proyectos donde las inviten.');
+  if (!externo && perfil === 'externo') fallar('El perfil externo es solo para correos que no son @' + DOMINIO + '.');
   const estado = ESTADOS_USUARIO.indexOf(x.estado) >= 0 ? x.estado : (prev ? prev.estado : 'activo');
   if (prev && prev.perfil === 'admin' && prev.estado === 'activo' && (perfil !== 'admin' || estado !== 'activo')) {
     const otros = usuarios().filter(function (y) { return y.perfil === 'admin' && y.estado === 'activo' && y.correo !== correo; });
@@ -1707,6 +1751,7 @@ function enviarAviso(para, asunto, cuerpo) {
 /* ---------- utilidades ---------- */
 
 function normCorreo(s) { return String(s || '').trim().toLowerCase(); }
+function esCorreo(s) { return /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(String(s || '')) && String(s).length <= 120; }
 function esCorreoGip(s) { return new RegExp('^[^@\\s]+@' + DOMINIO.replace(/\./g, '\\.') + '$').test(String(s || '')); }
 function listaCorreos(s) { return (Array.isArray(s) ? s : String(s || '').split(/[\s,;]+/)).map(normCorreo).filter(Boolean).filter(function (c, i, a) { return a.indexOf(c) === i; }); }
 function normCodigo(s) { return sinTildes(String(s || '')).toUpperCase().replace(/\s+/g, '-').replace(/[^A-Z0-9-]/g, ''); }
@@ -1746,9 +1791,11 @@ function pruebas() {
   ok('Google: emisor falso se rechaza', !!falla(function () { validarGoogle(con({ iss: 'evil.com' }), 'cid', Date.now()); }));
   ok('Google: token vencido se rechaza', !!falla(function () { validarGoogle(con({ exp: '1000' }), 'cid', Date.now()); }));
   ok('Google: correo sin verificar se rechaza', !!falla(function () { validarGoogle(con({ email_verified: 'false' }), 'cid', Date.now()); }));
-  const eDom = falla(function () { validarGoogle(con({ email: 'ana@gmail.com', hd: undefined }), 'cid', Date.now()); });
-  ok('Google: cuenta que no es ' + D + ' se rechaza', !!eDom && eDom.extra && eDom.extra.kind === 'dominio');
-  ok('Google: dominio parecido se rechaza', !!falla(function () { validarGoogle(con({ email: 'ana@gip.cl.evil.com', hd: 'gip.cl.evil.com' }), 'cid', Date.now()); }));
+  const gExt = validarGoogle(con({ email: 'Ana@Gmail.com', hd: undefined }), 'cid', Date.now());
+  ok('Google: una cuenta que no es ' + D + ' se acepta como externa', gExt.externo === true && gExt.correo === 'ana@gmail.com');
+  const eDom = falla(function () { validarGoogle(con({ email: 'ana' + D, hd: undefined }), 'cid', Date.now()); });
+  ok('Google: un correo ' + D + ' que no viene de la cuenta de GIP se rechaza', !!eDom && eDom.extra && eDom.extra.kind === 'dominio');
+  ok('Google: dominio parecido queda como externo, no como GIP', validarGoogle(con({ email: 'ana@gip.cl.evil.com', hd: 'gip.cl.evil.com' }), 'cid', Date.now()).externo === true);
 
   /* 2. Biblioteca y lista de estructura. */
   const lib = filasBiblioteca(function () { return Utilities.getUuid(); });
@@ -2023,6 +2070,40 @@ function pruebas() {
     ok('El administrador borra el último informe: el PDF va a la papelera y el número queda libre', r.ok && !buscar('Informes', I4) && DriveApp.getFileById(pdf4).isTrashed() && buscar('Proyectos', P1).n_inf === 3, corto(r));
     r = llamar({ action: 'sync', token: tI.token, since: 0, epoca: 'x' });
     ok('Los informes llegan a la app al sincronizar', r.ok && (r.tablas.Informes || []).length === 3, corto(r));
+
+    /* 7. Personas externas (mandante, asesores…): solo lectura y solo donde las invitan. */
+    const EXT = 'mandante.prueba@inmobiliaria-prueba.cl', EXT2 = 'otro.externo@asesor-prueba.cl';
+    r = llamar({ action: 'participante_guardar', token: tA.token, participante: { proyecto: P1, correo: EXT, nombre: 'Paula Mandante', organizacion: 'Inmobiliaria Prueba SpA', rol: 'ito' } });
+    ok('Una persona externa no puede ser ITO', !r.ok && !usuario(EXT), corto(r));
+    r = llamar({ action: 'participante_guardar', token: tA.token, participante: { proyecto: P1, correo: EXT, rol: 'lectura' } });
+    ok('A una persona externa nueva se le pide el nombre', !r.ok && !usuario(EXT), corto(r));
+    r = llamar({ action: 'participante_guardar', token: tA.token, participante: { proyecto: P1, correo: EXT, nombre: 'Paula Mandante', organizacion: 'Inmobiliaria Prueba SpA', rol: 'lectura' } });
+    const uExt = usuario(EXT);
+    ok('El administrador del proyecto invita a una persona externa con perfil de lectura', r.ok && !!uExt && uExt.perfil === 'externo' && uExt.cargo === 'Inmobiliaria Prueba SpA', corto(r));
+    llamar({ action: 'participante_guardar', token: tA.token, participante: { proyecto: P1, correo: EXT2, nombre: 'Otro Externo', rol: 'lectura' } });
+    const tX = crearSesion(EXT, 'pruebas'); terminar();
+    r = llamar({ action: 'sync', token: tX.token, since: 0, epoca: 'x' });
+    ok('La persona externa ve solo su proyecto, sin la Biblioteca GIP', r.ok && r.proyectos.length === 1 && r.proyectos[0] === P1 && !(r.tablas.Catalogos || []).some(function (c) { return !esIdProyecto(c.ambito); }), corto(r));
+    ok('Ve las observaciones y los informes del proyecto', r.ok && (r.tablas.Observaciones || []).length > 0 && (r.tablas.Informes || []).length === 3, corto(r));
+    ok('De las demás personas ve solo al equipo GIP del proyecto, no a otros externos', r.ok && r.tablas.Usuarios.every(function (x) { return esCorreoGip(x.correo) || x.correo === EXT; }) &&
+      r.tablas.Usuarios.some(function (x) { return x.correo === 'ito.prueba' + D; }) && !(r.tablas.Participantes || []).some(function (x) { return x.correo === EXT2; }), corto(r));
+    r = llamar({ action: 'informe_descargar', token: tX.token, id: I1 });
+    ok('Descarga los informes PDF', r.ok && !!r.datos, corto(r));
+    r = llamar({ action: 'informe_generar', token: tX.token, informe: { id: Utilities.getUuid(), proyecto: P1, tipo: 'resumen' } });
+    ok('Pero no genera informes', !r.ok && r.kind === 'permiso', corto(r));
+    r = llamar({ action: 'obs_guardar', token: tX.token, obs: obsP(Utilities.getUuid()) });
+    ok('Ni registra observaciones', !r.ok && r.kind === 'permiso', corto(r));
+    r = llamar({ action: 'participante_guardar', token: tA.token, participante: { proyecto: P1, correo: EXT, rol: 'admin' } });
+    ok('No se le puede subir el perfil en el proyecto', !r.ok, corto(r));
+    r = llamar({ action: 'usuario_guardar', token: tJ.token, usuario: { correo: EXT, perfil: 'lectura' } });
+    ok('Ni darle lectura en todos los proyectos', !r.ok && usuario(EXT).perfil === 'externo', corto(r));
+    r = llamar({ action: 'usuario_guardar', token: tJ.token, usuario: { correo: 'ito.prueba' + D, perfil: 'externo' } });
+    ok('El perfil externo no se puede dar a una cuenta ' + D, !r.ok, corto(r));
+    guardarFilas('Usuarios', [{ correo: EXT, perfil: 'admin' }], 'pruebas'); terminar();
+    r = llamar({ action: 'respaldos', token: tX.token });
+    const r2 = llamar({ action: 'obs_anular', token: tX.token, id: O2, motivo: 'x' });
+    ok('Aunque se edite la planilla a mano, una cuenta externa no es administrador ni anula', !r.ok && r.kind === 'permiso' && !r2.ok && r2.kind === 'permiso', corto(r) + corto(r2));
+    guardarFilas('Usuarios', [{ correo: EXT, perfil: 'externo' }], 'pruebas'); terminar();
 
     r = llamar({ action: 'participante_guardar', token: tA.token, participante: { proyecto: P1, correo: 'ito.prueba' + D, rol: 'ito', estado: 'inactivo' } });
     r = llamar({ action: 'sync', token: tI.token, since: v1, epoca: 'prueba', proyectos: [P1] });

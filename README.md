@@ -17,8 +17,11 @@ Aplicación de **GIP Gestión Integral de Proyectos** para que los profesionales
 | **Administrador del proyecto** | Sus proyectos | Ingresa y edita los datos principales, la estructura, las empresas y el catálogo del proyecto. Da y quita acceso a las ITO residentes. Reabre, anula y borra. |
 | **ITO residente** | Proyectos donde participa | Registra observaciones, verifica levantamientos y genera informes. |
 | **Lectura** | Proyectos donde participa | Ve observaciones y descarga informes, sin modificar nada. |
+| **Externo** (mandante, asesores…) | Solo los proyectos donde lo invitan | Persona con correo que no es @gip.cl. Siempre con perfil de lectura: ve observaciones, fotos y dashboard, y descarga informes. |
 
-Una misma persona puede tener perfiles distintos en proyectos distintos. Por ejemplo, puede ser administradora de un proyecto e ITO residente en otro. Para gerencia existe además el perfil general **Lectura en todos los proyectos**.
+Una misma persona puede tener perfiles distintos en proyectos distintos. Por ejemplo, puede ser administradora de un proyecto e ITO residente en otro. Para gerencia existe además el perfil general **Lectura en todos los proyectos** (solo para cuentas @gip.cl).
+
+Las personas externas a GIP nunca pueden ser administradoras ni ITO, ni tener lectura en todos los proyectos, aunque alguien edite la planilla a mano. De las demás personas, solo ven al equipo GIP de su proyecto.
 
 ## Archivos
 
@@ -51,8 +54,10 @@ El Client ID permite el botón «Acceder con Google». Se crea una sola vez.
 
 1. Entre a [console.cloud.google.com](https://console.cloud.google.com) con la cuenta corporativa y cree un proyecto llamado **GIP ITO Recepciones**.
 2. Vaya a **APIs y servicios → Pantalla de consentimiento de OAuth** (o *Google Auth Platform → Branding*):
-   - Tipo de usuario: **Interno**. Así, solo las cuentas de gip.cl pueden usar el botón.
-   - Nombre de la app: *GIP · ITO Recepciones*. Correo de asistencia: el de la cuenta corporativa.
+   - Tipo de usuario: **Externo**, para que también puedan entrar las personas externas invitadas (mandante, asesores). La app solo deja entrar a quien está invitado.
+   - Nombre de la app: *GIP · ITO Recepciones*. Correo de asistencia: el de la cuenta corporativa. No suba logo (así no hace falta que Google verifique la app).
+   - En **Público** (*Audience*), toque **Publicar app** para dejarla *En producción*. Como solo pide nombre y correo, no requiere verificación de Google. Si queda *En prueba*, solo podrían entrar los usuarios de prueba que agregue ahí.
+   - Si al principio eligió **Interno**, cámbielo a **Externo** en *Público → Tipo de usuario* (*Make external*).
 3. Vaya a **Credenciales** (o *Clientes*) → **Crear credenciales → ID de cliente de OAuth**:
    - Tipo: **Aplicación web**.
    - Orígenes autorizados de JavaScript: `https://ito.gip.cl` y `http://localhost:8000` (este último sirve para pruebas).
@@ -162,7 +167,9 @@ Dentro del proyecto:
 - **Empresas responsables:** marque las partidas que atiende cada empresa. Al capturar, la app propone esa empresa como responsable.
 - **Catálogo del proyecto:** partidas, frases tipo, tipologías, tipos de recepción y plazos por severidad. Es una copia de la Biblioteca GIP: cambiarla no afecta a otros proyectos. Quitar un elemento no borra nada; las observaciones antiguas mantienen su texto.
 - **Participantes:**
-  - Toque **Agregar participante**, escriba el correo @gip.cl y elija el perfil en el proyecto: *ITO residente*, *Administrador del proyecto* o *Lectura*. La persona entra de inmediato y solo ve los proyectos donde participa.
+  - Toque **Agregar participante**, escriba el correo @gip.cl (o solo *nombre.apellido*) y elija el perfil en el proyecto: *ITO residente*, *Administrador del proyecto* o *Lectura*. La persona entra de inmediato y solo ve los proyectos donde participa.
+  - **Personas externas** (mandante, asesores, inspección del mandante…): escriba su correo completo, su nombre y, si quiere, su organización. Quedan solo con perfil de *Lectura*. Con *Avisarle por correo* le llega una invitación que explica cómo entrar.
+  - Para entrar, la persona externa toca «Acceder con Google» con una cuenta de Google de ese mismo correo. Si su correo no es una cuenta de Google, puede crearla gratis sin cambiar de correo: en [accounts.google.com/signup](https://accounts.google.com/signup), elija *Usar mi dirección de correo electrónico actual*.
   - Si aún no tenía cuenta en la app, se le crea.
   - **Quitar del proyecto** cierra su acceso a ese proyecto al instante; lo que ya registró queda firmado con su nombre.
   - El proyecto siempre debe tener al menos un administrador.
