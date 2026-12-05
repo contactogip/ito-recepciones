@@ -320,3 +320,336 @@ function limpiarLista(s) {
   return String(s || '').split('|').map(function (x) { return x.trim().slice(0, 60); })
     .filter(function (x) { var k = claveTexto(x); if (!x || vistos[k]) return false; vistos[k] = 1; return true; }).join('|');
 }
+
+/* ======================================================================= Dashboard e informes */
+
+/*
+ * Lo usan la pantalla Reportes de la app, el servidor (para armar el PDF) y la demostración,
+ * así las cifras del dashboard y las del informe son siempre las mismas.
+ * Estados que no cuentan como vigentes: Anulada y Cerrada.
+ */
+var SEVERIDADES_INF = ['Crítica', 'Mayor', 'Menor'];
+var NO_VIGENTES = { 'Anulada': 1, 'Cerrada': 1 };
+var TIPOS_INFORME = {
+  visita: 'Informe de visita',
+  consolidado: 'Consolidado del proyecto',
+  empresa: 'Informe por empresa responsable',
+  resumen: 'Resumen ejecutivo'
+};
+var INFORME_MAX_OBS = 300;      // más que esto en el detalle: se pide filtrar por piso o empresa
+var INFORME_MAX_FOTOS = 2;      // fotos por observación en el informe
+
+function esVigente(o) { return !NO_VIGENTES[o.estado]; }
+function fechaCl(s) { var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '-' + m[2] + '-' + m[1] : String(s || ''); }
+function escHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+/** Unidades (ubicaciones sin hijos) en el orden de la estructura. */
+function hojasOrdenadas(ubics) {
+  var hijos = {}, out = [];
+  ubics.forEach(function (u) { if (u.activa === 'no') return; var k = u.padre || ''; (hijos[k] = hijos[k] || []).push(u); });
+  Object.keys(hijos).forEach(function (k) {
+    hijos[k].sort(function (a, b) { return (Number(a.orden) - Number(b.orden)) || String(a.nombre).localeCompare(String(b.nombre), 'es', { numeric: true }); });
+  });
+  var rec = function (padre, g) {
+    (hijos[padre] || []).forEach(function (u) { if (hijos[u.id] && hijos[u.id].length && g < 8) rec(u.id, g + 1); else out.push(u); });
+  };
+  rec('', 0);
+  return out;
+}
+
+/** ¿La ubicación está dentro de (o es) el nodo «grupo»? */
+function dentroDeNodo(ubId, grupoId, porId) {
+  var y = porId[ubId], g = 0;
+  while (y && g++ < 12) { if (y.id === grupoId) return true; y = porId[y.padre]; }
+  return false;
+}
+
+/**
+ * Cifras del dashboard.
+ * t: { proyecto, ubicaciones, visitas, obs, revisiones, empresas, catalogos, hoy }  (todo del mismo proyecto)
+ * f: { obs: observaciones del alcance (si falta, todas), grupo: id de ubicación para acotar (opcional),
+ *      tipo: tipo de visita para acotar (opcional) }
+ */
+function resumenTablero(t, f) {
+  f = f || {};
+  var porId = {}, nomEmp = {}, nomCat = {};
+  t.ubicaciones.forEach(function (u) { porId[u.id] = u; });
+  (t.empresas || []).forEach(function (e) { nomEmp[e.id] = e.nombre; });
+  (t.catalogos || []).forEach(function (c) { nomCat[c.id] = c; });
+  var enGrupo = function (ub) { return !f.grupo || dentroDeNodo(ub, f.grupo, porId); };
+  var visitas = t.visitas.filter(function (v) { return !f.tipo || v.tipo === f.tipo; });
+  var visId = {};
+  visitas.forEach(function (v) { visId[v.id] = v; });
+  var todas = t.obs.filter(function (o) { return visId[o.recepcion] && enGrupo(o.ubicacion); });
+  var alc = (f.obs || t.obs).filter(function (o) { return visId[o.recepcion] && enGrupo(o.ubicacion); });
+  var vig = alc.filter(esVigente), hoy = t.hoy || '';
+  var cuenta = function (lst, clave) { var m = {}; lst.forEach(function (o) { var k = clave(o); m[k] = (m[k] || 0) + 1; }); return m; };
+
+  /* Estado y severidad */
+  var sev = cuenta(vig, function (o) { return o.severidad || 'Menor'; });
+  var est = cuenta(alc, function (o) { return o.estado || 'Abierta'; });
+  var vencidas = vig.filter(function (o) { return o.plazo && hoy && String(o.plazo) < hoy; }).length;
+  var unidadesObs = {};
+  vig.forEach(function (o) { unidadesObs[o.ubicacion] = 1; });
+
+  /* Partidas y empresas */
+  var porPartida = {};
+  vig.forEach(function (o) { var k = o.partida || 'Sin partida', x = porPartida[k] || (porPartida[k] = { nombre: k, n: 0, criticas: 0 }); x.n++; if (o.severidad === 'Crítica') x.criticas++; });
+  var partidas = Object.keys(porPartida).map(function (k) { return porPartida[k]; }).sort(function (a, b) { return (b.n - a.n) || a.nombre.localeCompare(b.nombre, 'es'); });
+  if (partidas.length > 10) {
+    var resto = partidas.slice(9), otras = { nombre: 'Otras (' + resto.length + ')', n: 0, criticas: 0, otras: true };
+    resto.forEach(function (x) { otras.n += x.n; otras.criticas += x.criticas; });
+    partidas = partidas.slice(0, 9).concat([otras]);
+  }
+  var porEmp = {};
+  vig.forEach(function (o) {
+    var k = o.empresa && nomEmp[o.empresa] ? o.empresa : '', x = porEmp[k] || (porEmp[k] = { id: k, nombre: k ? nomEmp[k] : 'Sin responsable asignado', n: 0, criticas: 0, vencidas: 0 });
+    x.n++; if (o.severidad === 'Crítica') x.criticas++; if (o.plazo && hoy && String(o.plazo) < hoy) x.vencidas++;
+  });
+  var empresas = Object.keys(porEmp).map(function (k) { return porEmp[k]; }).sort(function (a, b) { return ((a.id ? 0 : 1) - (b.id ? 0 : 1)) || (b.n - a.n) || a.nombre.localeCompare(b.nombre, 'es'); });
+
+  /* Avance de unidades por tipo de visita (R0, R1, Rf…), con las tipologías que ya se revisaron. */
+  var orden = (t.catalogos || []).filter(function (c) { return c.tipo === 'recepcion'; }).sort(function (a, b) { return Number(a.orden) - Number(b.orden); }).map(function (c) { return c.nombre; });
+  var usados = {};
+  visitas.forEach(function (v) { usados[v.tipo] = 1; });
+  var tipos = orden.filter(function (x) { return usados[x]; });
+  Object.keys(usados).sort().forEach(function (x) { if (tipos.indexOf(x) < 0) tipos.push(x); });
+  var marca = {};
+  var marcar = function (ub, v) { (marca[ub] = marca[ub] || {})[v.tipo] = 1; };
+  t.obs.forEach(function (o) { var v = visId[o.recepcion]; if (v && o.estado !== 'Anulada') marcar(o.ubicacion, v); });
+  (t.revisiones || []).forEach(function (r) { var v = visId[r.recepcion]; if (v && r.estado === 'revisada') marcar(r.ubicacion, v); });
+  var hojas = hojasOrdenadas(t.ubicaciones).filter(function (u) { return enGrupo(u.id); });
+  var tipsRev = {};
+  hojas.forEach(function (u) { if (marca[u.id]) tipsRev[u.tipologia || ''] = 1; });
+  var universo = Object.keys(tipsRev).length ? hojas.filter(function (u) { return tipsRev[u.tipologia || '']; }) : hojas;
+  var nomTip = Object.keys(tipsRev).map(function (k) { return nomCat[k] ? nomCat[k].nombre : (k ? 'Otra' : 'Sin tipología'); });
+  var grupos = [], gId = {};
+  universo.forEach(function (u) {
+    var k = u.padre || '';
+    if (!gId[k]) { gId[k] = { id: k, nombre: porId[k] ? porId[k].nombre : '—', unidades: [] }; grupos.push(gId[k]); }
+    gId[k].unidades.push(u);
+  });
+  var nivelesP = String(t.proyecto && t.proyecto.niveles || '').split('|').filter(Boolean);
+  var nomGrupo = function (g) {
+    var n = porId[g.id]; if (!n) return g.nombre;
+    var nv = nivelesP[Number(n.nivel) - 1] || '';
+    return /^-?\d+$/.test(String(n.nombre)) && nv ? nv + ' ' + n.nombre : n.nombre;
+  };
+  var pct = function (lst, tp) { var r = lst.filter(function (u) { return marca[u.id] && marca[u.id][tp]; }).length; return { revisadas: r, total: lst.length, pc: lst.length ? Math.round(r * 100 / lst.length) : 0 }; };
+  var avance = {
+    tipos: tipos.map(function (tp) { return { tipo: tp, corto: tipoCorto(tp), r: pct(universo, tp) }; }),
+    total: universo.length, tipologias: nomTip,
+    grupos: grupos.map(function (g) { return { nombre: nomGrupo(g), total: g.unidades.length, porTipo: tipos.map(function (tp) { return pct(g.unidades, tp); }) }; })
+  };
+
+  /* Evolución por visita: observaciones nuevas (vigentes) en cada visita, de la más antigua a la más nueva. */
+  var nuevas = {};
+  todas.forEach(function (o) { if (!esVigente(o)) return; var x = nuevas[o.recepcion] || (nuevas[o.recepcion] = { n: 0, criticas: 0 }); x.n++; if (o.severidad === 'Crítica') x.criticas++; });
+  var evolucion = visitas.filter(function (v) { return v.n_visita; }).sort(function (a, b) { return Number(a.n_visita) - Number(b.n_visita); }).map(function (v) {
+    var x = nuevas[v.id] || { n: 0, criticas: 0 };
+    return { id: v.id, titulo: 'Visita ' + v.n_visita + ' · ' + tipoCorto(v.tipo), fecha: v.fecha, n: x.n, criticas: x.criticas };
+  });
+
+  return {
+    n: { vigentes: vig.length, criticas: sev['Crítica'] || 0, mayores: sev['Mayor'] || 0, menores: sev['Menor'] || 0, anuladas: est['Anulada'] || 0, vencidas: vencidas, unidades: Object.keys(unidadesObs).length, visitas: visitas.filter(function (v) { return v.n_visita; }).length },
+    severidad: SEVERIDADES_INF.map(function (s) { return { nombre: s, n: sev[s] || 0 }; }),
+    estados: Object.keys(est).sort().map(function (k) { return { nombre: k, n: est[k] }; }),
+    partidas: partidas, empresas: empresas, avance: avance, evolucion: evolucion
+  };
+}
+
+/**
+ * Arma el contenido de un informe (sin las fotos, solo sus id). t: tablas del proyecto (como en resumenTablero,
+ * más fotos y usuarios). op: { tipo, recepcion, empresa, grupo, correlativo, emitido, emisor, hoy }.
+ * Devuelve { error } si falta algo o el detalle es demasiado grande.
+ */
+function armarInforme(t, op) {
+  var pr = t.proyecto, porId = {}, nomUsr = {};
+  t.ubicaciones.forEach(function (u) { porId[u.id] = u; });
+  (t.usuarios || []).forEach(function (u) { nomUsr[u.correo] = u.nombre || u.correo; });
+  var niv = String(pr.niveles || '').split('|').filter(Boolean);
+  var ruta = function (id) { var r = [], y = porId[id], g = 0; while (y && g++ < 12) { r.unshift(y); y = porId[y.padre]; } return r; };
+  var tipo = TIPOS_INFORME[op.tipo] ? op.tipo : '';
+  if (!tipo) return { error: 'Elija el tipo de informe.' };
+  var alcance = [], obs = t.obs.slice(), vis = null, emp = null;
+  if (tipo === 'visita') {
+    vis = t.visitas.filter(function (v) { return v.id === op.recepcion; })[0];
+    if (!vis || !vis.n_visita) return { error: 'Elija una visita que ya esté en el servidor.' };
+    obs = obs.filter(function (o) { return o.recepcion === vis.id; });
+    alcance.push(['Visita', 'Visita ' + vis.n_visita + ' · ' + vis.tipo + ' · ' + fechaCl(vis.fecha)]);
+    alcance.push(['ITO a cargo', nomUsr[vis.ito] || vis.ito]);
+    if (vis.asistentes) alcance.push(['Asistentes', vis.asistentes]);
+    alcance.push(['Estado de la visita', vis.estado === 'cerrada' ? 'Cerrada' + (vis.cerrada_en ? ' el ' + fechaCl(String(vis.cerrada_en).slice(0, 10)) : '') : 'Abierta']);
+    if (vis.comentario) alcance.push(['Comentario', vis.comentario]);
+  } else if (tipo === 'empresa') {
+    var eid = String(op.empresa || '');
+    emp = eid === 'sin' ? { id: '', nombre: 'Sin responsable asignado' } : (t.empresas || []).filter(function (e) { return e.id === eid; })[0];
+    if (!emp) return { error: 'Elija la empresa responsable.' };
+    obs = obs.filter(function (o) { return (o.empresa || '') === emp.id || (!emp.id && !(t.empresas || []).some(function (e) { return e.id === o.empresa; })); });
+    alcance.push(['Empresa responsable', emp.nombre + (emp.rut ? ' · RUT ' + emp.rut : '')]);
+    if (emp.contacto || emp.correo) alcance.push(['Contacto', [emp.contacto, emp.correo].filter(Boolean).join(' · ')]);
+    alcance.push(['Incluye', 'Observaciones vigentes de todas las visitas']);
+  } else {
+    alcance.push(['Incluye', tipo === 'resumen' ? 'Cifras del proyecto (sin el detalle de cada observación)' : 'Observaciones vigentes de todas las visitas']);
+  }
+  if (op.grupo) {
+    if (!porId[op.grupo]) return { error: 'El sector elegido ya no existe.' };
+    obs = obs.filter(function (o) { return dentroDeNodo(o.ubicacion, op.grupo, porId); });
+    alcance.push(['Sector', textoUbicacion(ruta(op.grupo), niv, '')]);
+  }
+  alcance.push(['Fecha de corte', fechaCl(op.hoy)]);
+  var tablero = resumenTablero(t, { obs: obs, grupo: op.grupo || '' });
+
+  /* Detalle: observaciones vigentes agrupadas por unidad, en el orden de la estructura. */
+  var detalle = null, sinObs = [], fotosIds = [];
+  if (tipo !== 'resumen') {
+    var vigentes = obs.filter(esVigente);
+    if (vigentes.length > INFORME_MAX_OBS) return { error: 'El informe tendría ' + vigentes.length + ' observaciones (máximo ' + INFORME_MAX_OBS + '). Elija un sector (por ejemplo, un piso)' + (tipo === 'consolidado' ? ' o haga un informe por empresa.' : '.') };
+    var orden = {};
+    hojasOrdenadas(t.ubicaciones).forEach(function (u, i) { orden[u.id] = i; });
+    var fotosDe = {};
+    (t.fotos || []).forEach(function (f) { if (f.estado !== 'quitada' && f.archivo) (fotosDe[f.observacion] = fotosDe[f.observacion] || []).push(f); });
+    var grupos = {};
+    vigentes.forEach(function (o) { (grupos[o.ubicacion] = grupos[o.ubicacion] || []).push(o); });
+    var sevOrden = { 'Crítica': 0, 'Mayor': 1, 'Menor': 2 };
+    detalle = Object.keys(grupos).sort(function (a, b) { return ((orden[a] != null ? orden[a] : 1e6) - (orden[b] != null ? orden[b] : 1e6)) || a.localeCompare(b); }).map(function (ub) {
+      return {
+        ubicacion: textoUbicacion(ruta(ub), niv, '') || 'Sin ubicación',
+        obs: grupos[ub].sort(function (a, b) { return String(a.correlativo).localeCompare(String(b.correlativo)); }).map(function (o) {
+          var fs = (fotosDe[o.id] || []).sort(function (a, b) { return ((a.tipo === 'hallazgo' ? 0 : 1) - (b.tipo === 'hallazgo' ? 0 : 1)) || (Number(a.orden) - Number(b.orden)); }).slice(0, INFORME_MAX_FOTOS);
+          fs.forEach(function (f) { fotosIds.push(f.id); });
+          var e = (t.empresas || []).filter(function (x) { return x.id === o.empresa; })[0];
+          return {
+            correlativo: o.correlativo, partida: o.partida, severidad: o.severidad, descripcion: o.descripcion, recinto: o.recinto,
+            referencia: o.referencia, empresa: e ? e.nombre : '', plazo: o.plazo, vencida: !!(o.plazo && String(o.plazo) < op.hoy), estado: o.estado,
+            registro: (nomUsr[o.creado_por] || o.creado_por || '') + (o.capturada_en ? ' · ' + fechaCl(String(o.capturada_en).slice(0, 10)) : ''),
+            fotos: fs.map(function (f) { return f.id; }), sev: sevOrden[o.severidad] != null ? sevOrden[o.severidad] : 3
+          };
+        })
+      };
+    });
+    if (tipo === 'visita') {
+      (t.revisiones || []).forEach(function (r) {
+        if (r.recepcion === vis.id && r.estado === 'revisada' && !grupos[r.ubicacion] && (!op.grupo || dentroDeNodo(r.ubicacion, op.grupo, porId))) sinObs.push({ id: r.ubicacion, t: textoUbicacion(ruta(r.ubicacion), niv, ''), o: orden[r.ubicacion] != null ? orden[r.ubicacion] : 1e6 });
+      });
+      sinObs = sinObs.sort(function (a, b) { return a.o - b.o; }).map(function (x) { return x.t; });
+    }
+  }
+  var titulo = TIPOS_INFORME[tipo] + (tipo === 'visita' ? ' · Visita ' + vis.n_visita + ' ' + tipoCorto(vis.tipo) : tipo === 'empresa' ? ' · ' + emp.nombre : '');
+  return {
+    tipo: tipo, titulo: titulo, tituloCorto: TIPOS_INFORME[tipo], correlativo: op.correlativo || '', emitido: op.emitido || '', emisor: op.emisor || '',
+    proyecto: { codigo: pr.codigo, nombre: pr.nombre, mandante: pr.mandante, contratista: pr.contratista, direccion: [pr.direccion, pr.comuna].filter(Boolean).join(', ') },
+    alcance: alcance, tablero: tablero, detalle: detalle, sinObs: sinObs, fotos: fotosIds,
+    resumen: { obs: detalle ? detalle.reduce(function (n, g) { return n + g.obs.length; }, 0) : tablero.n.vigentes, unidades: detalle ? detalle.length : tablero.n.unidades, fotos: fotosIds.length }
+  };
+}
+
+/** Nombre de archivo del informe (sin caracteres que Drive o los teléfonos cambien). */
+function nombreInforme(inf) {
+  var s = inf.correlativo + ' ' + inf.titulo.replace(/^Informe (de |por )?/, '').replace(/ · /g, ' ') + ' ' + (inf.emitido || '').slice(0, 10);
+  return s.replace(/[^\wÁÉÍÓÚÑáéíóúñü .-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 120) + '.pdf';
+}
+
+/*
+ * HTML del informe, pensado para convertirse a PDF en Apps Script: solo tablas y estilos simples
+ * (el conversor de Google no entiende flex ni grid). fotos: { id: base64 } · logo: dirección o data URI.
+ */
+function htmlInforme(inf, fotos, logo) {
+  var e = escHtml, T = inf.tablero, C = { tinta: '#1E1E1F', gris: '#55565A', linea: '#DADAD7', suave: '#F3F3F1', pet: '#216F79', pista: '#E4E4E1', 'Crítica': '#B42318', 'Mayor': '#A15C07', 'Menor': '#475467' };
+  var h = [];
+  var css = '@page{size:A4;margin:14mm 13mm 14mm 13mm}' +
+    'body{font-family:Arial,Helvetica,sans-serif;font-size:9.5pt;color:' + C.tinta + ';margin:0}' +
+    'table{border-collapse:collapse;width:100%}td,th{vertical-align:top}' +
+    '.cab td{vertical-align:middle}.cab .der{text-align:right}.tit{font-size:15pt;font-weight:bold;letter-spacing:.5pt;color:' + C.tinta + '}' +
+    '.sub{font-size:10.5pt;color:' + C.pet + ';font-weight:bold;margin-top:2pt}.num{font-size:9pt;color:' + C.gris + ';margin-top:3pt}' +
+    '.raya{height:3pt;background:' + C.pet + ';margin:8pt 0 10pt 0}' +
+    '.datos td{padding:3pt 6pt;border-bottom:1px solid ' + C.linea + ';font-size:9pt}.datos .k{width:28%;color:' + C.gris + '}' +
+    'h2{font-size:10.5pt;text-transform:uppercase;letter-spacing:.6pt;color:' + C.pet + ';margin:14pt 0 5pt 0;padding-bottom:2pt;border-bottom:1px solid ' + C.linea + '}' +
+    '.kpi td{border:1px solid ' + C.linea + ';text-align:center;padding:6pt 3pt;width:16.6%}.kpi b{display:block;font-size:16pt}.kpi span{font-size:7.5pt;color:' + C.gris + '}' +
+    '.bar td{padding:2pt 4pt;font-size:8.5pt;vertical-align:middle}.bar .et{width:34%}.bar .val{width:12%;text-align:right;white-space:nowrap}' +
+    '.pista{background:' + C.pista + ';height:7pt}.lleno{height:7pt}' +
+    '.av th{font-size:8pt;color:' + C.gris + ';text-align:center;padding:3pt;border-bottom:1px solid ' + C.linea + '}.av th.iz{text-align:left}' +
+    '.av td{font-size:8.5pt;padding:3pt;border-bottom:1px solid ' + C.linea + ';text-align:center}.av td.iz{text-align:left}' +
+    '.emp th{font-size:8pt;color:' + C.gris + ';text-align:right;padding:3pt;border-bottom:1px solid ' + C.linea + '}.emp th.iz{text-align:left}' +
+    '.emp td{font-size:8.5pt;padding:3pt;border-bottom:1px solid ' + C.linea + ';text-align:right}.emp td.iz{text-align:left}' +
+    '.salto{page-break-before:always}' +
+    'h3{font-size:10pt;margin:12pt 0 4pt 0;padding:4pt 6pt;background:' + C.suave + ';border-left:3pt solid ' + C.pet + '}' +
+    '.obs{border:1px solid ' + C.linea + ';margin:0 0 6pt 0;page-break-inside:avoid}.obs td{padding:4pt 6pt}' +
+    '.obs .c1{font-weight:bold;font-size:9.5pt}.sev{font-weight:bold;font-size:8pt;text-transform:uppercase}' +
+    '.obs .desc{font-size:10pt}.obs .meta{font-size:8pt;color:' + C.gris + '}.fotos td{padding:3pt;width:50%;text-align:center}' +
+    '.fotos img{width:250px;border:1px solid ' + C.linea + '}' +
+    '.pie{margin-top:16pt;padding-top:5pt;border-top:1px solid ' + C.linea + ';font-size:7.5pt;color:' + C.gris + '}' +
+    '.nota{font-size:8pt;color:' + C.gris + ';margin:3pt 0}';
+  h.push('<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + e(inf.correlativo + ' ' + inf.titulo) + '</title><style>' + css + '</style></head><body>');
+  h.push('<table class="cab"><tr><td style="width:40%">' + (logo ? '<img src="' + logo + '" width="190" alt="GIP Gestión Integral de Proyectos">' : '<b>GIP Gestión Integral de Proyectos</b>') + '</td>' +
+    '<td class="der"><div class="tit">INFORME DE OBSERVACIONES</div><div class="sub">' + e(inf.tituloCorto) + '</div>' +
+    '<div class="num">' + e(inf.correlativo) + (inf.emitido ? ' · ' + e(fechaCl(inf.emitido.slice(0, 10))) : '') + '</div></td></tr></table><div class="raya"></div>');
+  var P = inf.proyecto, filasDatos = [['Proyecto', P.codigo + ' · ' + P.nombre]];
+  if (P.mandante) filasDatos.push(['Mandante', P.mandante]);
+  if (P.contratista) filasDatos.push(['Contratista', P.contratista]);
+  if (P.direccion) filasDatos.push(['Dirección', P.direccion]);
+  filasDatos = filasDatos.concat(inf.alcance);
+  h.push('<table class="datos">' + filasDatos.map(function (r) { return '<tr><td class="k">' + e(r[0]) + '</td><td>' + e(r[1]) + '</td></tr>'; }).join('') + '</table>');
+
+  /* ---- dashboard ---- */
+  var kp = [['Vigentes', T.n.vigentes], ['Críticas', T.n.criticas], ['Mayores', T.n.mayores], ['Menores', T.n.menores], ['Plazo vencido', T.n.vencidas], ['Unidades con obs.', T.n.unidades]];
+  h.push('<h2>Resumen</h2><table class="kpi"><tr>' + kp.map(function (k, i) {
+    var col = i === 1 && k[1] ? C['Crítica'] : i === 4 && k[1] ? C['Crítica'] : C.tinta;
+    return '<td><b style="color:' + col + '">' + k[1] + '</b><span>' + e(k[0]) + '</span></td>';
+  }).join('') + '</tr></table>');
+  h.push('<p class="nota">Vigentes = observaciones no anuladas ni cerradas' + (T.n.anuladas ? ' · ' + T.n.anuladas + ' anulada' + (T.n.anuladas === 1 ? '' : 's') + ' no se cuentan' : '') + '. Plazo vencido = vigentes con plazo anterior a la fecha de corte.</p>');
+  var barras = function (lst, max, color, extra) {
+    return '<table class="bar">' + lst.map(function (x) {
+      var w = max ? Math.max(x.n ? 1.5 : 0, Math.round(x.n * 1000 / max) / 10) : 0, c = typeof color === 'function' ? color(x) : color;
+      return '<tr><td class="et">' + e(x.nombre) + '</td><td><table><tr><td class="pista">' + (w ? '<table style="width:' + w + '%"><tr><td class="lleno" style="background:' + c + '"></td></tr></table>' : '') + '</td></tr></table></td>' +
+        '<td class="val">' + x.n + (extra ? extra(x) : '') + '</td></tr>';
+    }).join('') + '</table>';
+  };
+  var maxSev = Math.max.apply(null, T.severidad.map(function (x) { return x.n; }).concat([1]));
+  h.push('<h2>Severidad</h2>' + barras(T.severidad, maxSev, function (x) { return C[x.nombre] || C.gris; }));
+  if (T.avance.tipos.length) {
+    h.push('<h2>Avance de revisión de unidades</h2><p class="nota">' + T.avance.total + ' unidades' + (T.avance.tipologias.length ? ' (' + e(T.avance.tipologias.join(', ')) + ')' : '') + '. Una unidad cuenta como revisada en un tipo de visita si tiene observaciones en esa visita o se marcó «Revisada».</p>');
+    h.push(barras(T.avance.tipos.map(function (x) { return { nombre: x.tipo, n: x.r.pc, r: x.r }; }), 100, C.pet, function (x) { return '% <span style="color:' + C.gris + ';font-size:7.5pt">' + x.r.revisadas + '/' + x.r.total + '</span>'; }));
+    if (T.avance.grupos.length > 1) {
+      h.push('<table class="av" style="margin-top:6pt"><tr><th class="iz">Sector</th><th>Unid.</th>' + T.avance.tipos.map(function (x) { return '<th>' + e(x.corto) + '</th>'; }).join('') + '</tr>' +
+        T.avance.grupos.map(function (g) { return '<tr><td class="iz">' + e(g.nombre) + '</td><td>' + g.total + '</td>' + g.porTipo.map(function (r) { return '<td' + (r.pc === 100 ? ' style="font-weight:bold;color:' + C.pet + '"' : '') + '>' + r.pc + '%<span style="color:' + C.gris + ';font-size:7pt"> ' + r.revisadas + '/' + r.total + '</span></td>'; }).join('') + '</tr>'; }).join('') + '</table>');
+    }
+  }
+  if (T.partidas.length) {
+    var maxP = T.partidas.reduce(function (m, x) { return Math.max(m, x.n); }, 1);
+    h.push('<h2>Observaciones por partida</h2>' + barras(T.partidas, maxP, C.pet, function (x) { return x.criticas ? ' <span style="color:' + C['Crítica'] + '">(' + x.criticas + ' crít.)</span>' : ''; }));
+  }
+  if (T.empresas.length && inf.tipo !== 'empresa') {
+    h.push('<h2>Empresas responsables</h2><table class="emp"><tr><th class="iz">Empresa</th><th>Vigentes</th><th>Críticas</th><th>Plazo vencido</th></tr>' +
+      T.empresas.map(function (x) { return '<tr><td class="iz">' + e(x.nombre) + '</td><td>' + x.n + '</td><td>' + (x.criticas || '—') + '</td><td>' + (x.vencidas || '—') + '</td></tr>'; }).join('') + '</table>');
+  }
+  if (T.evolucion.length) {
+    var maxE = T.evolucion.reduce(function (m, x) { return Math.max(m, x.n); }, 1);
+    h.push('<h2>Evolución por visita</h2><p class="nota">Observaciones nuevas vigentes registradas en cada visita.</p>' +
+      barras(T.evolucion.map(function (x) { return { nombre: x.titulo + ' · ' + fechaCl(x.fecha), n: x.n, criticas: x.criticas }; }), maxE, C.pet, function (x) { return x.criticas ? ' <span style="color:' + C['Crítica'] + '">(' + x.criticas + ' crít.)</span>' : ''; }));
+  }
+
+  /* ---- detalle ---- */
+  if (inf.detalle) {
+    h.push('<div class="salto"></div><h2>Detalle de observaciones</h2>');
+    if (!inf.detalle.length) h.push('<p>No hay observaciones vigentes en este alcance.</p>');
+    inf.detalle.forEach(function (g) {
+      h.push('<h3>' + e(g.ubicacion) + '</h3>');
+      g.obs.forEach(function (o) {
+        var meta = [o.recinto ? 'Recinto: ' + o.recinto : '', o.referencia ? 'Referencia: ' + o.referencia : '', 'Responsable: ' + (o.empresa || 'sin asignar'),
+          'Plazo: ' + (o.plazo ? fechaCl(o.plazo) + (o.vencida ? ' (vencido)' : '') : '—'), 'Estado: ' + o.estado, 'Registró: ' + o.registro].filter(Boolean);
+        var fs = o.fotos.filter(function (id) { return fotos && fotos[id]; });
+        h.push('<table class="obs"><tr><td class="c1">' + e(o.correlativo) + ' · ' + e(o.partida) + '</td><td style="text-align:right;width:22%"><span class="sev" style="color:' + (C[o.severidad] || C.gris) + '">' + e(o.severidad) + '</span></td></tr>' +
+          '<tr><td colspan="2" class="desc">' + e(o.descripcion) + '</td></tr>' +
+          '<tr><td colspan="2" class="meta">' + meta.map(e).join(' &nbsp;·&nbsp; ') + '</td></tr>' +
+          (fs.length ? '<tr><td colspan="2"><table class="fotos"><tr>' + fs.map(function (id) { return '<td><img src="data:image/' + (String(fotos[id]).slice(0, 5) === 'iVBOR' ? 'png' : 'jpeg') + ';base64,' + fotos[id] + '" width="250" alt="Foto"></td>'; }).join('') + (fs.length === 1 ? '<td></td>' : '') + '</tr></table></td></tr>' : '') +
+          '</table>');
+      });
+    });
+    if (inf.sinObs && inf.sinObs.length) h.push('<h2>Unidades revisadas sin observaciones</h2><p>' + inf.sinObs.map(e).join(' · ') + '</p>');
+  }
+  h.push('<div class="pie">' + e(inf.correlativo) + ' · ' + e(inf.titulo) + ' · Emitido ' + e(fechaCl((inf.emitido || '').slice(0, 10))) + (inf.emitido && inf.emitido.length > 15 ? ' ' + e(inf.emitido.slice(11, 16)) : '') + (inf.emisor ? ' por ' + e(inf.emisor) : '') +
+    '<br>Generado con GIP · ITO Recepciones. GIP Gestión Integral de Proyectos · gipchile.com</div>');
+  h.push('</body></html>');
+  return h.join('');
+}
