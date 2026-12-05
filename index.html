@@ -298,6 +298,28 @@ textarea.desc{min-height:72px;font:16px/1.4 var(--f-body)}
 .marc-barra .ico{width:20px;height:20px}
 .dialogo .inp{margin-bottom:16px}
 .galeria-obs.una{grid-template-columns:1fr}
+.kpis6{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (min-width:620px){.kpis6{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.kpi span{font-size:12.5px;color:var(--muted)}
+.barras{padding:8px 14px 10px}
+.brow{display:grid;grid-template-columns:minmax(0,42%) 1fr auto;gap:10px;align-items:center;min-height:32px;font-size:14px}
+.brow .et{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.brow .pista{height:8px;background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--line);border-radius:0 4px 4px 0;overflow:hidden}
+.brow .lleno{display:block;height:100%;border-radius:0 4px 4px 0;background:var(--primary)}
+.brow .lleno.sev-critica{background:var(--sev-critica)}.brow .lleno.sev-mayor{background:var(--sev-mayor)}.brow .lleno.sev-menor{background:var(--sev-menor)}
+.brow .val{font-weight:700;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.brow .val small{font-weight:500;color:var(--muted);margin-left:4px}
+.brow .val em{font-style:normal;font-weight:600;color:var(--sev-critica);margin-left:4px;font-size:12.5px}
+.tablero .nota-c{font-size:13px;color:var(--muted);padding:10px 14px 0;margin:0}
+.lista li.inf{display:flex;align-items:center}
+.lista li.inf .fila{flex:1;min-width:0}
+.lista li.inf .iconbtn{margin-right:6px;color:var(--muted)}
+.girando{width:36px;height:36px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--primary);animation:giro 1s linear infinite;margin:14px auto 4px}
+@keyframes giro{to{transform:rotate(360deg)}}
+.vista-inf{position:fixed;inset:0;z-index:70;background:var(--bg);display:flex;flex-direction:column}
+.vista-inf .btns{padding:10px 12px;border-bottom:1px solid var(--line);background:var(--surface)}
+.vista-inf iframe{flex:1;border:0;width:100%;background:#fff}
+select.inp{appearance:auto}
 .foto-btn{display:block;padding:0;border:0;background:transparent;width:100%}
 .visor{position:fixed;inset:0;z-index:65;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center}
 .visor img{max-width:100%;max-height:100%;object-fit:contain}
@@ -417,7 +439,10 @@ const ICO = {
   lapiz: '<path d="M4 20l4.5-1L19 8.5 15.5 5 5 15.5 4 20zM13.5 7l3.5 3.5"/>',
   circulo: '<ellipse cx="12" cy="12" rx="8.5" ry="7"/>',
   deshacer: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
-  enviar: '<path d="M21 3L10 14M21 3l-7 18-4-7-7-4 18-7z"/>'
+  enviar: '<path d="M21 3L10 14M21 3l-7 18-4-7-7-4 18-7z"/>',
+  grafico: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  doc: '<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8l-5-5zM14 3v5h5M9 13h6M9 17h6"/>',
+  descargar: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'
 };
 function ico(n) { return '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">' + ICO[n] + '</svg>'; }
 
@@ -503,7 +528,8 @@ const ui = {
   pila: [{ p: 'proyectos' }], form: null, toast: null, confirm: null, guardando: false, guardadoAt: 0,
   ingreso: {}, buscar: '', verCerrados: false, sinSenal: false, catTab: null, catPartida: '', catEdit: null,
   uFiltro: 'activo', sesionesDe: null, respaldos: null, preview: null, verInactivas: false, verQuitados: false,
-  cap: null, sel: null, ctlGrupo: '', ctlTip: null, salirCap: false, verVisitas: false, verFoto: null
+  cap: null, sel: null, ctlGrupo: '', ctlTip: null, salirCap: false, verVisitas: false, verFoto: null,
+  repTipo: '', generando: null, bajando: null, vistaInf: null
 };
 function ruta() { return ui.pila[ui.pila.length - 1]; }
 function yo() { return S.sesion && S.sesion.yo || {}; }
@@ -1374,6 +1400,9 @@ function extras() {
     const u = urlFoto(ui.verFoto, 'i') || urlFoto(ui.verFoto, 'm');
     h += '<div class="visor" data-act="cerrar-foto" role="dialog" aria-label="Foto ampliada">' + (u ? '<img src="' + esc(u) + '" alt="Foto ampliada">' : '') + '<button class="iconbtn" data-act="cerrar-foto" aria-label="Cerrar">' + ico('x') + '</button></div>';
   }
+  if (ui.generando) h += '<div class="velo"><div class="dialogo" role="alertdialog" aria-live="polite"><h2>Generando el informe</h2><div class="girando"></div><p class="muted">Se reúnen las observaciones y sus fotos, y Google arma el PDF. Puede tardar hasta 2 minutos; no cierre la app.</p></div></div>';
+  if (ui.vistaInf) h += '<div class="vista-inf" role="dialog" aria-label="Informe"><div class="btns"><button class="btn" data-act="inf-cerrar">' + ico('x') + 'Cerrar</button><button class="btn pri" data-act="inf-imprimir">' + ico('descargar') + 'Imprimir o guardar PDF</button></div>' +
+    '<iframe id="inf-marco" title="Informe" srcdoc="' + esc(ui.vistaInf.html) + '"></iframe></div>';
   if (ui.toast) h += '<div class="toast' + (ui.toast.err ? ' err' : '') + '" role="status">' + esc(ui.toast.msg) + '</div>';
   if (ui.confirm) {
     const c = ui.confirm;
@@ -1485,7 +1514,10 @@ VISTAS.proyecto = function (r) {
   if (!vs.length) h += '<div style="margin-top:10px">' + vacio(puedeCapturar(o.id) ? 'Aún no hay visitas. Cree la primera con «Nueva visita».' : 'Aún no hay visitas en este proyecto.') + '</div>';
   else h += '<div class="card" style="margin-top:10px"><ul class="lista">' + vs.slice(0, nVer).map(filaVisita).join('') + '</ul></div>' +
     (vs.length > 6 ? '<button class="btn block" style="margin-top:8px" data-act="ver-visitas">' + (ui.verVisitas ? 'Ver menos' : 'Ver las ' + vs.length + ' visitas') + '</button>' : '');
-  if (ubs.length) h += '<div class="card" style="margin-top:10px"><ul class="lista">' + fila('ir', 'data-p="control" data-id="' + esc(o.id) + '"', 'planilla', 'Control de unidades', 'Unidades revisadas por tipo de visita (R0, R1, Rf…), por piso') + '</ul></div>';
+  const nInf = filas('Informes').filter(function (x) { return x.proyecto === o.id; }).length;
+  h += '<div class="card" style="margin-top:10px"><ul class="lista">' +
+    fila('ir', 'data-p="reportes" data-id="' + esc(o.id) + '"', 'grafico', 'Reportes e informes PDF', 'Dashboard del proyecto' + (nInf ? ' · ' + plural(nInf, 'informe', 'informes') : ' · generar y descargar informes')) +
+    (ubs.length ? fila('ir', 'data-p="control" data-id="' + esc(o.id) + '"', 'planilla', 'Control de unidades', 'Unidades revisadas por tipo de visita (R0, R1, Rf…), por piso') : '') + '</ul></div>';
   h += '<h2 class="sec">Datos del proyecto</h2><div class="card pad"><dl class="datos">' +
     '<dt>Tipo</dt><dd>' + esc(o.tipo) + '</dd><dt>Mandante</dt><dd>' + esc(o.mandante || '—') + '</dd><dt>Contratista</dt><dd>' + esc(o.contratista || '—') + '</dd>' +
     '<dt>Dirección</dt><dd>' + esc([o.direccion, o.comuna].filter(Boolean).join(', ') || '—') + '</dd>' +
@@ -2206,6 +2238,169 @@ VISTAS.control = function (r) {
   return barra('Control de unidades', o.codigo + ' · ' + o.nombre) + '<main class="wrap sin-nav">' + h + '</main>';
 };
 
+/* ---------- reportes: dashboard e informes PDF ---------- */
+
+/** Tablas del proyecto en el teléfono, con la misma forma que usa el servidor para el informe. */
+function tablasDe(pid) {
+  const de = function (n) { return filas(n).filter(function (x) { return x.proyecto === pid; }); };
+  return {
+    proyecto: proyecto(pid), ubicaciones: de('Ubicaciones'), visitas: de('Recepciones'), obs: de('Observaciones'), fotos: de('Fotos'),
+    revisiones: de('Revisiones'), empresas: de('Empresas'), catalogos: filas('Catalogos').filter(function (c) { return c.ambito === pid; }),
+    usuarios: filas('Usuarios'), hoy: hoy()
+  };
+}
+function puedeGenerar(pid) { const r = rolEn(pid); return r === 'admin' || r === 'ito'; }
+function detalleInf(x) { try { return JSON.parse(x.detalle || '{}') || {}; } catch (e) { return {}; } }
+/** Barras horizontales (una sola serie: el título de la sección la nombra). */
+function barrasHtml(lst, max, cls, extra) {
+  return '<div class="barras">' + lst.map(function (x) {
+    const pc = max ? Math.max(x.n ? 2 : 0, Math.round(x.n * 100 / max)) : 0;
+    return '<div class="brow" title="' + esc(x.nombre + ': ' + (x.tt || x.n)) + '"><span class="et">' + esc(x.nombre) + '</span>' +
+      '<span class="pista"><i class="lleno ' + (typeof cls === 'function' ? cls(x) : (cls || '')) + '" style="width:' + pc + '%"></i></span>' +
+      '<span class="val">' + x.n + (extra ? extra(x) : '') + '</span></div>';
+  }).join('') + '</div>';
+}
+function critTxt(x) { return x.criticas ? '<em>' + x.criticas + ' crít.</em>' : ''; }
+
+VISTAS.reportes = function (r) {
+  const o = proyecto(r.id);
+  if (!o || !rolEn(o.id)) return barra('Reportes') + '<main class="wrap">' + vacio('No disponible.') + '</main>';
+  const t = tablasDe(o.id), tipos = tiposControl(o.id);
+  if (ui.repTipo && tipos.indexOf(ui.repTipo) < 0) ui.repTipo = '';
+  const T = resumenTablero(t, { tipo: ui.repTipo });
+  let h = '';
+  if (tipos.length > 1) {
+    h += '<div class="chips scroll" style="margin-bottom:12px"><button class="chip chico' + (!ui.repTipo ? ' on' : '') + '" data-act="rep-tipo" data-v="">Todas las visitas</button>' +
+      tipos.map(function (x) { return '<button class="chip chico' + (ui.repTipo === x ? ' on' : '') + '" data-act="rep-tipo" data-v="' + esc(x) + '">' + esc(tipoCorto(x)) + '</button>'; }).join('') + '</div>';
+  }
+  const kp = [[T.n.vigentes, 'Vigentes', ''], [T.n.criticas, 'Críticas', T.n.criticas ? 'crit' : ''], [T.n.mayores, 'Mayores', ''], [T.n.menores, 'Menores', ''], [T.n.vencidas, 'Plazo vencido', T.n.vencidas ? 'crit' : ''], [T.n.unidades, 'Unidades con obs.', '']];
+  h += '<div class="kpis kpis6">' + kp.map(function (k) { return '<div class="kpi ' + k[2] + '"><b>' + k[0] + '</b><span>' + k[1] + '</span></div>'; }).join('') + '</div>';
+  h += '<p class="muted small">Vigentes = no anuladas ni cerradas' + (T.n.anuladas ? ' (' + plural(T.n.anuladas, 'anulada', 'anuladas') + ' no se cuentan)' : '') + '. Plazo vencido = vigentes con plazo anterior a hoy.</p>';
+  if (!T.n.vigentes && !T.evolucion.length) h += vacio('Aún no hay observaciones. Cuando se registren visitas, aquí se verán las cifras del proyecto.');
+  else {
+    const maxS = Math.max.apply(null, T.severidad.map(function (x) { return x.n; }).concat([1]));
+    h += '<h2 class="sec">Severidad</h2><div class="card">' + barrasHtml(T.severidad, maxS, function (x) { return 'sev-' + norm(x.nombre).replace(/[^a-z]/g, ''); }) + '</div>';
+    if (T.avance.tipos.length) {
+      h += '<h2 class="sec">Avance de unidades</h2><div class="card"><p class="nota-c">' + plural(T.avance.total, 'unidad', 'unidades') + (T.avance.tipologias.length ? ' (' + esc(T.avance.tipologias.join(', ')) + ')' : '') + ' revisadas por tipo de visita.</p>' +
+        barrasHtml(T.avance.tipos.map(function (x) { return { nombre: x.tipo, n: x.r.pc, r: x.r, tt: x.r.pc + '% · ' + x.r.revisadas + ' de ' + x.r.total }; }), 100, '', function (x) { return '%<small>' + x.r.revisadas + '/' + x.r.total + '</small>'; });
+      if (T.avance.grupos.length > 1) {
+        h += '<div class="tabla-c"><table class="tabla"><thead><tr><th>Sector</th><th>Unid.</th>' + T.avance.tipos.map(function (x) { return '<th>' + esc(x.corto) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+          T.avance.grupos.map(function (g) {
+            return '<tr><td>' + esc(g.nombre) + '</td><td>' + g.total + '</td>' + g.porTipo.map(function (x) { return '<td><b class="' + (x.pc === 100 ? 'okc' : x.pc ? 'medio' : 'cero') + '">' + x.pc + '%</b><small>' + x.revisadas + '/' + x.total + '</small></td>'; }).join('') + '</tr>';
+          }).join('') + '</tbody></table></div>';
+      }
+      h += '</div>';
+    }
+    if (T.partidas.length) h += '<h2 class="sec">Por partida</h2><div class="card">' + barrasHtml(T.partidas, T.partidas.reduce(function (m, x) { return Math.max(m, x.n); }, 1), '', critTxt) + '</div>';
+    if (T.empresas.length) {
+      h += '<h2 class="sec">Empresas responsables</h2><div class="card tabla-c"><table class="tabla"><thead><tr><th>Empresa</th><th>Vigentes</th><th>Críticas</th><th>Vencidas</th></tr></thead><tbody>' +
+        T.empresas.map(function (x) { return '<tr><td style="white-space:normal">' + esc(x.nombre) + '</td><td>' + x.n + '</td><td' + (x.criticas ? ' style="color:var(--sev-critica);font-weight:700"' : '') + '>' + (x.criticas || '—') + '</td><td>' + (x.vencidas || '—') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    }
+    if (T.evolucion.length) h += '<h2 class="sec">Evolución por visita</h2><div class="card"><p class="nota-c">Observaciones nuevas vigentes en cada visita.</p>' +
+      barrasHtml(T.evolucion.map(function (x) { return { nombre: x.titulo + ' · ' + fechaDia(x.fecha).slice(0, 5), n: x.n, criticas: x.criticas }; }), T.evolucion.reduce(function (m, x) { return Math.max(m, x.n); }, 1), '', critTxt) + '</div>';
+  }
+  /* Informes PDF */
+  const infs = filas('Informes').filter(function (x) { return x.proyecto === o.id; }).sort(function (a, b) { return String(b.correlativo).localeCompare(String(a.correlativo)); });
+  h += '<h2 class="sec">Informes PDF</h2>';
+  if (puedeGenerar(o.id)) h += '<button class="btn pri block grande" data-act="ir" data-p="informe-nuevo" data-id="' + esc(o.id) + '">' + ico('doc') + 'Generar informe PDF</button>';
+  if (!infs.length) h += '<div style="margin-top:10px">' + vacio('Aún no hay informes. Cada informe queda guardado en Drive › Informes › ' + esc(o.codigo) + ' y se puede volver a descargar aquí.') + '</div>';
+  else h += '<div class="card" style="margin-top:10px"><ul class="lista">' + infs.map(function (x) {
+    const d = detalleInf(x), lista = x.estado === 'lista';
+    const sub = [fechaHora(x.creado_en), d.obs != null && x.alcance !== 'resumen' ? plural(d.obs, 'observación', 'observaciones') : '', d.bytes ? Math.max(1, Math.round(d.bytes / 1024)) + ' KB' : '', nombreDe(x.creado_por)].filter(Boolean).join(' · ');
+    return '<li class="inf"><button class="fila" data-act="inf-descargar" data-v="' + esc(x.id) + '"' + (lista ? '' : ' disabled') + '>' + ico('doc') +
+      '<span class="tx"><b>' + esc(x.correlativo + ' · ' + (d.titulo || TIPOS_INFORME[x.alcance] || 'Informe').replace(/^Informe (de |por )?/, '')) + '</b><span>' + esc(sub) + '</span></span>' +
+      '<span class="der">' + (lista ? (ui.bajando === x.id ? 'Bajando…' : ico('descargar')) : '<span class="pill warn">Generando</span>') + '</span></button>' +
+      (administra(o.id) ? '<button class="iconbtn" data-act="inf-borrar" data-v="' + esc(x.id) + '" aria-label="Borrar ' + esc(x.correlativo) + '">' + ico('x') + '</button>' : '') + '</li>';
+  }).join('') + '</ul></div>';
+  return barra('Reportes', o.codigo + ' · ' + o.nombre) + '<main class="wrap sin-nav tablero">' + h + '</main>';
+};
+
+const DESC_INFORME = {
+  visita: 'Las observaciones de una visita (R0, R1, Rf…) con sus fotos, agrupadas por unidad, y las unidades revisadas sin observaciones.',
+  consolidado: 'Todas las observaciones vigentes del proyecto, con sus fotos.',
+  empresa: 'Solo las observaciones vigentes de un contratista, para enviárselas.',
+  resumen: 'Solo el dashboard: cifras y gráficos en una o dos páginas.'
+};
+function gruposDe(pid) {
+  const vistos = {}, out = [];
+  hojasDe(pid).forEach(function (u) { if (u.padre && !vistos[u.padre]) { vistos[u.padre] = 1; const n = D.Ubicaciones.get(u.padre); if (n) out.push(n); } });
+  return out;
+}
+VISTAS['informe-nuevo'] = function (r) {
+  const o = proyecto(r.id);
+  if (!o || !puedeGenerar(o.id)) return barra('Generar informe') + '<main class="wrap">' + vacio('Su perfil no permite generar informes en este proyecto.') + '</main>';
+  const vis = visitasDe(o.id).filter(function (v) { return v.n_visita; }).sort(function (a, b) { return b.n_visita - a.n_visita; });
+  const emps = empresasDe(o.id), grupos = gruposDe(o.id);
+  if (!ui.form) ui.form = { id: uuid(), tipo: vis.length ? 'visita' : 'consolidado', recepcion: vis[0] ? vis[0].id : '', empresa: emps[0] ? emps[0].id : 'sin', grupo: '' };
+  const f = ui.form;
+  let h = '<div class="campo"><span>Tipo de informe</span>' + Object.keys(TIPOS_INFORME).map(function (k) {
+    return opcion(f.tipo === k, 'f-set', 'tipo', k, TIPOS_INFORME[k], esc(DESC_INFORME[k]), false, k === 'visita' && !vis.length);
+  }).join('') + '</div>';
+  const sel = function (label, k, opciones) {
+    return '<label class="campo" for="f-' + k + '"><span>' + esc(label) + '</span><select id="f-' + k + '" class="inp" data-f="' + k + '">' +
+      opciones.map(function (x) { return '<option value="' + esc(x[0]) + '"' + (String(f[k]) === String(x[0]) ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select></label>';
+  };
+  if (f.tipo === 'visita') h += sel('Visita', 'recepcion', vis.map(function (v) { return [v.id, tituloVisita(v) + ' · ' + fechaDia(v.fecha) + (v.estado === 'abierta' ? ' (abierta)' : '')]; }));
+  if (f.tipo === 'empresa') h += sel('Empresa responsable', 'empresa', emps.map(function (e) { return [e.id, e.nombre]; }).concat([['sin', 'Sin responsable asignado']]));
+  if (grupos.length > 1) h += sel('Sector (opcional)', 'grupo', [['', 'Todo el proyecto']].concat(grupos.map(function (g) { return [g.id, textoUbic(g, '')]; })));
+  /* Vista previa con los datos del teléfono: el servidor usa los mismos cálculos. */
+  const prev = armarInforme(tablasDe(o.id), { tipo: f.tipo, recepcion: f.recepcion, empresa: f.empresa, grupo: f.grupo, hoy: hoy() });
+  if (prev.error) h += '<div class="aviso err" style="margin:6px 0 12px">' + esc(prev.error) + '</div>';
+  else h += '<div class="aviso info" style="margin:6px 0 12px"><div>' + (f.tipo === 'resumen' ? 'Incluye las cifras de ' + plural(prev.tablero.n.vigentes, 'observación vigente', 'observaciones vigentes') + '.' :
+    'Incluye ' + plural(prev.resumen.obs, 'observación', 'observaciones') + ' de ' + plural(prev.resumen.unidades, 'unidad', 'unidades') + (prev.resumen.fotos ? ', con ' + plural(prev.resumen.fotos, 'foto', 'fotos') : '') + '.') + '</div></div>';
+  if (enCola()) h += '<div class="aviso" style="margin-bottom:12px">Este teléfono tiene ' + plural(enCola(), 'registro', 'registros') + ' por enviar: el informe solo incluye lo que ya llegó al servidor.</div>';
+  h += '<p class="muted small">Se arma en el servidor con su número (INF-' + esc(o.codigo) + '-…) y queda guardado en Drive › Informes › ' + esc(o.codigo) + '. Puede tardar hasta 2 minutos. Necesita señal.</p>';
+  h += '<div class="pie"><button class="btn pri block" data-act="inf-generar"' + (prev.error ? ' disabled' : '') + '>' + ico('doc') + 'Generar informe</button></div>';
+  return barra('Generar informe', o.codigo + ' · ' + o.nombre) + '<main class="wrap sin-nav">' + h + '</main>';
+};
+
+async function generarInforme() {
+  const f = ui.form, pid = ruta().id;
+  if (!f || ui.generando) return;
+  ui.generando = true; render();
+  let r;
+  try {
+    r = await api('informe_generar', { informe: { id: f.id, proyecto: pid, tipo: f.tipo, recepcion: f.tipo === 'visita' ? f.recepcion : '', empresa: f.tipo === 'empresa' ? f.empresa : '', grupo: f.grupo || '' } }, 330000);
+  } catch (e) {
+    r = { ok: false, msg: 'Sin señal, o el servidor tardó demasiado. Vuelva a tocar «Generar informe»: si alcanzó a generarse, no se duplica.' };
+  }
+  ui.generando = null;
+  if (!r.ok) { toast(r.msg === 'Acción desconocida.' ? 'El servidor aún no tiene los informes. Avise al administrador general.' : (r.msg || 'No se pudo generar el informe.'), true); render(); return; }
+  await aplicarFilas(r.filas || {});
+  const inf = (r.filas && r.filas.Informes || [])[0];
+  ui.form = null;
+  if (ruta().p === 'informe-nuevo') volver();
+  render();
+  if (inf) descargarInforme(inf.id);
+}
+function blobDe(b64, tipo) { const b = atob(b64), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Blob([u], { type: tipo }); }
+async function descargarInforme(id) {
+  const x = D.Informes.get(id);
+  if (!x || ui.bajando) return;
+  ui.bajando = id; toast('Descargando ' + x.correlativo + '…');
+  let r;
+  try { r = await api('informe_descargar', { id: id }, 180000); }
+  catch (e) { r = { ok: false, msg: 'Sin señal: el PDF se descarga con conexión.' }; }
+  ui.bajando = null;
+  if (!r.ok) { toast(r.msg || 'No se pudo descargar el informe.', true); return; }
+  if (r.html) { ui.toast = null; ui.vistaInf = { html: r.html, nombre: r.nombre }; render(); return; }       // demostración: se muestra para imprimir
+  const url = URL.createObjectURL(blobDe(r.datos, 'application/pdf')), a = document.createElement('a');
+  a.href = url; a.download = r.nombre || x.correlativo + '.pdf';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 120000);
+  toast(x.correlativo + ' descargado.');
+}
+function borrarInforme(id) {
+  const x = D.Informes.get(id);
+  if (!x) return;
+  confirmar('¿Borrar ' + x.correlativo + '?', 'Se elimina el informe y su PDF en Drive, sin dejar registro. Las observaciones no cambian. No se puede deshacer.', 'Borrar', function () {
+    borrarEnServidor('informe_borrar', id, async function () {
+      D.Informes.delete(id); await idb.delMany('Informes', [id]);
+      toast(x.correlativo + ' se borró.');
+    });
+  }, true);
+}
+
 /* ---------- por enviar ---------- */
 
 VISTAS.pendientes = function () {
@@ -2352,6 +2547,8 @@ function ir(r) {
 }
 function volver() { if (ui.pila.length > 1) { try { history.back(); } catch (e) { alPopstate(); } } }
 function alPopstate() {
+  if (ui.generando) { try { history.pushState({ n: ui.pila.length }, ''); } catch (e) { /* opcional */ } return; }
+  if (ui.vistaInf) { ui.vistaInf = null; render(); return; }
   if (ui.confirm) { ui.confirm = null; render(); return; }
   if (ui.verFoto) { ui.verFoto = null; }
   if (ruta().p === 'captura' && capSucia(ui.cap) && !ui.salirCap) {
@@ -2381,6 +2578,7 @@ function onCampo(el) {
   if (k === '!confirmCampo') { if (ui.confirm && ui.confirm.campo) ui.confirm.campo.valor = el.value; return; }
   if (ui.form) ui.form[k] = el.value;
   if (k === 'correo' && ruta().p === 'participante') render();
+  if (ruta().p === 'informe-nuevo') render();
 }
 
 function act(a, el) {
@@ -2510,6 +2708,12 @@ function act(a, el) {
     case 'obs-editar': { const ox = D.Observaciones.get(v); if (ox) iniciarCaptura(ox.recepcion, v); return; }
     case 'obs-anular': anularObs(v); return;
     case 'obs-borrar': borrarObs(v); return;
+    case 'rep-tipo': ui.repTipo = v || ''; break;
+    case 'inf-generar': generarInforme(); return;
+    case 'inf-descargar': descargarInforme(v); return;
+    case 'inf-borrar': borrarInforme(v); return;
+    case 'inf-cerrar': ui.vistaInf = null; break;
+    case 'inf-imprimir': { const fr = document.getElementById('inf-marco'); try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { toast('Use el menú del navegador para imprimir.', true); } return; }
     case 'visita-borrar': borrarVisita(v); return;
     case 'ctl-grupo': ui.ctlGrupo = v; break;
     case 'ctl-tip': ui.ctlTip = v; break;
@@ -3205,6 +3409,46 @@ const Demo = (function () {
       cerrarBorradoD(vis.proyecto, u.correo, ids);
       return { ok: true, borrados: ids, observaciones: obs.length };
     } },
+    informe_generar: { fn: async function (p, u) {
+      const x = p.informe || {}, ya = buscar('Informes', x.id);
+      if (ya) return { ok: true, repetido: true, filas: { Informes: [ya] } };
+      const pr = buscar('Proyectos', x.proyecto);
+      if (!pr) fallar('El proyecto no existe.');
+      exigir(u, pr.id, ['admin', 'ito']);
+      const de = function (n) { return E.t[n].filter(function (y) { return y.proyecto === pr.id; }); };
+      const t = { proyecto: pr, ubicaciones: de('Ubicaciones'), visitas: de('Recepciones'), obs: de('Observaciones'), fotos: de('Fotos'), revisiones: de('Revisiones'), empresas: de('Empresas'),
+        catalogos: E.t.Catalogos.filter(function (c) { return c.ambito === pr.id; }), usuarios: E.t.Usuarios, hoy: hoy() };
+      const yo = usuarioD(u.correo), emitido = isoLocal();
+      const inf = armarInforme(t, { tipo: x.tipo, recepcion: x.recepcion, empresa: x.empresa, grupo: x.grupo, hoy: hoy(), emitido: emitido, emisor: yo && yo.nombre || u.correo });
+      if (inf.error) fallar(inf.error);
+      const n = (Number(pr.n_inf) || 0) + 1;
+      inf.correlativo = 'INF-' + pr.codigo + '-' + String(n).padStart(4, '0');
+      const fotos = {};
+      for (const id of inf.fotos) { const f = buscar('Fotos', id), d = f && await idb.get('kv', 'demo-archivo:' + f.archivo_informe); if (d) fotos[id] = d; }
+      await idb.put('kv', htmlInforme(inf, fotos, new URL('logo-gip.png', location.href).href), 'demo-informe:' + x.id);
+      const out = { Proyectos: put('Proyectos', [{ id: pr.id, n_inf: n }], u.correo) };
+      out.Informes = put('Informes', [{ id: x.id, correlativo: inf.correlativo, proyecto: pr.id, recepcion: x.tipo === 'visita' ? x.recepcion : '', alcance: x.tipo, empresa: x.tipo === 'empresa' ? x.empresa : '',
+        estado: 'lista', progreso: 100, pdf: 'demo', xlsx: '', enviado_a: '', enviado_en: '', detalle: JSON.stringify({ titulo: inf.titulo, grupo: x.grupo || '', obs: inf.resumen.obs, unidades: inf.resumen.unidades, fotos: inf.fotos.length }) }], u.correo);
+      reg(u.correo, 'informe generado', 'Informes', x.id, inf.correlativo);
+      return { ok: true, filas: out };
+    } },
+    informe_descargar: { fn: async function (p, u) {
+      const r = buscar('Informes', p.id);
+      if (!r) fallar('El informe no existe.');
+      exigir(u, r.proyecto, ['admin', 'ito', 'lectura']);
+      const html = await idb.get('kv', 'demo-informe:' + r.id);
+      if (!html) fallar('El informe ya no está en esta demostración.');
+      return { ok: true, nombre: r.correlativo + '.pdf', html: html };
+    } },
+    informe_borrar: { fn: async function (p, u) {
+      const r = buscar('Informes', p.id);
+      if (!r) fallar('El informe no está en el servidor.');
+      if (rol(u, r.proyecto) !== 'admin') fallar('Solo el administrador del proyecto borra informes.', { kind: 'permiso' });
+      E.t.Informes = E.t.Informes.filter(function (y) { return y.id !== r.id; });
+      await idb.delMany('kv', ['demo-informe:' + r.id]);
+      cerrarBorradoD(r.proyecto, u.correo, [r.id]);
+      return { ok: true };
+    } },
     revision_guardar: { fn: function (p, u) {
       const x = p.revision || {}, vis = buscar('Recepciones', x.recepcion);
       if (!vis) fallar('La visita aún no llega al servidor. Se reintentará.', { kind: 'espera' });
@@ -3276,7 +3520,10 @@ const Demo = (function () {
     let maxO = 0, maxV = 0;
     E.t.Observaciones.forEach(function (o) { const m = o.proyecto === pid && String(o.correlativo).match(/-(\d+)$/); if (m) maxO = Math.max(maxO, Number(m[1])); });
     E.t.Recepciones.forEach(function (v) { if (v.proyecto === pid) maxV = Math.max(maxV, Number(v.n_visita) || 0); });
+    let maxI = 0;
+    E.t.Informes.forEach(function (r) { const m = r.proyecto === pid && String(r.correlativo).match(/-(\d+)$/); if (m) maxI = Math.max(maxI, Number(m[1])); });
     const f = { id: pid };
+    if (maxI < (Number(pr.n_inf) || 0)) f.n_inf = maxI;
     if (maxO < (Number(pr.n_obs) || 0)) f.n_obs = maxO;
     if (maxV < (Number(pr.n_vis) || 0)) f.n_vis = maxV;
     if (Object.keys(f).length > 1) put('Proyectos', [f], quien);
