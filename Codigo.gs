@@ -982,10 +982,13 @@ function accObsAnular(p, u) {
   return { ok: true, filas: { Observaciones: res.map(function (r) { return salida('Observaciones', r); }) } };
 }
 
-/* ---------- borrar sin dejar registro (solo el administrador del proyecto) ---------- */
+/* ---------- borrar sin dejar registro (el administrador del proyecto, o la ITO lo suyo con la visita abierta) ---------- */
 
 /*
- * Anular deja la observación tachada, con su historia. Borrar la quita por completo (para pruebas y errores):
+ * Anular deja la observación tachada, con su historia. Borrar la quita por completo (para pruebas y errores).
+ * El administrador del proyecto borra cualquier observación o visita. La ITO residente borra sus propias observaciones
+ * mientras la visita sigue abierta, y una visita que ella creó si sigue abierta y todo lo registrado en ella es suyo.
+ *
  * se quitan sus filas (y, si es una visita, sus observaciones y unidades revisadas), las fotos van a la papelera
  * de Drive y se quitan sus líneas del Registro. Si eran los últimos números del proyecto, quedan libres otra vez.
  * Al terminar cambia la época: cada teléfono vuelve a cargar los datos y lo borrado desaparece también de él.
@@ -1009,7 +1012,7 @@ function anotarBorrados(ids) {
   MEMO._borrados = out;
   fijarProps({ BORRADOS: JSON.stringify(out) });
 }
-function yaBorrado(que) { fallar('El administrador del proyecto borró ' + que + '. Se quita de este teléfono.', { kind: 'borrado' }); }
+function yaBorrado(que) { fallar('Se borró ' + que + '. Se quita de este teléfono.', { kind: 'borrado' }); }
 
 /** Quita filas de una hoja: de abajo hacia arriba y por tramos seguidos. */
 function quitarFilas(n, nums) {
@@ -1088,7 +1091,13 @@ function accObsBorrar(p, u) {
   const id = String(p.id || '');
   const prev = buscar('Observaciones', id);
   if (!prev) { if (fueBorrado(id)) return { ok: true, ya: true }; fallar('La observación no está en el servidor.'); }
-  if (rolEn(u, prev.proyecto) !== 'admin') fallar('Solo el administrador del proyecto borra observaciones. Puede anularla.', { kind: 'permiso' });
+  const rol = rolEn(u, prev.proyecto);
+  if (rol !== 'admin') {
+    const vis = buscar('Recepciones', prev.recepcion);
+    if (rol !== 'ito' || prev.creado_por !== u.correo || !vis || vis.estado !== 'abierta') {
+      fallar('La ITO solo borra sus propias observaciones mientras la visita sigue abierta. El administrador del proyecto puede borrar siempre.', { kind: 'permiso' });
+    }
+  }
   const ids = borrarObservaciones([prev]);
   cerrarBorrado(prev.proyecto, u, ids, [prev.id]);
   return { ok: true, borrados: ids };
@@ -1099,9 +1108,15 @@ function accVisitaBorrar(p, u) {
   const id = String(p.id || '');
   const vis = buscar('Recepciones', id);
   if (!vis) { if (fueBorrado(id)) return { ok: true, ya: true }; fallar('La visita no está en el servidor.'); }
-  if (rolEn(u, vis.proyecto) !== 'admin') fallar('Solo el administrador del proyecto borra visitas.', { kind: 'permiso' });
+  const rol = rolEn(u, vis.proyecto);
   const obs = leerTabla('Observaciones').filter(function (o) { return o.recepcion === id; });
   const revs = leerTabla('Revisiones').filter(function (r) { return r.recepcion === id; });
+  if (rol !== 'admin') {
+    const ajeno = obs.concat(revs).some(function (x) { return x.creado_por !== u.correo; });
+    if (rol !== 'ito' || vis.creado_por !== u.correo || vis.estado !== 'abierta' || ajeno) {
+      fallar('La ITO solo borra una visita que ella creó, mientras sigue abierta y si todo lo registrado en ella es suyo. El administrador del proyecto puede borrar cualquier visita.', { kind: 'permiso' });
+    }
+  }
   const ids = borrarObservaciones(obs).concat(revs.map(function (r) { return r.id; }), [id]);
   quitarFilas('Revisiones', revs.map(function (r) { return r._fila; }));
   quitarFilas('Recepciones', [vis._fila]);
@@ -1179,8 +1194,8 @@ function accFotoSubir(p, u) {
   try {
     const ya2 = buscar('Fotos', id);
     if (ya2) { archivos.forEach(botar); return { ok: true, repetida: true, filas: { Fotos: [salida('Fotos', ya2)] } }; }
-    /* Mientras se creaban los archivos, el administrador pudo borrar la observación. */
-    if (!buscar('Observaciones', ob.id)) { archivos.forEach(botar); return { ok: false, kind: 'borrado', msg: 'El administrador del proyecto borró la observación de esta foto. Se quita de este teléfono.' }; }
+    /* Mientras se creaban los archivos, alguien pudo borrar la observación. */
+    if (!buscar('Observaciones', ob.id)) { archivos.forEach(botar); return { ok: false, kind: 'borrado', msg: 'Se borró la observación de esta foto. Se quita de este teléfono.' }; }
     const f = {
       id: id, proyecto: pr.id, observacion: ob.id, tipo: tipo, orden: orden,
       archivo: archivos[0].getId(), archivo_informe: archivos[1].getId(), miniatura: archivos[2].getId(),
@@ -1997,12 +2012,18 @@ function pruebas() {
     r = llamar({ action: 'sync', token: tI.token, since: 0, epoca: 'prueba' });
     ok('La ITO recibe visitas, observaciones, fotos y revisiones de su proyecto', r.ok && r.tablas.Recepciones.length === 2 && r.tablas.Observaciones.length === 3 && r.tablas.Fotos.length === 1 && r.tablas.Revisiones.length === 1, corto(r));
 
-    /* 5. Borrar sin dejar registro (solo el administrador del proyecto). */
+    /* 5. Borrar sin dejar registro (el administrador del proyecto; la ITO lo suyo con la visita abierta). */
     const O3 = leerTabla('Observaciones').filter(function (x) { return x.correlativo === 'OBS-ZZ-SALUD-0003'; })[0].id;
     const deO1 = function (x) { return x.id === O1 || x.id === F1; };
     ok('Antes de borrar, el Registro tiene la observación y su foto', leerTabla('Registro').some(function (x) { return x.id === O1; }) && leerTabla('Registro').some(function (x) { return x.id === F1; }));
+    r = llamar({ action: 'obs_borrar', token: tI.token, id: O2 });
+    ok('La ITO no borra la observación de otra persona', !r.ok && r.kind === 'permiso' && !!buscar('Observaciones', O2), corto(r));
+    r = llamar({ action: 'obs_borrar', token: tL.token, id: O1 });
+    ok('Lectura no borra observaciones', !r.ok && r.kind === 'permiso' && !!buscar('Observaciones', O1), corto(r));
+    r = llamar({ action: 'visita_guardar', token: tA.token, visita: { id: V1, estado: 'cerrada' } });
     r = llamar({ action: 'obs_borrar', token: tI.token, id: O1 });
-    ok('La ITO no borra observaciones (puede anularlas)', !r.ok && r.kind === 'permiso' && !!buscar('Observaciones', O1), corto(r));
+    ok('Con la visita cerrada la ITO ya no borra la suya', !r.ok && r.kind === 'permiso' && !!buscar('Observaciones', O1), corto(r));
+    r = llamar({ action: 'visita_guardar', token: tA.token, visita: { id: V1, estado: 'abierta' } });
     const epocaAntes = prop('EPOCA');
     r = llamar({ action: 'obs_borrar', token: tA.token, id: O1 });
     ok('El administrador del proyecto borra una observación anulada con su foto', r.ok && !buscar('Observaciones', O1) && !leerTabla('Fotos').length, corto(r));
@@ -2019,15 +2040,16 @@ function pruebas() {
     ok('Y una anulación pendiente', !r.ok && r.kind === 'borrado', corto(r));
     r = llamar({ action: 'obs_borrar', token: tA.token, id: O1 });
     ok('Borrar dos veces no da error', r.ok && r.ya === true, corto(r));
-    r = llamar({ action: 'obs_borrar', token: tA.token, id: O3 });
-    ok('Al borrar la última (0003) su número queda libre', r.ok && buscar('Proyectos', P1).n_obs === 2, corto(r));
+    r = llamar({ action: 'obs_borrar', token: tI.token, id: O3 });
+    ok('La ITO borra su propia observación con la visita abierta', r.ok && !buscar('Observaciones', O3), corto(r));
+    ok('Al borrar la última (0003) su número queda libre', buscar('Proyectos', P1).n_obs === 2);
     r = llamar({ action: 'obs_guardar', token: tI.token, obs: obsP(Utilities.getUuid()) });
     ok('La siguiente vuelve a ser la 0003', r.ok && r.filas.Observaciones[0].correlativo === 'OBS-ZZ-SALUD-0003', corto(r));
     const O5 = Utilities.getUuid(), RV2 = Utilities.getUuid();
     r = llamar({ action: 'obs_guardar', token: tA.token, obs: obsP(O5, { recepcion: V2 }) });
     r = llamar({ action: 'revision_guardar', token: tA.token, revision: { id: RV2, recepcion: V2, ubicacion: urg.id, estado: 'revisada' } });
     r = llamar({ action: 'visita_borrar', token: tI.token, id: V2 });
-    ok('La ITO no borra visitas', !r.ok && r.kind === 'permiso' && !!buscar('Recepciones', V2), corto(r));
+    ok('La ITO no borra una visita creada por otra persona', !r.ok && r.kind === 'permiso' && !!buscar('Recepciones', V2), corto(r));
     r = llamar({ action: 'visita_borrar', token: tA.token, id: V2 });
     ok('El administrador borra una visita con sus observaciones y unidades revisadas', r.ok && r.observaciones === 1 && !buscar('Recepciones', V2) && !buscar('Observaciones', O5) && !buscar('Revisiones', RV2) && !!buscar('Recepciones', V1), corto(r));
     ok('Su número de visita y el de su observación quedan libres', buscar('Proyectos', P1).n_vis === 1 && buscar('Proyectos', P1).n_obs === 3);
@@ -2038,6 +2060,24 @@ function pruebas() {
     ok('Una observación nueva capturada sin señal en esa visita se descarta', !r.ok && r.kind === 'borrado', corto(r));
     r = llamar({ action: 'revision_guardar', token: tI.token, revision: { id: Utilities.getUuid(), recepcion: V2, ubicacion: urg.id, estado: 'revisada' } });
     ok('Y una unidad revisada pendiente', !r.ok && r.kind === 'borrado', corto(r));
+    const V3 = Utilities.getUuid(), O6 = Utilities.getUuid(), O7 = Utilities.getUuid(), RV3 = Utilities.getUuid();
+    r = llamar({ action: 'visita_guardar', token: tI.token, visita: { id: V3, proyecto: P1, tipo: 'R1 · Segunda revisión', fecha: '2026-12-05' } });
+    r = llamar({ action: 'obs_guardar', token: tI.token, obs: obsP(O6, { recepcion: V3 }) });
+    r = llamar({ action: 'revision_guardar', token: tI.token, revision: { id: RV3, recepcion: V3, ubicacion: urg.id, estado: 'revisada' } });
+    r = llamar({ action: 'obs_guardar', token: tA.token, obs: obsP(O7, { recepcion: V3 }) });
+    ok('La ITO arma su visita 2 (con una observación del administrador)', r.ok && buscar('Recepciones', V3).n_visita === 2 && buscar('Proyectos', P1).n_obs === 5, corto(r));
+    r = llamar({ action: 'visita_borrar', token: tI.token, id: V3 });
+    ok('La ITO no borra su visita si tiene una observación de otra persona', !r.ok && r.kind === 'permiso' && !!buscar('Recepciones', V3) && !!buscar('Observaciones', O6), corto(r));
+    r = llamar({ action: 'obs_borrar', token: tA.token, id: O7 });
+    r = llamar({ action: 'visita_guardar', token: tI.token, visita: { id: V3, estado: 'cerrada' } });
+    r = llamar({ action: 'visita_borrar', token: tI.token, id: V3 });
+    ok('Ni cuando ya está cerrada', !r.ok && r.kind === 'permiso' && !!buscar('Recepciones', V3), corto(r));
+    r = llamar({ action: 'visita_guardar', token: tA.token, visita: { id: V3, estado: 'abierta' } });
+    r = llamar({ action: 'visita_borrar', token: tL.token, id: V3 });
+    ok('Lectura no borra visitas', !r.ok && r.kind === 'permiso', corto(r));
+    r = llamar({ action: 'visita_borrar', token: tI.token, id: V3 });
+    ok('Abierta y con todo suyo, la ITO borra su visita sin dejar registro', r.ok && r.observaciones === 1 && !buscar('Recepciones', V3) && !buscar('Observaciones', O6) && !buscar('Revisiones', RV3) && !leerTabla('Registro').some(function (x) { return x.id === V3 || x.id === O6 || x.id === O7 || x.id === RV3; }), corto(r));
+    ok('Y los números vuelven a quedar libres', buscar('Proyectos', P1).n_vis === 1 && buscar('Proyectos', P1).n_obs === 3);
     r = llamar({ action: 'visita_guardar', token: tA.token, visita: { id: Utilities.getUuid(), proyecto: P1, tipo: 'R1 · Segunda revisión' } });
     ok('La visita siguiente vuelve a ser la n.º 2', r.ok && r.filas.Recepciones[0].n_visita === 2, corto(r));
 
