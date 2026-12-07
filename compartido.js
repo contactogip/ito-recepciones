@@ -690,7 +690,7 @@ function htmlInforme(inf, fotos, logo) {
     '.fotos img{width:250px;border:1px solid ' + C.linea + '}' +
     '.par{page-break-inside:avoid;margin:0 0 6pt 0}.par>tbody>tr>td,.par>tr>td{padding:0;vertical-align:top}' +
     '.tar{border:1px solid ' + C.linea + '}.tar td{padding:3pt 5pt;vertical-align:top}' +
-    '.tar .nro{width:16pt;background:' + C.pet + ';color:#FFFFFF;font-weight:bold;font-size:10pt;text-align:center;vertical-align:middle;padding:3pt 2pt}' +
+    '.tar .nro{width:18pt;color:' + C.pet + ';font-weight:bold;font-size:11pt;text-align:center;vertical-align:middle;padding:3pt 2pt;border-right:1px solid ' + C.linea + '}' +
     '.tar .c1{font-weight:bold;font-size:8.5pt;vertical-align:middle}.tar .sv{text-align:right;vertical-align:middle;white-space:nowrap}' +
     '.tar .desc{font-size:9pt}.tar .meta{font-size:7.5pt;color:' + C.gris + '}.tar .fo{text-align:center;padding:2pt 4pt 5pt 4pt}.tar .fo td{padding:0 2pt;text-align:center;vertical-align:middle}' +
     '.lst th{font-size:7.5pt;color:' + C.gris + ';text-align:left;padding:3pt;border-bottom:1px solid ' + C.tinta + '}' +
@@ -776,7 +776,7 @@ function htmlInforme(inf, fotos, logo) {
     var caja = fs.length === 1 ? [300, 210] : [158, 150];
     var meta = [o.referencia ? 'Ref.: ' + o.referencia : '', o.partida, 'Responsable: ' + (o.empresa || 'sin asignar'),
       'Plazo: ' + (o.plazo ? fechaCl(o.plazo) + (o.vencida ? ' (vencido)' : '') : '—'), o.estado && o.estado !== 'Abierta' ? 'Estado: ' + o.estado : '', 'Registró: ' + o.registro].filter(Boolean);
-    return '<table class="tar"><tr><td class="nro">' + o.n + '</td><td class="c1">' + e(o.correlativo) + (o.recinto ? ' · ' + e(o.recinto) : '') + '</td><td class="sv"><span class="sev" style="color:' + (C[o.severidad] || C.gris) + '">' + e(o.severidad) + '</span></td></tr>' +
+    return '<table class="tar"><tr><td class="nro" bgcolor="#E6F0F2">' + o.n + '</td><td class="c1">' + e(o.correlativo) + (o.recinto ? ' · ' + e(o.recinto) : '') + '</td><td class="sv"><span class="sev" style="color:' + (C[o.severidad] || C.gris) + '">' + e(o.severidad) + '</span></td></tr>' +
       '<tr><td colspan="3" class="desc">' + e(o.descripcion) + '</td></tr>' +
       '<tr><td colspan="3" class="meta">' + meta.map(e).join(' · ') + '</td></tr>' +
       (fs.length ? '<tr><td colspan="3" class="fo"><table><tr>' + fs.map(function (x) { return '<td>' + img(x[0], x[1], caja) + '</td>'; }).join('') + '</tr></table></td></tr>' : '') +
