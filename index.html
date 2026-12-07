@@ -822,7 +822,11 @@ function visitasDe(pid) {
     return ((a.estado === 'abierta' ? 0 : 1) - (b.estado === 'abierta' ? 0 : 1)) || (orden(b) - orden(a)) || String(b.creado_en).localeCompare(String(a.creado_en));
   });
 }
-function tituloVisita(v) { return (v.n_visita ? 'Visita ' + v.n_visita : 'Visita nueva') + ' · ' + tipoCorto(v.tipo); }
+/** «Visita 3 · Piso 4 · 423»: el número y dónde se trabajó (piso y unidad); sin nada registrado aún, el tipo (R0, R1…). */
+function tituloVisita(v) {
+  const ubics = filas('Ubicaciones').filter(function (u) { return u.proyecto === v.proyecto; });
+  return tituloDeVisita(v, lugarVisita(ubicacionesDeVisita(v.id, obsDeVisita(v.id), filas('Revisiones')), ubics, niveles(proyecto(v.proyecto))));
+}
 function obsDeVisita(vid) { return filas('Observaciones').filter(function (o) { return o.recepcion === vid; }); }
 function fotosDe(oid) { return filas('Fotos').filter(function (f) { return f.observacion === oid && f.estado !== 'quitada'; }).sort(function (a, b) { return (a.tipo === b.tipo ? 0 : a.tipo === 'hallazgo' ? -1 : 1) || (a.orden - b.orden); }); }
 function revisionDe(vid, ub) { return filas('Revisiones').filter(function (r) { return r.recepcion === vid && r.ubicacion === ub; })[0] || null; }
@@ -1537,7 +1541,7 @@ VISTAS.proyecto = function (r) {
   const nInf = filas('Informes').filter(function (x) { return x.proyecto === o.id; }).length;
   h += '<div class="card" style="margin-top:10px"><ul class="lista">' +
     fila('ir', 'data-p="reportes" data-id="' + esc(o.id) + '"', 'grafico', 'Reportes e informes PDF', 'Dashboard del proyecto' + (nInf ? ' · ' + plural(nInf, 'informe', 'informes') : ' · generar y descargar informes')) +
-    (ubs.length ? fila('ir', 'data-p="control" data-id="' + esc(o.id) + '"', 'planilla', 'Control de unidades', 'Unidades revisadas por tipo de visita (R0, R1, Rf…), por piso') : '') + '</ul></div>';
+    (ubs.length ? fila('ir', 'data-p="control" data-id="' + esc(o.id) + '"', 'planilla', 'Control de unidades', 'Unidades revisadas por tipo de visita (R0, R1, R2, RF…), por piso') : '') + '</ul></div>';
   h += '<h2 class="sec">Datos del proyecto</h2><div class="card pad"><dl class="datos">' +
     '<dt>Tipo</dt><dd>' + esc(o.tipo) + '</dd><dt>Mandante</dt><dd>' + esc(o.mandante || '—') + '</dd><dt>Contratista</dt><dd>' + esc(o.contratista || '—') + '</dd>' +
     '<dt>Dirección</dt><dd>' + esc([o.direccion, o.comuna].filter(Boolean).join(', ') || '—') + '</dd>' +
@@ -1927,11 +1931,8 @@ function pillEstadoObs(o) {
 }
 function filaVisita(v) {
   const obs = obsDeVisita(v.id).filter(function (o) { return o.estado !== 'Anulada'; });
-  const unidades = {};
-  obs.forEach(function (o) { unidades[o.ubicacion] = 1; });
-  filas('Revisiones').forEach(function (r) { if (r.recepcion === v.id && r.estado === 'revisada') unidades[r.ubicacion] = 1; });
-  const sub = [fechaDia(v.fecha), nombreDe(v.ito).split(' ').slice(0, 2).join(' '), plural(obs.length, 'observación', 'observaciones'), plural(Object.keys(unidades).length, 'unidad', 'unidades')].join(' · ');
-  return fila('ir', 'data-p="visita" data-id="' + esc(v.id) + '"', '', tituloVisita(v) + (v.tipo.indexOf(' · ') > 0 ? ' · ' + v.tipo.split(' · ').slice(1).join(' · ') : ''), sub,
+  const sub = [v.tipo, fechaDia(v.fecha), nombreDe(v.ito).split(' ').slice(0, 2).join(' '), plural(obs.length, 'observación', 'observaciones')].join(' · ');
+  return fila('ir', 'data-p="visita" data-id="' + esc(v.id) + '"', '', tituloVisita(v), sub,
     '<span class="der">' + (v._pend ? '<span class="pill warn">Por enviar</span>' : '') + '<span class="pill ' + (v.estado === 'abierta' ? 'ok' : '') + '">' + (v.estado === 'abierta' ? 'Abierta' : 'Cerrada') + '</span></span>');
 }
 
@@ -1942,7 +1943,8 @@ VISTAS['visita-nueva'] = function (r) {
   const mias = visitasDe(o.id).filter(function (v) { return v.estado === 'abierta' && v.ito === yo().correo; });
   if (!ui.form) {
     const ult = visitasDe(o.id).filter(function (v) { return v.ito === yo().correo; })[0];
-    ui.form = { tipo: ult ? ult.tipo : (tipos[0] ? tipos[0].nombre : ''), fecha: hoy(), asistentes: '', comentario: '' };
+    const sigue = ult && tipos.some(function (t) { return t.nombre === ult.tipo; });
+    ui.form = { tipo: sigue ? ult.tipo : (tipos[0] ? tipos[0].nombre : ''), fecha: hoy(), asistentes: '', comentario: '' };
   }
   const f = ui.form;
   let h = '';
@@ -1995,7 +1997,7 @@ VISTAS.visita = function (r) {
   if (!abierta && rol === 'admin') pie.push('<button class="btn" data-act="visita-reabrir" data-v="' + esc(v.id) + '">Reabrir visita</button>');
   if (puedeBorrarVisita(v)) pie.push('<button class="btn peligro" data-act="visita-borrar" data-v="' + esc(v.id) + '">Borrar visita</button>');
   if (pie.length) h += '<div class="btns" style="margin-top:20px">' + pie.join('') + '</div>';
-  return barra(tituloVisita(v), o.codigo + ' · ' + fechaDia(v.fecha)) + '<main class="wrap sin-nav">' + h + '</main>';
+  return barra(tituloVisita(v), o.codigo + ' · ' + tipoCorto(v.tipo) + ' · ' + fechaDia(v.fecha)) + '<main class="wrap sin-nav">' + h + '</main>';
 };
 function filaObs(x) {
   const f = fotosDe(x.id)[0], u = f ? urlFoto(f.id, 'm') : '';
@@ -2193,7 +2195,7 @@ VISTAS.obs = function (r) {
     '<dt>Ubicación</dt><dd>' + esc(x.ubicacion_txt) + '</dd>' + (x.referencia ? '<dt>Referencia</dt><dd>' + esc(x.referencia) + '</dd>' : '') +
     '<dt>Partida</dt><dd>' + esc(x.partida) + '</dd>' + (x.empresa ? '<dt>Responsable</dt><dd>' + esc(nombreEmpresa(x.empresa)) + '</dd>' : '') +
     '<dt>Plazo</dt><dd>' + (x.plazo ? fechaDia(x.plazo) : '—') + '</dd>' +
-    '<dt>Visita</dt><dd>' + esc(v ? tituloVisita(v) + ' · ' + fechaDia(v.fecha) : '—') + '</dd>' +
+    '<dt>Visita</dt><dd>' + esc(v ? tituloVisita(v) + ' · ' + tipoCorto(v.tipo) + ' · ' + fechaDia(v.fecha) : '—') + '</dd>' +
     '<dt>Registró</dt><dd>' + esc(nombreDe(x.creado_por)) + ' · ' + esc(fechaHora(x.capturada_en)) + '</dd>' +
     (x.estado === 'Anulada' ? '<dt>Motivo</dt><dd>' + esc(x.motivo_anulacion) + '</dd>' : '') + '</dl></div>';
   if (puedeBorrarObs(x)) h += '<div class="btns" style="margin-top:14px"><button class="btn chico peligro" data-act="obs-borrar" data-v="' + esc(x.id) + '">Borrar observación</button></div>';
@@ -2333,7 +2335,7 @@ VISTAS.reportes = function (r) {
     const d = detalleInf(x), lista = x.estado === 'lista';
     const sub = [fechaHora(x.creado_en), d.obs != null && x.alcance !== 'resumen' ? plural(d.obs, 'observación', 'observaciones') : '', d.bytes ? Math.max(1, Math.round(d.bytes / 1024)) + ' KB' : '', nombreDe(x.creado_por)].filter(Boolean).join(' · ');
     return '<li class="inf"><button class="fila" data-act="inf-descargar" data-v="' + esc(x.id) + '"' + (lista ? '' : ' disabled') + '>' + ico('doc') +
-      '<span class="tx"><b>' + esc(x.correlativo + ' · ' + (d.titulo || TIPOS_INFORME[x.alcance] || 'Informe').replace(/^Informe (de |por )?/, '')) + '</b><span>' + esc(sub) + '</span></span>' +
+      '<span class="tx"><b>' + esc(x.correlativo + ' · ' + tituloCortoInforme(d.titulo || TIPOS_INFORME[x.alcance] || 'Informe')) + '</b><span>' + esc(sub) + '</span></span>' +
       '<span class="der">' + (lista ? (ui.bajando === x.id ? 'Bajando…' : ico('descargar')) : '<span class="pill warn">Generando</span>') + '</span></button>' +
       (administra(o.id) ? '<button class="iconbtn" data-act="inf-borrar" data-v="' + esc(x.id) + '" aria-label="Borrar ' + esc(x.correlativo) + '">' + ico('x') + '</button>' : '') + '</li>';
   }).join('') + '</ul></div>';
@@ -2341,9 +2343,8 @@ VISTAS.reportes = function (r) {
 };
 
 const DESC_INFORME = {
-  visita: 'Las observaciones de una visita (R0, R1, Rf…) con sus fotos, agrupadas por unidad, y las unidades revisadas sin observaciones.',
-  consolidado: 'Todas las observaciones vigentes del proyecto, con sus fotos.',
-  empresa: 'Solo las observaciones vigentes de un contratista, para enviárselas.',
+  recinto: 'Las observaciones de una unidad (por ejemplo, Piso 4 · Depto 423), numeradas y con sus fotos, varias por hoja. De una visita o de todas.',
+  consolidado: 'Dashboard y lista de todas las observaciones emitidas a la fecha, con o sin fotos.',
   resumen: 'Solo el dashboard: cifras y gráficos en una o dos páginas.'
 };
 function gruposDe(pid) {
@@ -2355,29 +2356,40 @@ VISTAS['informe-nuevo'] = function (r) {
   const o = proyecto(r.id);
   if (!o || !puedeGenerar(o.id)) return barra('Generar informe') + '<main class="wrap">' + vacio('Su perfil no permite generar informes en este proyecto.') + '</main>';
   const vis = visitasDe(o.id).filter(function (v) { return v.n_visita; }).sort(function (a, b) { return b.n_visita - a.n_visita; });
-  const emps = empresasDe(o.id), grupos = gruposDe(o.id);
-  if (!ui.form) ui.form = { id: uuid(), tipo: vis.length ? 'visita' : 'consolidado', recepcion: vis[0] ? vis[0].id : '', empresa: emps[0] ? emps[0].id : 'sin', grupo: '' };
+  const grupos = gruposDe(o.id), t = tablasDe(o.id);
+  const hayRecintos = recintosInforme(t, '').length > 0;
+  if (!ui.form) ui.form = { id: uuid(), tipo: hayRecintos ? 'recinto' : 'consolidado', recepcion: vis[0] ? vis[0].id : '', ubicacion: '', fotos: 'no', grupo: '' };
   const f = ui.form;
   let h = '<div class="campo"><span>Tipo de informe</span>' + Object.keys(TIPOS_INFORME).map(function (k) {
-    return opcion(f.tipo === k, 'f-set', 'tipo', k, TIPOS_INFORME[k], esc(DESC_INFORME[k]), false, k === 'visita' && !vis.length);
+    return opcion(f.tipo === k, 'f-set', 'tipo', k, TIPOS_INFORME[k], esc(DESC_INFORME[k]), false, k === 'recinto' && !hayRecintos);
   }).join('') + '</div>';
   const sel = function (label, k, opciones) {
     return '<label class="campo" for="f-' + k + '"><span>' + esc(label) + '</span><select id="f-' + k + '" class="inp" data-f="' + k + '">' +
       opciones.map(function (x) { return '<option value="' + esc(x[0]) + '"' + (String(f[k]) === String(x[0]) ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select></label>';
   };
-  if (f.tipo === 'visita') h += sel('Visita', 'recepcion', vis.map(function (v) { return [v.id, tituloVisita(v) + ' · ' + fechaDia(v.fecha) + (v.estado === 'abierta' ? ' (abierta)' : '')]; }));
-  if (f.tipo === 'empresa') h += sel('Empresa responsable', 'empresa', emps.map(function (e) { return [e.id, e.nombre]; }).concat([['sin', 'Sin responsable asignado']]));
-  if (grupos.length > 1) h += sel('Sector (opcional)', 'grupo', [['', 'Todo el proyecto']].concat(grupos.map(function (g) { return [g.id, textoUbic(g, '')]; })));
+  if (f.tipo === 'recinto') {
+    h += sel('Visita', 'recepcion', vis.map(function (v) { return [v.id, tituloVisita(v) + ' · ' + tipoCorto(v.tipo) + ' · ' + fechaDia(v.fecha) + (v.estado === 'abierta' ? ' (abierta)' : '')]; }).concat([['', 'Todas las visitas']]));
+    const recs = recintosInforme(t, f.recepcion);
+    if (!recs.some(function (x) { return x.id === f.ubicacion; })) { const c = recs.filter(function (x) { return x.n; })[0] || recs[0]; f.ubicacion = c ? c.id : ''; }
+    if (recs.length) h += sel('Recinto', 'ubicacion', recs.map(function (x) { return [x.id, x.nombre + ' · ' + (x.n ? plural(x.n, 'observación', 'observaciones') : 'sin observaciones')]; }));
+    else h += '<div class="aviso" style="margin:6px 0 12px">' + (f.recepcion ? 'Esta visita no tiene recintos con observaciones vigentes ni unidades revisadas.' : 'El proyecto no tiene observaciones vigentes.') + '</div>';
+  }
+  if (f.tipo === 'consolidado') h += sel('Fotos', 'fotos', [['no', 'Sin fotos (más liviano)'], ['si', 'Con fotos']]);
+  if (f.tipo !== 'recinto' && grupos.length > 1) h += sel('Sector (opcional)', 'grupo', [['', 'Todo el proyecto']].concat(grupos.map(function (g) { return [g.id, textoUbic(g, '')]; })));
   /* Vista previa con los datos del teléfono: el servidor usa los mismos cálculos. */
-  const prev = armarInforme(tablasDe(o.id), { tipo: f.tipo, recepcion: f.recepcion, empresa: f.empresa, grupo: f.grupo, hoy: hoy() });
+  const prev = armarInforme(t, opInforme(f, hoy()));
   if (prev.error) h += '<div class="aviso err" style="margin:6px 0 12px">' + esc(prev.error) + '</div>';
   else h += '<div class="aviso info" style="margin:6px 0 12px"><div>' + (f.tipo === 'resumen' ? 'Incluye las cifras de ' + plural(prev.tablero.n.vigentes, 'observación vigente', 'observaciones vigentes') + '.' :
-    'Incluye ' + plural(prev.resumen.obs, 'observación', 'observaciones') + ' de ' + plural(prev.resumen.unidades, 'unidad', 'unidades') + (prev.resumen.fotos ? ', con ' + plural(prev.resumen.fotos, 'foto', 'fotos') : '') + '.') + '</div></div>';
+    'Incluye ' + plural(prev.resumen.obs, 'observación', 'observaciones') + (f.tipo === 'recinto' ? '' : ' de ' + plural(prev.resumen.unidades, 'unidad', 'unidades')) + (prev.resumen.fotos ? ', con ' + plural(prev.resumen.fotos, 'foto', 'fotos') : '') + '.') + '</div></div>';
   if (enCola()) h += '<div class="aviso" style="margin-bottom:12px">Este teléfono tiene ' + plural(enCola(), 'registro', 'registros') + ' por enviar: el informe solo incluye lo que ya llegó al servidor.</div>';
   h += '<p class="muted small">Se arma en el servidor con su número (INF-' + esc(o.codigo) + '-…) y queda guardado en Drive › Informes › ' + esc(o.codigo) + '. Puede tardar hasta 2 minutos. Necesita señal.</p>';
   h += '<div class="pie"><button class="btn pri block" data-act="inf-generar"' + (prev.error ? ' disabled' : '') + '>' + ico('doc') + 'Generar informe</button></div>';
   return barra('Generar informe', o.codigo + ' · ' + o.nombre) + '<main class="wrap sin-nav">' + h + '</main>';
 };
+/** Lo que el formulario pide al servidor (y a la vista previa). */
+function opInforme(f, hoyTxt) {
+  return { tipo: f.tipo, recepcion: f.tipo === 'recinto' ? f.recepcion || '' : '', ubicacion: f.tipo === 'recinto' ? f.ubicacion || '' : '', fotos: f.tipo === 'consolidado' ? f.fotos : '', grupo: f.tipo === 'recinto' ? '' : f.grupo || '', hoy: hoyTxt };
+}
 
 async function generarInforme() {
   const f = ui.form, pid = ruta().id;
@@ -2385,7 +2397,8 @@ async function generarInforme() {
   ui.generando = true; render();
   let r;
   try {
-    r = await api('informe_generar', { informe: { id: f.id, proyecto: pid, tipo: f.tipo, recepcion: f.tipo === 'visita' ? f.recepcion : '', empresa: f.tipo === 'empresa' ? f.empresa : '', grupo: f.grupo || '' } }, 330000);
+    const op = opInforme(f, '');
+    r = await api('informe_generar', { informe: { id: f.id, proyecto: pid, tipo: op.tipo, recepcion: op.recepcion, ubicacion: op.ubicacion, fotos: op.fotos, grupo: op.grupo } }, 330000);
   } catch (e) {
     r = { ok: false, msg: 'Sin señal, o el servidor tardó demasiado. Vuelva a tocar «Generar informe»: si alcanzó a generarse, no se duplica.' };
   }
@@ -3083,19 +3096,19 @@ const Demo = (function () {
     const hora = function (d, h) { return dia(d) + 'T' + h + ':00-03:00'; };
     const p2 = hojas('2'), p3 = hojas('3');
     const V = [
-      { tipo: 'R0 · Primera revisión', d: 16, ito: 'pedro.soto@gip.cl', cerrada: true, asist: 'Juan Muñoz (Constructora Demo)', obs: [
+      { tipo: 'Revisión 0 (R0)', d: 16, ito: 'pedro.soto@gip.cl', cerrada: true, asist: 'Juan Muñoz (Constructora Demo)', obs: [
         [p2[0], 'Cocina', 'Muebles de cocina', 'Bisagra suelta o desregulada', 'Menor', ''],
         [p2[0], 'Baño principal', 'Cerámicos y porcelanatos', 'Fragüe incompleto', 'Mayor', 'Cerámicas Ejemplo SpA'],
         [p2[1], 'Living-comedor', 'Pinturas', 'Retape visible', 'Menor', 'Pinturas Ejemplo Ltda.'],
         [p2[2], 'Terraza', 'Ventanas y aluminios', 'Silicona perimetral incompleta', 'Mayor', 'Ventanas Ejemplo SpA'],
         [p2[2], 'Baño principal', 'Artefactos sanitarios y grifería', 'Filtración en grifería', 'Crítica', '']
       ], rev: [p2[3]] },
-      { tipo: 'R0 · Primera revisión', d: 2, ito: 'pedro.soto@gip.cl', cerrada: false, asist: '', obs: [
+      { tipo: 'Revisión 0 (R0)', d: 2, ito: 'pedro.soto@gip.cl', cerrada: false, asist: '', obs: [
         [p3[0], 'Dormitorio principal', 'Puertas y quincallería', 'Puerta roza con marco o piso', 'Menor', ''],
         [p3[1], 'Cocina', 'Cerámicos y porcelanatos', 'Palmeta quebrada o trizada', 'Mayor', 'Cerámicas Ejemplo SpA'],
         [p3[1], 'Logia', 'Pinturas', 'Mancha en muro', 'Menor', 'Pinturas Ejemplo Ltda.']
       ], rev: [p3[2]] },
-      { tipo: 'R1 · Segunda revisión', d: 1, ito: 'rodrigo.fuentes@gip.cl', cerrada: false, asist: 'Juan Muñoz (Constructora Demo)', obs: [
+      { tipo: 'Revisión 1 (R1)', d: 1, ito: 'rodrigo.fuentes@gip.cl', cerrada: false, asist: 'Juan Muñoz (Constructora Demo)', obs: [
         [p2[2], 'Baño principal', 'Artefactos sanitarios y grifería', 'Flexible con filtración', 'Crítica', '']
       ], rev: [p2[0], p2[1], p2[3]] }
     ];
@@ -3465,16 +3478,16 @@ const Demo = (function () {
       const t = { proyecto: pr, ubicaciones: de('Ubicaciones'), visitas: de('Recepciones'), obs: de('Observaciones'), fotos: de('Fotos'), revisiones: de('Revisiones'), empresas: de('Empresas'),
         catalogos: E.t.Catalogos.filter(function (c) { return c.ambito === pr.id; }), usuarios: E.t.Usuarios, hoy: hoy() };
       const yo = usuarioD(u.correo), emitido = isoLocal();
-      const inf = armarInforme(t, { tipo: x.tipo, recepcion: x.recepcion, empresa: x.empresa, grupo: x.grupo, hoy: hoy(), emitido: emitido, emisor: yo && yo.nombre || u.correo });
+      const inf = armarInforme(t, { tipo: x.tipo, recepcion: x.recepcion || '', ubicacion: x.ubicacion || '', fotos: x.fotos === 'si' ? 'si' : 'no', grupo: x.grupo || '', hoy: hoy(), emitido: emitido, emisor: yo && yo.nombre || u.correo });
       if (inf.error) fallar(inf.error);
       const n = (Number(pr.n_inf) || 0) + 1;
       inf.correlativo = 'INF-' + pr.codigo + '-' + String(n).padStart(4, '0');
       const fotos = {};
-      for (const id of inf.fotos) { const f = buscar('Fotos', id), d = f && await idb.get('kv', 'demo-archivo:' + f.archivo_informe); if (d) fotos[id] = d; }
+      for (const id of inf.fotos) { const f = buscar('Fotos', id), d = f && await idb.get('kv', 'demo-archivo:' + (f.miniatura || f.archivo_informe)); if (d) fotos[id] = d; }
       await idb.put('kv', htmlInforme(inf, fotos, new URL('logo-gip.png', location.href).href), 'demo-informe:' + x.id);
       const out = { Proyectos: put('Proyectos', [{ id: pr.id, n_inf: n }], u.correo) };
-      out.Informes = put('Informes', [{ id: x.id, correlativo: inf.correlativo, proyecto: pr.id, recepcion: x.tipo === 'visita' ? x.recepcion : '', alcance: x.tipo, empresa: x.tipo === 'empresa' ? x.empresa : '',
-        estado: 'lista', progreso: 100, pdf: 'demo', xlsx: '', enviado_a: '', enviado_en: '', detalle: JSON.stringify({ titulo: inf.titulo, grupo: x.grupo || '', obs: inf.resumen.obs, unidades: inf.resumen.unidades, fotos: inf.fotos.length }) }], u.correo);
+      out.Informes = put('Informes', [{ id: x.id, correlativo: inf.correlativo, proyecto: pr.id, recepcion: x.tipo === 'recinto' ? x.recepcion || '' : '', alcance: x.tipo, empresa: '',
+        estado: 'lista', progreso: 100, pdf: 'demo', xlsx: '', enviado_a: '', enviado_en: '', detalle: JSON.stringify({ titulo: inf.titulo, grupo: x.grupo || '', ubicacion: x.tipo === 'recinto' ? x.ubicacion : '', conFotos: inf.conFotos, obs: inf.resumen.obs, unidades: inf.resumen.unidades, fotos: inf.fotos.length }) }], u.correo);
       reg(u.correo, 'informe generado', 'Informes', x.id, inf.correlativo);
       return { ok: true, filas: out };
     } },

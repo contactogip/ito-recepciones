@@ -39,8 +39,8 @@ var BIBLIOTECA = {
       ['Aseo', ['Restos de mortero o pintura', 'Vidrios sucios', 'Retiro de escombros pendiente']]
     ],
     otros: 'Otros',
-    recepciones: ['Recepción de partida', 'Recepción provisoria', 'Recepción definitiva'],
-    otra: 'Otra',
+    /* Tipos de visita de GIP: los mismos en todos los tipos de proyecto. */
+    recepciones: ['Revisión 0 (R0)', 'Revisión 1 (R1)', 'Revisión 2 (R2)', 'Revisión Final (RF)', 'Recepción Provisoria'],
     plazos: [['Crítica', 48], ['Mayor', 168], ['Menor', 360]]
   },
   tipos: {
@@ -58,8 +58,7 @@ var BIBLIOTECA = {
         ['Bodega', ['Interior', 'Puerta']],
         ['Estacionamiento', ['Superficie', 'Demarcación']],
         ['Área común', ['Hall de acceso', 'Pasillo', 'Escalera', 'Ascensor', 'Sala multiuso', 'Quincho', 'Piscina', 'Gimnasio', 'Sala de basura', 'Fachada', 'Cubierta']]
-      ],
-      recepciones: ['R0 · Primera revisión', 'R1 · Segunda revisión', 'Rf · Revisión final', 'Pre-entrega de unidades', 'Espacios comunes']
+      ]
     },
     'Oficinas y habilitaciones': {
       niveles: ['Edificio', 'Piso', 'Zona', 'Recinto'],
@@ -73,8 +72,7 @@ var BIBLIOTECA = {
         ['Planta de oficinas', ['Planta libre', 'Oficinas cerradas', 'Salas de reuniones', 'Kitchenette', 'Baños', 'Sala técnica', 'Hall de ascensores']],
         ['Núcleo', ['Escaleras', 'Ascensores', 'Shafts', 'Baños comunes']],
         ['Áreas comunes', ['Hall de acceso', 'Recepción', 'Fachada', 'Cubierta', 'Estacionamientos']]
-      ],
-      recepciones: ['Entrega de habilitación']
+      ]
     },
     'Salud': {
       niveles: ['Edificio', 'Piso', 'Servicio', 'Recinto'],
@@ -91,8 +89,7 @@ var BIBLIOTECA = {
         ['Hospitalización', ['Habitación', 'Baño de pacientes', 'Estación de enfermería', 'Sala de aseo', 'Bodega de ropa']],
         ['Imagenología', ['Sala de equipo', 'Sala de comando', 'Vestidor', 'Sala de informes']],
         ['Consultas', ['Consulta', 'Sala de espera', 'Baños']]
-      ],
-      recepciones: ['Recepción de recintos clínicos']
+      ]
     },
     'Industrial y logística': {
       niveles: ['Nave', 'Sector', 'Recinto'],
@@ -107,8 +104,7 @@ var BIBLIOTECA = {
         ['Nave de almacenamiento', ['Zona de almacenaje', 'Andenes', 'Pasillos', 'Sala de baterías']],
         ['Oficinas y servicios', ['Oficinas', 'Baños y camarines', 'Comedor', 'Sala eléctrica', 'Sala de bombas']],
         ['Exteriores', ['Patio de maniobras', 'Portería', 'Cierre perimetral', 'Estacionamientos', 'Áreas verdes']]
-      ],
-      recepciones: ['Recepción de nave']
+      ]
     },
     'Comercial y retail': {
       niveles: ['Edificio', 'Nivel', 'Local', 'Recinto'],
@@ -121,8 +117,7 @@ var BIBLIOTECA = {
         ['Local comercial', ['Sala de ventas', 'Bodega', 'Baño', 'Fachada']],
         ['Supermercado', ['Sala de ventas', 'Bodegas', 'Cámaras de frío', 'Baños', 'Andén']],
         ['Áreas comunes', ['Pasillos', 'Baños públicos', 'Patio de comidas', 'Estacionamientos', 'Fachada']]
-      ],
-      recepciones: ['Entrega de locales']
+      ]
     },
     'Hotelería': {
       niveles: ['Edificio', 'Piso', 'Habitación o área', 'Recinto'],
@@ -135,8 +130,7 @@ var BIBLIOTECA = {
         ['Habitación', ['Acceso', 'Dormitorio', 'Baño', 'Closet', 'Terraza']],
         ['Áreas públicas', ['Lobby', 'Recepción', 'Restaurante', 'Salones', 'Baños públicos']],
         ['Servicios', ['Cocina', 'Lavandería', 'Bodegas', 'Sala de basura']]
-      ],
-      recepciones: ['Pre-entrega de habitaciones']
+      ]
     },
     'Educacional': {
       niveles: ['Edificio', 'Piso', 'Sala o área', 'Recinto'],
@@ -149,8 +143,7 @@ var BIBLIOTECA = {
         ['Laboratorio', ['Laboratorio', 'Bodega de reactivos']],
         ['Servicios higiénicos', ['Baños', 'Camarines']],
         ['Áreas comunes', ['Hall', 'Pasillos', 'Patio cubierto', 'Casino', 'Gimnasio', 'Biblioteca']]
-      ],
-      recepciones: []
+      ]
     },
     'Obras civiles e infraestructura': {
       niveles: ['Sector', 'Tramo', 'Elemento'],
@@ -164,14 +157,12 @@ var BIBLIOTECA = {
       tipologias: [
         ['Tramo vial', ['Calzada', 'Veredas', 'Soleras', 'Sumideros', 'Señalización']],
         ['Estructura', ['Fundaciones', 'Muros', 'Losa', 'Barandas', 'Juntas de dilatación']]
-      ],
-      recepciones: ['Recepción de tramo']
+      ]
     },
     'Otro': {
       niveles: ['Sector', 'Área', 'Recinto'],
       partidas: [],
-      tipologias: [],
-      recepciones: []
+      tipologias: []
     }
   }
 };
@@ -201,14 +192,13 @@ function filasBiblioteca(nuevoId) {
   partidas('gip', b.partidas, 0);
   fila('gip', 'partida', b.otros, '', '', 9990);
   b.recepciones.forEach(function (r, i) { fila('gip', 'recepcion', r, '', '', 100 + (i + 1) * 10); });
-  fila('gip', 'recepcion', b.otra, '', '', 9990);
   b.plazos.forEach(function (p, i) { fila('gip', 'plazo', p[0], '', p[1], (i + 1) * 10); });
   TIPOS_PROYECTO.forEach(function (t) {
     var x = BIBLIOTECA.tipos[t], a = 'tipo:' + t;
     fila(a, 'niveles', t, '', x.niveles.join('|'), 10);
     partidas(a, x.partidas, 5000);
     x.tipologias.forEach(function (tp, i) { fila(a, 'tipologia', tp[0], '', tp[1].join('|'), (i + 1) * 10); });
-    x.recepciones.forEach(function (r, i) { fila(a, 'recepcion', r, '', '', (i + 1) * 10); });
+    (x.recepciones || []).forEach(function (r, i) { fila(a, 'recepcion', r, '', '', (i + 1) * 10); });
   });
   return filas;
 }
@@ -309,8 +299,71 @@ function textoUbicacion(ruta, niveles, recinto) {
   return partes.join(' · ');
 }
 
-/** Nombre corto de un tipo de visita: «R0 · Primera revisión» → «R0». */
-function tipoCorto(t) { var s = String(t || ''); var i = s.indexOf(' · '); return i > 0 && i <= 12 ? s.slice(0, i) : s; }
+/** Nombre corto de un tipo de visita: «Revisión 0 (R0)» → «R0» (y los antiguos «R0 · Primera revisión» → «R0»). */
+function tipoCorto(t) {
+  var s = String(t || ''), m = s.match(/\(([A-Za-z0-9]{1,4})\)\s*$/);
+  if (m) return m[1];
+  var i = s.indexOf(' · ');
+  return i > 0 && i <= 12 ? s.slice(0, i) : s;
+}
+
+/**
+ * Dónde se trabajó en una visita, a partir de las ubicaciones de sus observaciones y unidades revisadas (ids):
+ * «Piso 3 · 305», «Piso 3 · 305, 306 y 307», «Piso 3 · 5 unidades», «Piso 3 y Piso 4 · 6 unidades», «3 pisos · 9 unidades».
+ * Si el proyecto tiene un solo elemento en el primer nivel (un solo edificio), no se nombra. '' si aún no hay nada.
+ */
+function lugarVisita(ids, ubicaciones, niveles) {
+  var porId = {}, raices = 0, arbol = niveles.length - 1;
+  ubicaciones.forEach(function (u) { porId[u.id] = u; if (!u.padre && u.activa !== 'no') raices++; });
+  var nom = function (n) {
+    var s = String(n.nombre || '');
+    return /^-?\d+$/.test(s) && Number(n.nivel) < arbol && niveles[Number(n.nivel) - 1] ? niveles[Number(n.nivel) - 1] + ' ' + s : s;
+  };
+  var ruta = function (id) {
+    var r = [], y = porId[id], g = 0;
+    while (y && g++ < 12) { r.unshift(y); y = porId[y.padre]; }
+    if (raices <= 1 && r.length > 1) r.shift();
+    return r;
+  };
+  var txt = function (r) { return r.map(nom).join(' · '); };
+  var y = function (l) { return l.length > 1 ? l.slice(0, -1).join(', ') + ' y ' + l[l.length - 1] : l.join(''); };
+  var vistos = {}, items = [];
+  var conHijos = {};
+  ubicaciones.forEach(function (u) { if (u.padre && u.activa !== 'no') conHijos[u.padre] = 1; });
+  ids.forEach(function (id) {
+    if (!id || vistos[id] || !porId[id]) return;
+    vistos[id] = 1;
+    var r = ruta(id), u = r[r.length - 1];
+    /* Una observación en un nivel con hijos (el piso) es su espacio común: va en el grupo de ese mismo nivel. */
+    var g = conHijos[u.id] || r.length === 1 ? r : r.slice(0, -1);
+    items.push({ r: r, g: g, gk: g[g.length - 1].id, u: g === r ? 'espacio común' : nom(u) });
+  });
+  if (!items.length) return '';
+  if (items.length === 1) return txt(items[0].r);
+  items.sort(function (a, b) { return txt(a.r).localeCompare(txt(b.r), 'es', { numeric: true }); });
+  var grupos = [], visto = {};
+  items.forEach(function (x) { if (!visto[x.gk]) { visto[x.gk] = 1; grupos.push(x); } });
+  var n = items.length, unidades = n + ' unidades';
+  if (grupos.length === 1) return txt(items[0].g) + ' · ' + (n <= 3 ? y(items.map(function (x) { return x.u; })) : unidades);
+  if (grupos.length === 2) return y(grupos.map(function (x) { return txt(x.g); })) + ' · ' + unidades;
+  var gn = function (x) { return x.g[x.g.length - 1]; };
+  var nv = niveles[Number(gn(grupos[0]).nivel) - 1] || '';
+  var mismo = nv && grupos.every(function (x) { return gn(x).nivel === gn(grupos[0]).nivel; });
+  var plural = function (w) { w = w.toLowerCase(); return /[aeiouáéíóú]$/.test(w) ? w + 's' : w + 'es'; };
+  return grupos.length + ' ' + (mismo ? plural(nv) : 'sectores') + ' · ' + unidades;
+}
+
+/** Ids de las ubicaciones donde se trabajó en una visita: observaciones no anuladas y unidades marcadas «Revisada». */
+function ubicacionesDeVisita(visId, obs, revisiones) {
+  return obs.filter(function (o) { return o.recepcion === visId && o.estado !== 'Anulada'; }).map(function (o) { return o.ubicacion; })
+    .concat((revisiones || []).filter(function (r) { return r.recepcion === visId && r.estado === 'revisada'; }).map(function (r) { return r.ubicacion; }));
+}
+
+/** «Visita 3 · Piso 4 · 423»; mientras no tenga nada registrado, «Visita 3 · R1». */
+function tituloDeVisita(v, lugar) { return (v.n_visita ? 'Visita ' + v.n_visita : 'Visita nueva') + ' · ' + (lugar || tipoCorto(v.tipo)); }
+
+/** Tipos de visita de la Biblioteca GIP, en su orden. */
+var TIPOS_VISITA = BIBLIOTECA.base.recepciones.slice();
 
 function sinTildes(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, ''); }
 function claveTexto(s) { return sinTildes(String(s == null ? '' : s)).toLowerCase().replace(/\s+/g, ' ').trim(); }
@@ -331,12 +384,12 @@ function limpiarLista(s) {
 var SEVERIDADES_INF = ['Crítica', 'Mayor', 'Menor'];
 var NO_VIGENTES = { 'Anulada': 1, 'Cerrada': 1 };
 var TIPOS_INFORME = {
-  visita: 'Informe de visita',
+  recinto: 'Informe del recinto',
   consolidado: 'Consolidado del proyecto',
-  empresa: 'Informe por empresa responsable',
   resumen: 'Resumen ejecutivo'
 };
-var INFORME_MAX_OBS = 300;      // más que esto en el detalle: se pide filtrar por piso o empresa
+var INFORME_MAX_OBS = 300;      // con fotos: más que esto en el detalle, se pide elegir un sector (por ejemplo, un piso)
+var INFORME_MAX_OBS_SIN_FOTOS = 3000;
 var INFORME_MAX_FOTOS = 2;      // fotos por observación en el informe
 /* Pixeles de color (PNG de 1×1) para dibujar las barras: el conversor a PDF de Google no pinta celdas vacías con fondo. */
 var PIXEL_INF = {"pet": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR42mNQzK8EAAG+AQpEQYD2AAAAAElFTkSuQmCC", "pista": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR42mN48uQhAAVZAqoidvVdAAAAAElFTkSuQmCC", "Crítica": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR42mPYoiwBAAJ+APBy9+IZAAAAAElFTkSuQmCC", "Mayor": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR42mNYGMMOAAKmAQUAfB9IAAAAAElFTkSuQmCC", "Menor": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR42mNwD0kHAAHoAQPFkEmkAAAAAElFTkSuQmCC"};
@@ -411,7 +464,7 @@ function resumenTablero(t, f) {
   });
   var empresas = Object.keys(porEmp).map(function (k) { return porEmp[k]; }).sort(function (a, b) { return ((a.id ? 0 : 1) - (b.id ? 0 : 1)) || (b.n - a.n) || a.nombre.localeCompare(b.nombre, 'es'); });
 
-  /* Avance de unidades por tipo de visita (R0, R1, Rf…), con las tipologías que ya se revisaron. */
+  /* Avance de unidades por tipo de visita (R0, R1, R2, RF…), con las tipologías que ya se revisaron. */
   var orden = (t.catalogos || []).filter(function (c) { return c.tipo === 'recepcion'; }).sort(function (a, b) { return Number(a.orden) - Number(b.orden); }).map(function (c) { return c.nombre; });
   var usados = {};
   visitas.forEach(function (v) { usados[v.tipo] = 1; });
@@ -450,11 +503,12 @@ function resumenTablero(t, f) {
   todas.forEach(function (o) { if (!esVigente(o)) return; var x = nuevas[o.recepcion] || (nuevas[o.recepcion] = { n: 0, criticas: 0 }); x.n++; if (o.severidad === 'Crítica') x.criticas++; });
   var evolucion = visitas.filter(function (v) { return v.n_visita; }).sort(function (a, b) { return Number(a.n_visita) - Number(b.n_visita); }).map(function (v) {
     var x = nuevas[v.id] || { n: 0, criticas: 0 };
-    return { id: v.id, titulo: 'Visita ' + v.n_visita + ' · ' + tipoCorto(v.tipo), fecha: v.fecha, n: x.n, criticas: x.criticas };
+    var lugar = lugarVisita(ubicacionesDeVisita(v.id, t.obs, t.revisiones), t.ubicaciones, nivelesP);
+    return { id: v.id, titulo: tituloDeVisita(v, lugar) + (lugar ? ' · ' + tipoCorto(v.tipo) : ''), fecha: v.fecha, n: x.n, criticas: x.criticas };
   });
 
   return {
-    n: { vigentes: vig.length, criticas: sev['Crítica'] || 0, mayores: sev['Mayor'] || 0, menores: sev['Menor'] || 0, anuladas: est['Anulada'] || 0, vencidas: vencidas, unidades: Object.keys(unidadesObs).length, visitas: visitas.filter(function (v) { return v.n_visita; }).length },
+    n: { emitidas: alc.length - (est['Anulada'] || 0), cerradas: est['Cerrada'] || 0, vigentes: vig.length, criticas: sev['Crítica'] || 0, mayores: sev['Mayor'] || 0, menores: sev['Menor'] || 0, anuladas: est['Anulada'] || 0, vencidas: vencidas, unidades: Object.keys(unidadesObs).length, visitas: visitas.filter(function (v) { return v.n_visita; }).length },
     severidad: SEVERIDADES_INF.map(function (s) { return { nombre: s, n: sev[s] || 0 }; }),
     estados: Object.keys(est).sort().map(function (k) { return { nombre: k, n: est[k] }; }),
     partidas: partidas, empresas: empresas, avance: avance, evolucion: evolucion
@@ -462,8 +516,49 @@ function resumenTablero(t, f) {
 }
 
 /**
+ * Nombre de una unidad para el informe del recinto: «Piso 4 (Depto 423)». Una observación puede quedar en un nivel
+ * con hijos (por ejemplo, el piso): ahí es «Piso 4 (espacio común)». Si el proyecto tiene un solo elemento en el
+ * primer nivel (un solo edificio), no se nombra.
+ */
+function nombreRecinto(id, ubicaciones, niveles) {
+  var porId = {}, raices = 0, hijos = {}, arbol = niveles.length - 1;
+  ubicaciones.forEach(function (u) { porId[u.id] = u; if (u.activa === 'no') return; if (!u.padre) raices++; else hijos[u.padre] = 1; });
+  var r = [], y = porId[id], g = 0;
+  while (y && g++ < 12) { r.unshift(y); y = porId[y.padre]; }
+  if (!r.length) return 'Sin ubicación';
+  if (raices <= 1 && r.length > 1) r.shift();
+  var nom = function (n, conNivel) {
+    var s = String(n.nombre || ''), nv = niveles[Number(n.nivel) - 1];
+    return /^-?\d+$/.test(s) && nv && (conNivel || Number(n.nivel) < arbol) ? nv + ' ' + s : s;
+  };
+  var u = r[r.length - 1];
+  if (hijos[u.id]) return r.map(function (n) { return nom(n); }).join(' · ') + ' (espacio común)';
+  if (r.length === 1) return nom(u, true);
+  return r.slice(0, -1).map(function (n) { return nom(n); }).join(' · ') + ' (' + nom(u, true) + ')';
+}
+
+/** Unidades que se pueden elegir para el informe del recinto (con observaciones vigentes o revisadas), en el orden de la estructura. */
+function recintosInforme(t, recepcion) {
+  var niv = String(t.proyecto && t.proyecto.niveles || '').split('|').filter(Boolean), n = {}, rev = {};
+  t.obs.forEach(function (o) { if (esVigente(o) && (!recepcion || o.recepcion === recepcion)) n[o.ubicacion] = (n[o.ubicacion] || 0) + 1; });
+  (t.revisiones || []).forEach(function (r) { if (r.estado === 'revisada' && (!recepcion || r.recepcion === recepcion)) rev[r.ubicacion] = 1; });
+  var orden = {}, k = 0, porId = {}, hijos = {};
+  t.ubicaciones.forEach(function (u) { porId[u.id] = u; if (u.padre) (hijos[u.padre] = hijos[u.padre] || []).push(u); });
+  Object.keys(hijos).forEach(function (p) { hijos[p].sort(function (a, b) { return (Number(a.orden) - Number(b.orden)) || String(a.nombre).localeCompare(String(b.nombre), 'es', { numeric: true }); }); });
+  var raices = t.ubicaciones.filter(function (u) { return !u.padre; }).sort(function (a, b) { return (Number(a.orden) - Number(b.orden)) || String(a.nombre).localeCompare(String(b.nombre), 'es', { numeric: true }); });
+  var rec = function (l, g) { l.forEach(function (u) { orden[u.id] = k++; if (g < 10) rec(hijos[u.id] || [], g + 1); }); };
+  rec(raices, 0);
+  return Object.keys(n).concat(Object.keys(rev).filter(function (id) { return !n[id]; })).filter(function (id) { return porId[id]; })
+    .sort(function (a, b) { return (orden[a] != null ? orden[a] : 1e6) - (orden[b] != null ? orden[b] : 1e6); })
+    .map(function (id) { return { id: id, nombre: nombreRecinto(id, t.ubicaciones, niv), n: n[id] || 0 }; });
+}
+
+/**
  * Arma el contenido de un informe (sin las fotos, solo sus id). t: tablas del proyecto (como en resumenTablero,
- * más fotos y usuarios). op: { tipo, recepcion, empresa, grupo, correlativo, emitido, emisor, hoy }.
+ * más fotos y usuarios). op: { tipo, recepcion, ubicacion, fotos ('si'|'no'), grupo, correlativo, emitido, emisor, hoy }.
+ *  - recinto: las observaciones vigentes de una unidad (de una visita o de todas), numeradas y con fotos.
+ *  - consolidado: dashboard y todas las observaciones emitidas a la fecha (no anuladas), con o sin fotos.
+ *  - resumen: solo el dashboard.
  * Devuelve { error } si falta algo o el detalle es demasiado grande.
  */
 function armarInforme(t, op) {
@@ -474,82 +569,94 @@ function armarInforme(t, op) {
   var ruta = function (id) { var r = [], y = porId[id], g = 0; while (y && g++ < 12) { r.unshift(y); y = porId[y.padre]; } return r; };
   var tipo = TIPOS_INFORME[op.tipo] ? op.tipo : '';
   if (!tipo) return { error: 'Elija el tipo de informe.' };
-  var alcance = [], obs = t.obs.slice(), vis = null, emp = null;
-  if (tipo === 'visita') {
-    vis = t.visitas.filter(function (v) { return v.id === op.recepcion; })[0];
-    if (!vis || !vis.n_visita) return { error: 'Elija una visita que ya esté en el servidor.' };
-    obs = obs.filter(function (o) { return o.recepcion === vis.id; });
-    alcance.push(['Visita', 'Visita ' + vis.n_visita + ' · ' + vis.tipo + ' · ' + fechaCl(vis.fecha)]);
-    alcance.push(['ITO a cargo', nomUsr[vis.ito] || vis.ito]);
-    if (vis.asistentes) alcance.push(['Asistentes', vis.asistentes]);
-    alcance.push(['Estado de la visita', vis.estado === 'cerrada' ? 'Cerrada' + (vis.cerrada_en ? ' el ' + fechaCl(String(vis.cerrada_en).slice(0, 10)) : '') : 'Abierta']);
-    if (vis.comentario) alcance.push(['Comentario', vis.comentario]);
-  } else if (tipo === 'empresa') {
-    var eid = String(op.empresa || '');
-    emp = eid === 'sin' ? { id: '', nombre: 'Sin responsable asignado' } : (t.empresas || []).filter(function (e) { return e.id === eid; })[0];
-    if (!emp) return { error: 'Elija la empresa responsable.' };
-    obs = obs.filter(function (o) { return (o.empresa || '') === emp.id || (!emp.id && !(t.empresas || []).some(function (e) { return e.id === o.empresa; })); });
-    alcance.push(['Empresa responsable', emp.nombre + (emp.rut ? ' · RUT ' + emp.rut : '')]);
-    if (emp.contacto || emp.correo) alcance.push(['Contacto', [emp.contacto, emp.correo].filter(Boolean).join(' · ')]);
-    alcance.push(['Incluye', 'Observaciones vigentes de todas las visitas']);
+  var conFotos = tipo === 'recinto' || (tipo === 'consolidado' && op.fotos === 'si');
+  var alcance = [], obs = t.obs.slice(), vis = null, ub = null, nomRec = '';
+  if (tipo === 'recinto') {
+    if (op.recepcion) {
+      vis = t.visitas.filter(function (v) { return v.id === op.recepcion; })[0];
+      if (!vis || !vis.n_visita) return { error: 'Elija una visita que ya esté en el servidor.' };
+      obs = obs.filter(function (o) { return o.recepcion === vis.id; });
+    }
+    ub = porId[op.ubicacion];
+    if (!ub) return { error: 'Elija el recinto.' };
+    obs = obs.filter(function (o) { return o.ubicacion === ub.id; });
+    nomRec = nombreRecinto(ub.id, t.ubicaciones, niv);
+    alcance.push(['Recinto', nomRec]);
+    alcance.push(['Ubicación', textoUbicacion(ruta(ub.id), niv, '')]);
+    var tip = ub.tipologia && (t.catalogos || []).filter(function (c) { return c.id === ub.tipologia; })[0];
+    if (tip) alcance.push(['Tipología', tip.nombre]);
+    if (vis) {
+      alcance.push(['Visita', 'Visita ' + vis.n_visita + ' · ' + vis.tipo + ' · ' + fechaCl(vis.fecha)]);
+      alcance.push(['ITO a cargo', nomUsr[vis.ito] || vis.ito]);
+      if (vis.asistentes) alcance.push(['Asistentes', vis.asistentes]);
+      alcance.push(['Estado de la visita', vis.estado === 'cerrada' ? 'Cerrada' + (vis.cerrada_en ? ' el ' + fechaCl(String(vis.cerrada_en).slice(0, 10)) : '') : 'Abierta']);
+    } else {
+      alcance.push(['Incluye', 'Observaciones vigentes de todas las visitas']);
+    }
   } else {
-    alcance.push(['Incluye', tipo === 'resumen' ? 'Cifras del proyecto (sin el detalle de cada observación)' : 'Observaciones vigentes de todas las visitas']);
-  }
-  if (op.grupo) {
-    if (!porId[op.grupo]) return { error: 'El sector elegido ya no existe.' };
-    obs = obs.filter(function (o) { return dentroDeNodo(o.ubicacion, op.grupo, porId); });
-    alcance.push(['Sector', textoUbicacion(ruta(op.grupo), niv, '')]);
+    alcance.push(['Incluye', tipo === 'resumen' ? 'Cifras del proyecto (sin el detalle de cada observación)' :
+      'Todas las observaciones emitidas a la fecha (no anuladas), ' + (conFotos ? 'con sus fotos' : 'sin fotos')]);
+    if (op.grupo) {
+      if (!porId[op.grupo]) return { error: 'El sector elegido ya no existe.' };
+      obs = obs.filter(function (o) { return dentroDeNodo(o.ubicacion, op.grupo, porId); });
+      alcance.push(['Sector', textoUbicacion(ruta(op.grupo), niv, '')]);
+    }
   }
   alcance.push(['Fecha de corte', fechaCl(op.hoy)]);
-  var tablero = resumenTablero(t, { obs: obs, grupo: op.grupo || '' });
+  var tablero = resumenTablero(t, { obs: obs, grupo: tipo === 'recinto' ? '' : (op.grupo || '') });
 
-  /* Detalle: observaciones vigentes agrupadas por unidad, en el orden de la estructura. */
+  /* Detalle: agrupado por unidad, en el orden de la estructura, y numerado (1, 2, 3…) en todo el informe. */
   var detalle = null, sinObs = [], fotosIds = [];
   if (tipo !== 'resumen') {
-    var vigentes = obs.filter(esVigente);
-    if (vigentes.length > INFORME_MAX_OBS) return { error: 'El informe tendría ' + vigentes.length + ' observaciones (máximo ' + INFORME_MAX_OBS + '). Elija un sector (por ejemplo, un piso)' + (tipo === 'consolidado' ? ' o haga un informe por empresa.' : '.') };
+    var lista = tipo === 'recinto' ? obs.filter(esVigente) : obs.filter(function (o) { return o.estado !== 'Anulada'; });
+    var max = conFotos ? INFORME_MAX_OBS : INFORME_MAX_OBS_SIN_FOTOS;
+    if (lista.length > max) return { error: 'El informe tendría ' + lista.length + ' observaciones (máximo ' + max + (conFotos ? ' con fotos' : '') + '). Elija un sector (por ejemplo, un piso)' + (conFotos ? ' o hágalo sin fotos.' : '.') };
     var orden = {};
     hojasOrdenadas(t.ubicaciones).forEach(function (u, i) { orden[u.id] = i; });
+    var posNodo = function (id) {   // un nodo con hijos (espacio común de un piso) va antes de sus unidades
+      if (orden[id] != null) return orden[id];
+      var hs = t.ubicaciones.filter(function (u) { return dentroDeNodo(u.id, id, porId) && orden[u.id] != null; }).map(function (u) { return orden[u.id]; });
+      return hs.length ? Math.min.apply(null, hs) - 0.5 : 1e6;
+    };
     var fotosDe = {};
-    (t.fotos || []).forEach(function (f) { if (f.estado !== 'quitada' && f.archivo) (fotosDe[f.observacion] = fotosDe[f.observacion] || []).push(f); });
+    if (conFotos) (t.fotos || []).forEach(function (f) { if (f.estado !== 'quitada' && f.archivo) (fotosDe[f.observacion] = fotosDe[f.observacion] || []).push(f); });
     var grupos = {};
-    vigentes.forEach(function (o) { (grupos[o.ubicacion] = grupos[o.ubicacion] || []).push(o); });
-    var sevOrden = { 'Crítica': 0, 'Mayor': 1, 'Menor': 2 };
-    detalle = Object.keys(grupos).sort(function (a, b) { return ((orden[a] != null ? orden[a] : 1e6) - (orden[b] != null ? orden[b] : 1e6)) || a.localeCompare(b); }).map(function (ub) {
+    lista.forEach(function (o) { (grupos[o.ubicacion] = grupos[o.ubicacion] || []).push(o); });
+    var sevOrden = { 'Crítica': 0, 'Mayor': 1, 'Menor': 2 }, num = 0;
+    detalle = Object.keys(grupos).sort(function (a, b) { return (posNodo(a) - posNodo(b)) || a.localeCompare(b); }).map(function (u) {
       return {
-        ubicacion: textoUbicacion(ruta(ub), niv, '') || 'Sin ubicación',
-        obs: grupos[ub].sort(function (a, b) { return String(a.correlativo).localeCompare(String(b.correlativo)); }).map(function (o) {
+        ubicacion: porId[u] ? nombreRecinto(u, t.ubicaciones, niv) : 'Sin ubicación',
+        obs: grupos[u].sort(function (a, b) { return String(a.correlativo).localeCompare(String(b.correlativo)); }).map(function (o) {
           var fs = (fotosDe[o.id] || []).sort(function (a, b) { return ((a.tipo === 'hallazgo' ? 0 : 1) - (b.tipo === 'hallazgo' ? 0 : 1)) || (Number(a.orden) - Number(b.orden)); }).slice(0, INFORME_MAX_FOTOS);
           fs.forEach(function (f) { fotosIds.push(f.id); });
           var e = (t.empresas || []).filter(function (x) { return x.id === o.empresa; })[0];
           return {
-            correlativo: o.correlativo, partida: o.partida, severidad: o.severidad, descripcion: o.descripcion, recinto: o.recinto,
-            referencia: o.referencia, empresa: e ? e.nombre : '', plazo: o.plazo, vencida: !!(o.plazo && String(o.plazo) < op.hoy), estado: o.estado,
+            n: ++num, correlativo: o.correlativo, partida: o.partida, severidad: o.severidad, descripcion: o.descripcion, recinto: o.recinto,
+            referencia: o.referencia, empresa: e ? e.nombre : '', plazo: o.plazo, vencida: !!(esVigente(o) && o.plazo && String(o.plazo) < op.hoy), estado: o.estado,
             registro: (nomUsr[o.creado_por] || o.creado_por || '') + (o.capturada_en ? ' · ' + fechaCl(String(o.capturada_en).slice(0, 10)) : ''),
-            fotos: fs.map(function (f) { return f.id; }), sev: sevOrden[o.severidad] != null ? sevOrden[o.severidad] : 3
+            fotos: fs.map(function (f) { return f.id; }), dims: fs.map(function (f) { return [Number(f.ancho) || 4, Number(f.alto) || 3]; }),
+            sev: sevOrden[o.severidad] != null ? sevOrden[o.severidad] : 3
           };
         })
       };
     });
-    if (tipo === 'visita') {
-      (t.revisiones || []).forEach(function (r) {
-        if (r.recepcion === vis.id && r.estado === 'revisada' && !grupos[r.ubicacion] && (!op.grupo || dentroDeNodo(r.ubicacion, op.grupo, porId))) sinObs.push({ id: r.ubicacion, t: textoUbicacion(ruta(r.ubicacion), niv, ''), o: orden[r.ubicacion] != null ? orden[r.ubicacion] : 1e6 });
-      });
-      sinObs = sinObs.sort(function (a, b) { return a.o - b.o; }).map(function (x) { return x.t; });
-    }
   }
-  var titulo = TIPOS_INFORME[tipo] + (tipo === 'visita' ? ' · Visita ' + vis.n_visita + ' ' + tipoCorto(vis.tipo) : tipo === 'empresa' ? ' · ' + emp.nombre : '');
+  var titulo = TIPOS_INFORME[tipo] + (tipo === 'recinto' ? ' · ' + nomRec + (vis ? ' · ' + tipoCorto(vis.tipo) : '') : '');
   return {
     tipo: tipo, titulo: titulo, tituloCorto: TIPOS_INFORME[tipo], correlativo: op.correlativo || '', emitido: op.emitido || '', emisor: op.emisor || '',
+    conFotos: conFotos, recinto: nomRec,
     proyecto: { codigo: pr.codigo, nombre: pr.nombre, mandante: pr.mandante, contratista: pr.contratista, direccion: [pr.direccion, pr.comuna].filter(Boolean).join(', ') },
     alcance: alcance, tablero: tablero, detalle: detalle, sinObs: sinObs, fotos: fotosIds,
     resumen: { obs: detalle ? detalle.reduce(function (n, g) { return n + g.obs.length; }, 0) : tablero.n.vigentes, unidades: detalle ? detalle.length : tablero.n.unidades, fotos: fotosIds.length }
   };
 }
 
+/** «Informe del recinto · Piso 4 (Depto 423)» → «Recinto · Piso 4 (Depto 423)». */
+function tituloCortoInforme(t) { return String(t || '').replace(/^Informe del recinto/, 'Recinto').replace(/^Informe (de |por )?/, ''); }
+
 /** Nombre de archivo del informe (sin caracteres que Drive o los teléfonos cambien). */
 function nombreInforme(inf) {
-  var s = inf.correlativo + ' ' + inf.titulo.replace(/^Informe (de |por )?/, '').replace(/ · /g, ' ') + ' ' + (inf.emitido || '').slice(0, 10);
+  var s = inf.correlativo + ' ' + tituloCortoInforme(inf.titulo).replace(/ · /g, ' ') + ' ' + (inf.emitido || '').slice(0, 10);
   return s.replace(/[^\wÁÉÍÓÚÑáéíóúñü .-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 120) + '.pdf';
 }
 
@@ -566,7 +673,7 @@ function htmlInforme(inf, fotos, logo) {
     '.cab td{vertical-align:middle}.cab .der{text-align:right}.tit{font-size:15pt;font-weight:bold;letter-spacing:.5pt;color:' + C.tinta + '}' +
     '.sub{font-size:10.5pt;color:' + C.pet + ';font-weight:bold;margin-top:2pt}.num{font-size:9pt;color:' + C.gris + ';margin-top:3pt}' +
     '.raya{height:3pt;background:' + C.pet + ';margin:8pt 0 10pt 0}' +
-    '.datos td{padding:3pt 6pt;border-bottom:1px solid ' + C.linea + ';font-size:9pt}.datos .k{width:28%;color:' + C.gris + '}' +
+    '.datos td{padding:3pt 6pt;border-bottom:1px solid ' + C.linea + ';font-size:9pt}.datos .k{width:15%;color:' + C.gris + '}.datos .v{width:35%}' +
     'h2{font-size:10.5pt;text-transform:uppercase;letter-spacing:.6pt;color:' + C.pet + ';margin:14pt 0 5pt 0;padding-bottom:2pt;border-bottom:1px solid ' + C.linea + '}' +
     '.kpi td{border:1px solid ' + C.linea + ';text-align:center;padding:6pt 3pt;width:16.6%}.kpi b{display:block;font-size:16pt}.kpi span{font-size:7.5pt;color:' + C.gris + '}' +
     '.bar td{padding:2pt 4pt;font-size:8.5pt;vertical-align:middle}.bar .et{width:36%}.bar .val{width:12%;text-align:right;white-space:nowrap}' +
@@ -581,6 +688,14 @@ function htmlInforme(inf, fotos, logo) {
     '.obs .c1{font-weight:bold;font-size:9.5pt}.sev{font-weight:bold;font-size:8pt;text-transform:uppercase}' +
     '.obs .desc{font-size:10pt}.obs .meta{font-size:8pt;color:' + C.gris + '}.fotos td{padding:3pt;width:50%;text-align:center}' +
     '.fotos img{width:250px;border:1px solid ' + C.linea + '}' +
+    '.par{page-break-inside:avoid;margin:0 0 6pt 0}.par>tbody>tr>td,.par>tr>td{padding:0;vertical-align:top}' +
+    '.tar{border:1px solid ' + C.linea + '}.tar td{padding:3pt 5pt;vertical-align:top}' +
+    '.tar .nro{width:16pt;background:' + C.pet + ';color:#FFFFFF;font-weight:bold;font-size:10pt;text-align:center;vertical-align:middle;padding:3pt 2pt}' +
+    '.tar .c1{font-weight:bold;font-size:8.5pt;vertical-align:middle}.tar .sv{text-align:right;vertical-align:middle;white-space:nowrap}' +
+    '.tar .desc{font-size:9pt}.tar .meta{font-size:7.5pt;color:' + C.gris + '}.tar .fo{text-align:center;padding:2pt 4pt 5pt 4pt}.tar .fo td{padding:0 2pt;text-align:center;vertical-align:middle}' +
+    '.lst th{font-size:7.5pt;color:' + C.gris + ';text-align:left;padding:3pt;border-bottom:1px solid ' + C.tinta + '}' +
+    '.lst td{font-size:8pt;padding:2.5pt 3pt;border-bottom:1px solid ' + C.linea + '}.lst tr{page-break-inside:avoid}' +
+    '.lst .gr td{background:' + C.suave + ';font-weight:bold;font-size:8.5pt;padding:4pt 3pt;border-bottom:1px solid ' + C.linea + '}' +
     '.pie{margin-top:16pt;padding-top:5pt;border-top:1px solid ' + C.linea + ';font-size:7.5pt;color:' + C.gris + '}' +
     '.nota{font-size:8pt;color:' + C.gris + ';margin:3pt 0}';
   h.push('<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + e(inf.correlativo + ' ' + inf.titulo) + '</title><style>' + css + '</style></head><body>');
@@ -592,17 +707,27 @@ function htmlInforme(inf, fotos, logo) {
   if (P.contratista) filasDatos.push(['Contratista', P.contratista]);
   if (P.direccion) filasDatos.push(['Dirección', P.direccion]);
   filasDatos = filasDatos.concat(inf.alcance);
-  h.push('<table class="datos">' + filasDatos.map(function (r) { return '<tr><td class="k">' + e(r[0]) + '</td><td>' + e(r[1]) + '</td></tr>'; }).join('') + '</table>');
+  /* Datos en dos columnas (el proyecto, ancho completo), para que el detalle parta en la primera hoja. */
+  var celdas = function (r) { return '<td class="k">' + e(r[0]) + '</td><td class="v">' + e(r[1]) + '</td>'; };
+  var dt = ['<tr>' + celdas(filasDatos[0]).replace('<td class="v">', '<td class="v" colspan="3">') + '</tr>'];
+  for (var q = 1; q < filasDatos.length; q += 2) dt.push('<tr>' + celdas(filasDatos[q]) + (filasDatos[q + 1] ? celdas(filasDatos[q + 1]) : '<td></td><td></td>') + '</tr>');
+  h.push('<table class="datos">' + dt.join('') + '</table>');
 
   /* ---- dashboard: cada sección va en un bloque que no se corta entre páginas ---- */
   var B = [], secs = [];
   var cerrar = function () { if (B.length) secs.push('<table class="blq"><tr><td>' + B.join('') + '</td></tr></table>'); B = []; };
-  var kp = [['Vigentes', T.n.vigentes], ['Críticas', T.n.criticas], ['Mayores', T.n.mayores], ['Menores', T.n.menores], ['Plazo vencido', T.n.vencidas], ['Unidades con obs.', T.n.unidades]];
-  cerrar(); B.push('<h2>Resumen</h2><table class="kpi"><tr>' + kp.map(function (k, i) {
-    var col = i === 1 && k[1] ? C['Crítica'] : i === 4 && k[1] ? C['Crítica'] : C.tinta;
-    return '<td><b style="color:' + col + '">' + k[1] + '</b><span>' + e(k[0]) + '</span></td>';
+  var kp = inf.tipo === 'recinto' ? [['Observaciones', T.n.vigentes], ['Críticas', T.n.criticas], ['Mayores', T.n.mayores], ['Menores', T.n.menores], ['Plazo vencido', T.n.vencidas]] :
+    inf.tipo === 'consolidado' ? [['Emitidas a la fecha', T.n.emitidas], ['Vigentes', T.n.vigentes], ['Críticas', T.n.criticas], ['Mayores', T.n.mayores], ['Menores', T.n.menores], ['Plazo vencido', T.n.vencidas], ['Unidades con obs.', T.n.unidades]] :
+    [['Vigentes', T.n.vigentes], ['Críticas', T.n.criticas], ['Mayores', T.n.mayores], ['Menores', T.n.menores], ['Plazo vencido', T.n.vencidas], ['Unidades con obs.', T.n.unidades]];
+  var anchoKp = Math.floor(1000 / kp.length) / 10;
+  cerrar(); B.push('<h2>Resumen</h2><table class="kpi"><tr>' + kp.map(function (k) {
+    var col = (k[0] === 'Críticas' || k[0] === 'Plazo vencido') && k[1] ? C['Crítica'] : C.tinta;
+    return '<td style="width:' + anchoKp + '%"><b style="color:' + col + '">' + k[1] + '</b><span>' + e(k[0]) + '</span></td>';
   }).join('') + '</tr></table>');
-  B.push('<p class="nota">Vigentes = observaciones no anuladas ni cerradas' + (T.n.anuladas ? ' · ' + T.n.anuladas + ' anulada' + (T.n.anuladas === 1 ? '' : 's') + ' no se cuentan' : '') + '. Plazo vencido = vigentes con plazo anterior a la fecha de corte.</p>');
+  B.push('<p class="nota">' + (inf.tipo === 'recinto' ? 'Observaciones vigentes (no anuladas ni cerradas) de este recinto.' :
+    (inf.tipo === 'consolidado' ? 'Emitidas = registradas y no anuladas, incluidas las cerradas' + (T.n.cerradas ? ' (' + T.n.cerradas + ')' : '') + '. Vigentes = no anuladas ni cerradas; críticas, mayores, menores y plazo vencido se cuentan sobre las vigentes.' :
+      'Vigentes = observaciones no anuladas ni cerradas' + (T.n.anuladas ? ' · ' + T.n.anuladas + ' anulada' + (T.n.anuladas === 1 ? '' : 's') + ' no se cuentan' : '') + '.') +
+    ' Plazo vencido = vigentes con plazo anterior a la fecha de corte.') + '</p>');
   var pix = function (k, w) { return w > 0 ? '<img src="data:image/png;base64,' + (PIXEL_INF[k] || PIXEL_INF.pet) + '" width="' + w + '" height="8" alt="">' : ''; };
   var barras = function (lst, max, color, extra) {
     return '<table class="bar">' + lst.map(function (x) {
@@ -612,50 +737,73 @@ function htmlInforme(inf, fotos, logo) {
         '<td class="val">' + x.n + (extra ? extra(x) : '') + '</td></tr>';
     }).join('') + '</table>';
   };
-  var maxSev = Math.max.apply(null, T.severidad.map(function (x) { return x.n; }).concat([1]));
-  cerrar(); B.push('<h2>Severidad</h2>' + barras(T.severidad, maxSev, function (x) { return x.nombre; }));
-  if (T.avance.tipos.length) {
-    cerrar(); B.push('<h2>Avance de revisión de unidades</h2><p class="nota">' + T.avance.total + ' unidades' + (T.avance.tipologias.length ? ' (' + e(T.avance.tipologias.join(', ')) + ')' : '') + '. Una unidad cuenta como revisada en un tipo de visita si tiene observaciones en esa visita o se marcó «Revisada».</p>');
-    B.push(barras(T.avance.tipos.map(function (x) { return { nombre: x.tipo, n: x.r.pc, r: x.r }; }), 100, 'pet', function (x) { return '% <span style="color:' + C.gris + ';font-size:7.5pt">' + x.r.revisadas + '/' + x.r.total + '</span>'; }));
-    if (T.avance.grupos.length > 1) {
-      B.push('<table class="av" style="margin-top:6pt"><tr><th class="iz">Sector</th><th>Unid.</th>' + T.avance.tipos.map(function (x) { return '<th>' + e(x.corto) + '</th>'; }).join('') + '</tr>' +
-        T.avance.grupos.map(function (g) { return '<tr><td class="iz">' + e(g.nombre) + '</td><td>' + g.total + '</td>' + g.porTipo.map(function (r) { return '<td' + (r.pc === 100 ? ' style="font-weight:bold;color:' + C.pet + '"' : '') + '>' + r.pc + '%<span style="color:' + C.gris + ';font-size:7pt"> ' + r.revisadas + '/' + r.total + '</span></td>'; }).join('') + '</tr>'; }).join('') + '</table>');
+  if (inf.tipo !== 'recinto') {
+    var maxSev = Math.max.apply(null, T.severidad.map(function (x) { return x.n; }).concat([1]));
+    cerrar(); B.push('<h2>Severidad (vigentes)</h2>' + barras(T.severidad, maxSev, function (x) { return x.nombre; }));
+    if (T.avance.tipos.length) {
+      cerrar(); B.push('<h2>Avance de revisión de unidades</h2><p class="nota">' + T.avance.total + ' unidades' + (T.avance.tipologias.length ? ' (' + e(T.avance.tipologias.join(', ')) + ')' : '') + '. Una unidad cuenta como revisada en un tipo de visita si tiene observaciones en esa visita o se marcó «Revisada».</p>');
+      B.push(barras(T.avance.tipos.map(function (x) { return { nombre: x.tipo, n: x.r.pc, r: x.r }; }), 100, 'pet', function (x) { return '% <span style="color:' + C.gris + ';font-size:7.5pt">' + x.r.revisadas + '/' + x.r.total + '</span>'; }));
+      if (T.avance.grupos.length > 1) {
+        B.push('<table class="av" style="margin-top:6pt"><tr><th class="iz">Sector</th><th>Unid.</th>' + T.avance.tipos.map(function (x) { return '<th>' + e(x.corto) + '</th>'; }).join('') + '</tr>' +
+          T.avance.grupos.map(function (g) { return '<tr><td class="iz">' + e(g.nombre) + '</td><td>' + g.total + '</td>' + g.porTipo.map(function (r) { return '<td' + (r.pc === 100 ? ' style="font-weight:bold;color:' + C.pet + '"' : '') + '>' + r.pc + '%<span style="color:' + C.gris + ';font-size:7pt"> ' + r.revisadas + '/' + r.total + '</span></td>'; }).join('') + '</tr>'; }).join('') + '</table>');
+      }
     }
-  }
-  if (T.partidas.length) {
-    var maxP = T.partidas.reduce(function (m, x) { return Math.max(m, x.n); }, 1);
-    cerrar(); B.push('<h2>Observaciones por partida</h2>' + barras(T.partidas, maxP, 'pet', function (x) { return x.criticas ? ' <span style="color:' + C['Crítica'] + '">(' + x.criticas + ' crít.)</span>' : ''; }));
-  }
-  if (T.empresas.length && inf.tipo !== 'empresa') {
-    cerrar(); B.push('<h2>Empresas responsables</h2><table class="emp"><tr><th class="iz">Empresa</th><th>Vigentes</th><th>Críticas</th><th>Plazo vencido</th></tr>' +
-      T.empresas.map(function (x) { return '<tr><td class="iz">' + e(x.nombre) + '</td><td>' + x.n + '</td><td>' + (x.criticas || '—') + '</td><td>' + (x.vencidas || '—') + '</td></tr>'; }).join('') + '</table>');
-  }
-  if (T.evolucion.length) {
-    var maxE = T.evolucion.reduce(function (m, x) { return Math.max(m, x.n); }, 1);
-    cerrar(); B.push('<h2>Evolución por visita</h2><p class="nota">Observaciones nuevas vigentes registradas en cada visita.</p>' +
-      barras(T.evolucion.map(function (x) { return { nombre: x.titulo + ' · ' + fechaCl(x.fecha), n: x.n, criticas: x.criticas }; }), maxE, 'pet', function (x) { return x.criticas ? ' <span style="color:' + C['Crítica'] + '">(' + x.criticas + ' crít.)</span>' : ''; }));
+    if (T.partidas.length) {
+      var maxP = T.partidas.reduce(function (m, x) { return Math.max(m, x.n); }, 1);
+      cerrar(); B.push('<h2>Observaciones vigentes por partida</h2>' + barras(T.partidas, maxP, 'pet', function (x) { return x.criticas ? ' <span style="color:' + C['Crítica'] + '">(' + x.criticas + ' crít.)</span>' : ''; }));
+    }
+    if (T.empresas.length) {
+      cerrar(); B.push('<h2>Empresas responsables</h2><table class="emp"><tr><th class="iz">Empresa</th><th>Vigentes</th><th>Críticas</th><th>Plazo vencido</th></tr>' +
+        T.empresas.map(function (x) { return '<tr><td class="iz">' + e(x.nombre) + '</td><td>' + x.n + '</td><td>' + (x.criticas || '—') + '</td><td>' + (x.vencidas || '—') + '</td></tr>'; }).join('') + '</table>');
+    }
+    if (T.evolucion.length) {
+      var maxE = T.evolucion.reduce(function (m, x) { return Math.max(m, x.n); }, 1);
+      cerrar(); B.push('<h2>Evolución por visita</h2><p class="nota">Observaciones nuevas vigentes registradas en cada visita.</p>' +
+        barras(T.evolucion.map(function (x) { return { nombre: x.titulo + ' · ' + fechaCl(x.fecha), n: x.n, criticas: x.criticas }; }), maxE, 'pet', function (x) { return x.criticas ? ' <span style="color:' + C['Crítica'] + '">(' + x.criticas + ' crít.)</span>' : ''; }));
+    }
   }
   cerrar();
   h.push(secs.join(''));
 
-  /* ---- detalle ---- */
+  /* ---- detalle: tarjetas compactas (dos por fila, con fotos) o lista sin fotos ---- */
+  var img = function (id, d, caja) {
+    var w = d[0] || 4, al = d[1] || 3, k = Math.min(caja[0] / w, caja[1] / al);
+    return '<img src="data:image/' + (String(fotos[id]).slice(0, 5) === 'iVBOR' ? 'png' : 'jpeg') + ';base64,' + fotos[id] + '" width="' + Math.round(w * k) + '" height="' + Math.round(al * k) + '" alt="Foto">';
+  };
+  var tarjeta = function (o) {
+    var fs = [];
+    o.fotos.forEach(function (id, k) { if (fotos && fotos[id]) fs.push([id, o.dims && o.dims[k] || [4, 3]]); });
+    var caja = fs.length === 1 ? [300, 210] : [158, 150];
+    var meta = [o.referencia ? 'Ref.: ' + o.referencia : '', o.partida, 'Responsable: ' + (o.empresa || 'sin asignar'),
+      'Plazo: ' + (o.plazo ? fechaCl(o.plazo) + (o.vencida ? ' (vencido)' : '') : '—'), o.estado && o.estado !== 'Abierta' ? 'Estado: ' + o.estado : '', 'Registró: ' + o.registro].filter(Boolean);
+    return '<table class="tar"><tr><td class="nro">' + o.n + '</td><td class="c1">' + e(o.correlativo) + (o.recinto ? ' · ' + e(o.recinto) : '') + '</td><td class="sv"><span class="sev" style="color:' + (C[o.severidad] || C.gris) + '">' + e(o.severidad) + '</span></td></tr>' +
+      '<tr><td colspan="3" class="desc">' + e(o.descripcion) + '</td></tr>' +
+      '<tr><td colspan="3" class="meta">' + meta.map(e).join(' · ') + '</td></tr>' +
+      (fs.length ? '<tr><td colspan="3" class="fo"><table><tr>' + fs.map(function (x) { return '<td>' + img(x[0], x[1], caja) + '</td>'; }).join('') + '</tr></table></td></tr>' : '') +
+      '</table>';
+  };
   if (inf.detalle) {
-    h.push('<div class="salto"></div><h2>Detalle de observaciones</h2>');
-    if (!inf.detalle.length) h.push('<p>No hay observaciones vigentes en este alcance.</p>');
-    inf.detalle.forEach(function (g) {
-      h.push('<h3>' + e(g.ubicacion) + '</h3>');
-      g.obs.forEach(function (o) {
-        var meta = [o.recinto ? 'Recinto: ' + o.recinto : '', o.referencia ? 'Referencia: ' + o.referencia : '', 'Responsable: ' + (o.empresa || 'sin asignar'),
-          'Plazo: ' + (o.plazo ? fechaCl(o.plazo) + (o.vencida ? ' (vencido)' : '') : '—'), 'Estado: ' + o.estado, 'Registró: ' + o.registro].filter(Boolean);
-        var fs = o.fotos.filter(function (id) { return fotos && fotos[id]; });
-        h.push('<table class="obs"><tr><td class="c1">' + e(o.correlativo) + ' · ' + e(o.partida) + '</td><td style="text-align:right;width:22%"><span class="sev" style="color:' + (C[o.severidad] || C.gris) + '">' + e(o.severidad) + '</span></td></tr>' +
-          '<tr><td colspan="2" class="desc">' + e(o.descripcion) + '</td></tr>' +
-          '<tr><td colspan="2" class="meta">' + meta.map(e).join(' &nbsp;·&nbsp; ') + '</td></tr>' +
-          (fs.length ? '<tr><td colspan="2"><table class="fotos"><tr>' + fs.map(function (id) { return '<td><img src="data:image/' + (String(fotos[id]).slice(0, 5) === 'iVBOR' ? 'png' : 'jpeg') + ';base64,' + fotos[id] + '" width="250" alt="Foto"></td>'; }).join('') + (fs.length === 1 ? '<td></td>' : '') + '</tr></table></td></tr>' : '') +
-          '</table>');
+    var total = inf.detalle.reduce(function (n, g) { return n + g.obs.length; }, 0);
+    if (inf.tipo === 'recinto') h.push('<h2>Observaciones (' + total + ')</h2>');
+    else h.push('<div class="salto"></div><h2>Detalle de observaciones (' + total + ')</h2>');
+    if (!total) h.push('<p>' + (inf.tipo === 'recinto' ? 'No hay observaciones vigentes en este recinto.' : 'No hay observaciones emitidas en este alcance.') + '</p>');
+    if (inf.conFotos) {
+      inf.detalle.forEach(function (g) {
+        for (var k = 0; k < g.obs.length; k += 2) {
+          /* El título de la unidad va en el mismo bloque que su primera fila, para que no quede solo al final de una hoja. */
+          var tit = k === 0 && inf.tipo !== 'recinto' ? '<tr><td colspan="3"><h3>' + e(g.ubicacion) + '</h3></td></tr>' : '';
+          h.push('<table class="par">' + tit + '<tr><td style="width:49.2%">' + tarjeta(g.obs[k]) + '</td><td style="width:1.6%"></td><td style="width:49.2%">' + (g.obs[k + 1] ? tarjeta(g.obs[k + 1]) : '') + '</td></tr></table>');
+        }
       });
-    });
-    if (inf.sinObs && inf.sinObs.length) h.push('<h2>Unidades revisadas sin observaciones</h2><p>' + inf.sinObs.map(e).join(' · ') + '</p>');
+    } else if (total) {
+      h.push('<table class="lst"><thead><tr><th style="width:4%">N°</th><th style="width:14%">Correlativo</th><th style="width:11%">Recinto</th><th style="width:13%">Partida</th><th>Descripción</th><th style="width:7%">Sev.</th><th style="width:13%">Responsable</th><th style="width:9%">Plazo</th><th style="width:7%">Estado</th></tr></thead><tbody>' +
+        inf.detalle.map(function (g) {
+          return '<tr class="gr"><td colspan="9">' + e(g.ubicacion) + '</td></tr>' + g.obs.map(function (o) {
+            return '<tr><td>' + o.n + '</td><td>' + e(o.correlativo) + '</td><td>' + e(o.recinto || '—') + '</td><td>' + e(o.partida) + '</td><td>' + e(o.descripcion) + (o.referencia ? ' <span style="color:' + C.gris + '">(' + e(o.referencia) + ')</span>' : '') + '</td>' +
+              '<td style="color:' + (C[o.severidad] || C.gris) + ';font-weight:bold">' + e(o.severidad) + '</td><td>' + e(o.empresa || '—') + '</td><td style="white-space:nowrap' + (o.vencida ? ';color:' + C['Crítica'] : '') + '">' + (o.plazo ? e(fechaCl(o.plazo)) : '—') + '</td><td>' + e(o.estado) + '</td></tr>';
+          }).join('');
+        }).join('') + '</tbody></table>');
+    }
   }
   h.push('<div class="pie">' + e(inf.correlativo) + ' · ' + e(inf.titulo) + ' · Emitido ' + e(fechaCl((inf.emitido || '').slice(0, 10))) + (inf.emitido && inf.emitido.length > 15 ? ' ' + e(inf.emitido.slice(11, 16)) : '') + (inf.emisor ? ' por ' + e(inf.emisor) : '') +
     '<br>Generado con GIP · ITO Recepciones. GIP Gestión Integral de Proyectos · gipchile.com</div>');

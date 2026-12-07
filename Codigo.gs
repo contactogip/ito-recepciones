@@ -173,6 +173,49 @@ function instalarActivadores() {
   ScriptApp.newTrigger('tareaPeriodica').timeBased().everyMinutes(10).create();
 }
 
+/**
+ * Deja como tipos de visita los de la Biblioteca GIP (TIPOS_VISITA: R0, R1, R2, RF y Recepción Provisoria) en la
+ * Biblioteca y en todos los proyectos. Ejecútela una vez desde el editor después de actualizar el código.
+ * Los demás tipos quedan quitados (activo = no) y las visitas ya creadas conservan el suyo. Si se repite, no duplica.
+ */
+function actualizarTiposVisita() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    CTX = contexto();
+    const n = aplicarTiposVisita('actualización de tipos de visita');
+    if (n) registrar('actualización', 'tipos de visita', 'Catalogos', '', TIPOS_VISITA.join(', ') + ' · ' + n + ' fila(s)');
+    terminar();
+    Logger.log(n ? 'Tipos de visita actualizados: ' + n + ' fila(s) del catálogo.' : 'Los tipos de visita ya estaban al día.');
+    return n;
+  } finally { lock.releaseLock(); }
+}
+
+function aplicarTiposVisita(quien) {
+  const cat = leerTabla('Catalogos').filter(function (c) { return c.tipo === 'recepcion'; });
+  const ambitos = { gip: 1 };
+  leerTabla('Proyectos').forEach(function (p) { ambitos[p.id] = 1; });
+  cat.forEach(function (c) { ambitos[c.ambito] = 1; });
+  const filas = [];
+  Object.keys(ambitos).forEach(function (a) {
+    /* La plantilla de cada tipo de proyecto ya no trae tipos propios: los da la Base GIP. */
+    const lista = a.indexOf('tipo:') === 0 ? [] : TIPOS_VISITA, deA = cat.filter(function (c) { return c.ambito === a; }), usados = {};
+    lista.forEach(function (nombre, i) {
+      const k = claveTexto(nombre), orden = 100 + (i + 1) * 10;   // el mismo orden que la copia desde la Biblioteca
+      const x = deA.filter(function (c) { return !usados[c.id] && claveTexto(c.nombre) === k; }).sort(function (p, q) { return (p.activo === 'no') - (q.activo === 'no'); })[0];
+      if (x) {
+        usados[x.id] = 1;
+        if (x.nombre !== nombre || x.activo === 'no' || Number(x.orden) !== orden) filas.push({ id: x.id, nombre: nombre, orden: orden, activo: 'si' });
+      } else {
+        filas.push({ id: Utilities.getUuid(), ambito: a, tipo: 'recepcion', nombre: nombre, partida: '', valor: '', orden: orden, activo: 'si' });
+      }
+    });
+    deA.forEach(function (c) { if (!usados[c.id] && c.activo !== 'no') filas.push({ id: c.id, activo: 'no' }); });
+  });
+  if (filas.length) guardarFilas('Catalogos', filas, quien);
+  return filas.length;
+}
+
 /** Copia la Biblioteca GIP inicial (compartido.js) a la hoja Catalogos, solo si aún no existe. */
 function sembrarBiblioteca() {
   if (leerTabla('Catalogos').some(function (x) { return !esIdProyecto(x.ambito); })) return;
@@ -1244,9 +1287,10 @@ function accFotoVer(p, u) {
  * y el HTML; Google lo convierte a PDF, que queda en Drive › Informes › ‹código› con su correlativo
  * INF-‹código›-0001. El correlativo se reserva con el candado; lo lento (leer fotos y convertir) va sin candado.
  * Si algo falla, se quita la fila y el número vuelve a quedar libre.
- * Tipos: visita, consolidado, empresa y resumen (solo cifras). Opcional: un sector (por ejemplo, un piso).
+ * Tipos: recinto (una unidad, de una visita o de todas), consolidado (con o sin fotos) y resumen (solo cifras).
+ * El consolidado y el resumen admiten un sector (por ejemplo, un piso).
+ * Las fotos van en su tamaño miniatura (480 px): el informe pone varias observaciones por hoja y así pesa poco.
  */
-const INFORME_FOTOS_GRANDES = 60;    // hasta esta cantidad de fotos se usa el tamaño de informe (800 px); más, la miniatura (480 px)
 const INFORME_FOTOS_MAX = 150;       // más fotos que esto: una sola foto por observación
 
 function carpetaInformes(pr) {
@@ -1267,16 +1311,16 @@ function tablasProyecto(pr) {
 /** Fotos del informe en base64, leídas de Drive. */
 function fotosInforme(t, inf) {
   if (inf.fotos.length > INFORME_FOTOS_MAX && inf.detalle) {
-    inf.detalle.forEach(function (g) { g.obs.forEach(function (o) { o.fotos = o.fotos.slice(0, 1); }); });
+    inf.detalle.forEach(function (g) { g.obs.forEach(function (o) { o.fotos = o.fotos.slice(0, 1); o.dims = (o.dims || []).slice(0, 1); }); });
     inf.fotos = [];
     inf.detalle.forEach(function (g) { g.obs.forEach(function (o) { inf.fotos = inf.fotos.concat(o.fotos); }); });
   }
-  const grande = inf.fotos.length <= INFORME_FOTOS_GRANDES, porId = {}, out = {};
+  const porId = {}, out = {};
   t.fotos.forEach(function (f) { porId[f.id] = f; });
   inf.fotos.forEach(function (id) {
     const f = porId[id];
     if (!f) return;
-    const fid = grande ? (f.archivo_informe || f.miniatura) : (f.miniatura || f.archivo_informe);
+    const fid = f.miniatura || f.archivo_informe;
     try { out[id] = Utilities.base64Encode(DriveApp.getFileById(fid).getBlob().getBytes()); } catch (e) { /* la foto ya no está en Drive */ }
   });
   return out;
@@ -1292,7 +1336,7 @@ function accInformeGenerar(p, u) {
   exigirRol(u, pr.id, ['admin', 'ito']);
   const t = tablasProyecto(pr);
   const quien = usuario(u.correo), emitido = iso(new Date());
-  const op = { tipo: String(x.tipo || ''), recepcion: String(x.recepcion || ''), empresa: String(x.empresa || ''), grupo: String(x.grupo || ''), hoy: t.hoy, emitido: emitido, emisor: quien && quien.nombre || u.correo };
+  const op = { tipo: String(x.tipo || ''), recepcion: String(x.recepcion || ''), ubicacion: String(x.ubicacion || ''), fotos: x.fotos === 'si' ? 'si' : 'no', grupo: String(x.grupo || ''), hoy: t.hoy, emitido: emitido, emisor: quien && quien.nombre || u.correo };
   /* Primero se arma sin número: si falta algo, no se gasta un correlativo. */
   const inf = armarInforme(t, op);
   if (inf.error) fallar(inf.error);
@@ -1304,9 +1348,9 @@ function accInformeGenerar(p, u) {
     inf.correlativo = 'INF-' + pr.codigo + '-' + String(n).padStart(4, '0');
     guardarFilas('Proyectos', [{ id: pr.id, n_inf: n }], u.correo);
     guardarFilas('Informes', [{
-      id: id, correlativo: inf.correlativo, proyecto: pr.id, recepcion: op.tipo === 'visita' ? op.recepcion : '', alcance: op.tipo,
-      empresa: op.tipo === 'empresa' ? op.empresa : '', estado: 'generando', progreso: 0, pdf: '', xlsx: '', enviado_a: '', enviado_en: '',
-      detalle: JSON.stringify({ titulo: inf.titulo, grupo: op.grupo })
+      id: id, correlativo: inf.correlativo, proyecto: pr.id, recepcion: op.tipo === 'recinto' ? op.recepcion : '', alcance: op.tipo,
+      empresa: '', estado: 'generando', progreso: 0, pdf: '', xlsx: '', enviado_a: '', enviado_en: '',
+      detalle: JSON.stringify({ titulo: inf.titulo, grupo: op.grupo, ubicacion: op.tipo === 'recinto' ? op.ubicacion : '', conFotos: inf.conFotos })
     }], u.correo);
     terminar();
   } finally { lock.releaseLock(); }
@@ -1331,7 +1375,7 @@ function accInformeGenerar(p, u) {
     }
     const res = guardarFilas('Informes', [{
       id: id, estado: 'lista', progreso: 100, pdf: archivo.getId(),
-      detalle: JSON.stringify({ titulo: inf.titulo, grupo: op.grupo, obs: inf.resumen.obs, unidades: inf.resumen.unidades, fotos: inf.fotos.length, bytes: archivo.getSize(), nombre: archivo.getName() })
+      detalle: JSON.stringify({ titulo: inf.titulo, grupo: op.grupo, ubicacion: op.tipo === 'recinto' ? op.ubicacion : '', conFotos: inf.conFotos, obs: inf.resumen.obs, unidades: inf.resumen.unidades, fotos: inf.fotos.length, bytes: archivo.getSize(), nombre: archivo.getName() })
     }], u.correo);
     registrar(u.correo, 'informe generado', 'Informes', id, inf.correlativo + ' · ' + inf.titulo);
     terminar();
@@ -1868,6 +1912,14 @@ function pruebas() {
     r = llamar({ action: 'proyecto_crear', token: tJ.token, proyecto: { id: P1, codigo: 'zz salud', nombre: 'Clínica de prueba', tipo: 'Salud', inicio: '01-03-2027' }, admin: { correo: 'adm.prueba' + D }, avisar: true });
     ok('Administrador general crea un proyecto de Salud', r.ok && r.filas.Proyectos[0].codigo === 'ZZ-SALUD' && r.filas.Proyectos[0].niveles === 'Edificio|Piso|Servicio|Recinto' && r.filas.Proyectos[0].inicio === '2027-03-01', corto(r));
     ok('El proyecto recibe su catálogo desde la Biblioteca GIP', r.ok && r.filas.Catalogos.length > 50 && r.filas.Catalogos.every(function (c) { return c.ambito === P1; }) && r.filas.Catalogos.some(function (c) { return c.nombre === 'Pabellones' && c.tipo === 'tipologia'; }));
+    const tiposDe = function (amb) { return leerTabla('Catalogos').filter(function (c) { return c.ambito === amb && c.tipo === 'recepcion' && c.activo !== 'no'; }).sort(function (x, y) { return x.orden - y.orden; }).map(function (c) { return c.nombre; }).join('|'); };
+    ok('Sus tipos de visita son R0, R1, R2, RF y Recepción Provisoria', tiposDe(P1) === TIPOS_VISITA.join('|'), tiposDe(P1));
+    const rec1 = leerTabla('Catalogos').filter(function (c) { return c.ambito === P1 && c.nombre === 'Revisión 1 (R1)'; })[0];
+    guardarFilas('Catalogos', [{ id: Utilities.getUuid(), ambito: P1, tipo: 'recepcion', nombre: 'Pre-entrega de unidades', partida: '', valor: '', orden: 5, activo: 'si' },
+      { id: rec1.id, nombre: 'revision 1 (r1)', activo: 'no' }, { id: Utilities.getUuid(), ambito: 'tipo:Salud', tipo: 'recepcion', nombre: 'Recepción de recintos clínicos', partida: '', valor: '', orden: 10, activo: 'si' }], 'prueba');
+    const nTipos = aplicarTiposVisita('prueba');
+    ok('Actualizar tipos de visita: quita los antiguos y repone los de GIP sin duplicar', nTipos === 3 && tiposDe(P1) === TIPOS_VISITA.join('|') && tiposDe('gip') === TIPOS_VISITA.join('|') && tiposDe('tipo:Salud') === '' &&
+      buscar('Catalogos', rec1.id).nombre === 'Revisión 1 (R1)' && aplicarTiposVisita('prueba') === 0, nTipos + ' · ' + tiposDe(P1));
     ok('Se nombra al administrador del proyecto', r.ok && r.filas.Participantes.length === 1 && r.filas.Participantes[0].rol === 'admin');
     ok('Se avisa por correo al administrador del proyecto', PRUEBA.correos.length === 1);
     r = llamar({ action: 'proyecto_crear', token: tJ.token, proyecto: { id: P1, codigo: 'ZZ-SALUD', nombre: 'Clínica de prueba', tipo: 'Salud' } });
@@ -2081,26 +2133,31 @@ function pruebas() {
     r = llamar({ action: 'visita_guardar', token: tA.token, visita: { id: Utilities.getUuid(), proyecto: P1, tipo: 'R1 · Segunda revisión' } });
     ok('La visita siguiente vuelve a ser la n.º 2', r.ok && r.filas.Recepciones[0].n_visita === 2, corto(r));
 
-    /* 6. Informes PDF: visita, consolidado, por empresa y resumen. */
+    /* 6. Informes PDF: del recinto, consolidado (con o sin fotos) y resumen. */
     const I1 = Utilities.getUuid(), I2 = Utilities.getUuid(), I3 = Utilities.getUuid(), I4 = Utilities.getUuid();
-    r = llamar({ action: 'informe_generar', token: tL.token, informe: { id: I1, proyecto: P1, tipo: 'visita', recepcion: V1 } });
+    r = llamar({ action: 'informe_generar', token: tL.token, informe: { id: I1, proyecto: P1, tipo: 'recinto', recepcion: V1, ubicacion: urg.id } });
     ok('Lectura no genera informes', !r.ok && r.kind === 'permiso', corto(r));
-    r = llamar({ action: 'informe_generar', token: tI.token, informe: { id: I1, proyecto: P1, tipo: 'visita', recepcion: Utilities.getUuid() } });
+    r = llamar({ action: 'informe_generar', token: tI.token, informe: { id: I1, proyecto: P1, tipo: 'recinto', recepcion: Utilities.getUuid(), ubicacion: urg.id } });
     ok('Informe de una visita que no existe: error, sin gastar número', !r.ok && !buscar('Proyectos', P1).n_inf && !leerTabla('Informes').length, corto(r));
-    r = llamar({ action: 'informe_generar', token: tI.token, informe: { id: I1, proyecto: P1, tipo: 'visita', recepcion: V1 } });
-    const inf1 = r.ok && r.filas.Informes[0];
-    ok('La ITO genera el informe de visita: INF-ZZ-SALUD-0001, con su PDF en Drive', !!inf1 && inf1.correlativo === 'INF-ZZ-SALUD-0001' && inf1.estado === 'lista' && !!inf1.pdf && DriveApp.getFileById(inf1.pdf).getMimeType() === 'application/pdf', corto(r));
-    ok('Trae las 2 observaciones vigentes de la visita', !!inf1 && JSON.parse(inf1.detalle).obs === 2, inf1 && inf1.detalle);
-    r = llamar({ action: 'informe_generar', token: tI.token, informe: { id: I1, proyecto: P1, tipo: 'visita', recepcion: V1 } });
+    r = llamar({ action: 'informe_generar', token: tI.token, informe: { id: I1, proyecto: P1, tipo: 'recinto', recepcion: V1 } });
+    ok('Sin elegir el recinto: error, sin gastar número', !r.ok && /recinto/.test(r.msg) && !buscar('Proyectos', P1).n_inf, corto(r));
+    r = llamar({ action: 'informe_generar', token: tI.token, informe: { id: I1, proyecto: P1, tipo: 'empresa', empresa: 'sin' } });
+    ok('El informe por empresa ya no existe', !r.ok && !buscar('Proyectos', P1).n_inf, corto(r));
+    r = llamar({ action: 'informe_generar', token: tI.token, informe: { id: I1, proyecto: P1, tipo: 'recinto', recepcion: V1, ubicacion: urg.id } });
+    const inf1 = r.ok && r.filas.Informes[0], det1 = inf1 ? JSON.parse(inf1.detalle) : {};
+    ok('La ITO genera el informe del recinto: INF-ZZ-SALUD-0001, con su PDF en Drive', !!inf1 && inf1.correlativo === 'INF-ZZ-SALUD-0001' && inf1.estado === 'lista' && inf1.alcance === 'recinto' && inf1.recepcion === V1 && !!inf1.pdf && DriveApp.getFileById(inf1.pdf).getMimeType() === 'application/pdf', corto(r));
+    ok('Trae las 2 observaciones vigentes del recinto en esa visita, con fotos', det1.obs === 2 && det1.unidades === 1 && det1.conFotos === true && det1.ubicacion === urg.id && det1.titulo.indexOf('Informe del recinto · ') === 0, inf1 && inf1.detalle);
+    r = llamar({ action: 'informe_generar', token: tI.token, informe: { id: I1, proyecto: P1, tipo: 'recinto', recepcion: V1, ubicacion: urg.id } });
     ok('Reenviar el mismo pedido no crea otro informe', r.ok && r.repetido === true && leerTabla('Informes').length === 1, corto(r));
     r = llamar({ action: 'informe_descargar', token: tL.token, id: I1 });
-    ok('Lectura descarga el PDF', r.ok && Utilities.newBlob(Utilities.base64Decode(r.datos)).getDataAsString().indexOf('%PDF') === 0 && r.nombre.indexOf('INF-ZZ-SALUD-0001 ') === 0, corto(r));
-    r = llamar({ action: 'informe_generar', token: tA.token, informe: { id: I2, proyecto: P1, tipo: 'consolidado' } });
-    ok('Consolidado del proyecto: INF-ZZ-SALUD-0002', r.ok && r.filas.Informes[0].correlativo === 'INF-ZZ-SALUD-0002', corto(r));
-    r = llamar({ action: 'informe_generar', token: tA.token, informe: { id: I3, proyecto: P1, tipo: 'empresa', empresa: 'sin' } });
-    ok('Por empresa responsable (sin responsable asignado)', r.ok && JSON.parse(r.filas.Informes[0].detalle).obs >= 1, corto(r));
-    r = llamar({ action: 'informe_generar', token: tA.token, informe: { id: Utilities.getUuid(), proyecto: P1, tipo: 'empresa', empresa: '' } });
-    ok('Por empresa sin elegir la empresa: error', !r.ok, corto(r));
+    ok('Lectura descarga el PDF', r.ok && Utilities.newBlob(Utilities.base64Decode(r.datos)).getDataAsString().indexOf('%PDF') === 0 && r.nombre.indexOf('INF-ZZ-SALUD-0001 Recinto ') === 0, corto(r));
+    const emitidas = leerTabla('Observaciones').filter(function (o) { return o.proyecto === P1 && o.estado !== 'Anulada'; }).length;
+    r = llamar({ action: 'informe_generar', token: tA.token, informe: { id: I2, proyecto: P1, tipo: 'consolidado', fotos: 'no' } });
+    const det2 = r.ok ? JSON.parse(r.filas.Informes[0].detalle) : {};
+    ok('Consolidado sin fotos: INF-ZZ-SALUD-0002, con todas las observaciones emitidas', r.ok && r.filas.Informes[0].correlativo === 'INF-ZZ-SALUD-0002' && det2.conFotos === false && det2.obs === emitidas, corto(r) + ' · ' + emitidas);
+    r = llamar({ action: 'informe_generar', token: tA.token, informe: { id: I3, proyecto: P1, tipo: 'consolidado', fotos: 'si' } });
+    const det3 = r.ok ? JSON.parse(r.filas.Informes[0].detalle) : {};
+    ok('Consolidado con fotos: INF-ZZ-SALUD-0003', r.ok && det3.conFotos === true && det3.obs === emitidas && r.filas.Informes[0].correlativo === 'INF-ZZ-SALUD-0003', corto(r));
     r = llamar({ action: 'informe_generar', token: tA.token, informe: { id: I4, proyecto: P1, tipo: 'resumen', grupo: urg.padre } });
     ok('Resumen ejecutivo de un sector', r.ok && r.filas.Informes[0].alcance === 'resumen' && r.filas.Informes[0].correlativo === 'INF-ZZ-SALUD-0004', corto(r));
     r = llamar({ action: 'informe_borrar', token: tI.token, id: I4 });

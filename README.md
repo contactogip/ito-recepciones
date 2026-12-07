@@ -200,7 +200,7 @@ En *Ajustes → Personas* se maneja la cuenta de cada persona:
 
 Desde ahí se abre como una app y funciona sin señal.
 
-**Registrar una visita.** En el proyecto, toque **Nueva visita**, elija el tipo (por ejemplo *R0 · Primera revisión*) y toque **Crear visita y registrar**. Se puede hacer sin señal: el número de visita lo pone el servidor al enviarla.
+**Registrar una visita.** En el proyecto, toque **Nueva visita**, elija el tipo (*Revisión 0 (R0)*, *Revisión 1 (R1)*, *Revisión 2 (R2)*, *Revisión Final (RF)* o *Recepción Provisoria*) y toque **Crear visita y registrar**. Se puede hacer sin señal: el número de visita lo pone el servidor al enviarla. En la lista del proyecto, cada visita se muestra con su número y dónde se trabajó, por ejemplo *Visita 1 · Piso 3 · 305* (o *Piso 3 · 305, 306 y 307*, *Piso 3 y Piso 4 · 6 unidades*); debajo van el tipo, la fecha y la ITO. Mientras no tenga nada registrado, se ve con el tipo: *Visita 1 · R0*.
 
 **Registrar observaciones** (meta: menos de 30 segundos cada una):
 
@@ -223,7 +223,7 @@ Desde ahí se abre como una app y funciona sin señal.
 
 **Control de unidades.** En el proyecto, *Control de unidades* muestra por piso cuántas unidades se revisaron en cada tipo de visita (por ejemplo R0, R1 y Rf), y en cada unidad la fecha y el n.º de observaciones. Se puede filtrar por tipología (por ejemplo, solo deptos).
 
-> **Tipos de visita R0, R1 y Rf.** Los proyectos habitacionales nuevos los traen en el catálogo. En un proyecto creado antes, agréguelos en *Catálogo del proyecto → Tipos de recepción*: `R0 · Primera revisión`, `R1 · Segunda revisión` y `Rf · Revisión final`. Lo que va antes del « · » es el nombre corto que se ve en el control.
+> **Tipos de visita.** Todos los proyectos traen los mismos cinco: Revisión 0 (R0), Revisión 1 (R1), Revisión 2 (R2), Revisión Final (RF) y Recepción Provisoria. La sigla entre paréntesis es el nombre corto que se ve en el control y en el dashboard. Para pasar a estos tipos la Biblioteca GIP y los proyectos creados antes, ejecute una vez `actualizarTiposVisita()` en el editor de Apps Script: deja quitados los tipos antiguos y las visitas ya creadas conservan el suyo. El administrador del proyecto puede ajustarlos en *Catálogo del proyecto → Tipos de recepción*.
 
 ## 9. Reportes e informes PDF
 
@@ -238,16 +238,15 @@ En el proyecto, toque **Reportes e informes PDF**.
 - **Evolución por visita:** observaciones nuevas en cada visita.
 
 **Generar un informe PDF** (administrador del proyecto e ITO residentes). Elija el tipo:
-- **Informe de visita:** las observaciones de una visita con sus fotos, agrupadas por unidad, y las unidades revisadas sin observaciones.
-- **Consolidado del proyecto:** todas las observaciones vigentes, con fotos.
-- **Por empresa responsable:** solo las de un contratista (o las que no tienen responsable).
+- **Informe del recinto:** las observaciones vigentes de una unidad, por ejemplo *Piso 4 (Depto 423)*, o del espacio común de un piso, *Piso 4 (espacio común)*. Elija la visita (o «Todas las visitas») y el recinto. Las observaciones van numeradas (1, 2, 3…), dos por fila y con hasta 2 fotos cada una, así caben varias por hoja.
+- **Consolidado del proyecto:** el dashboard y la lista de todas las observaciones emitidas a la fecha (las no anuladas, incluidas las cerradas). Elija **Sin fotos** (una tabla, más liviano) o **Con fotos** (en el mismo formato del informe del recinto).
 - **Resumen ejecutivo:** solo el dashboard, en una o dos páginas.
 
-Opcional: acotar a un sector (por ejemplo, un piso). Antes de generar, la app muestra cuántas observaciones, unidades y fotos incluirá.
+El consolidado y el resumen se pueden acotar a un sector (por ejemplo, un piso). Antes de generar, la app muestra cuántas observaciones y fotos incluirá.
 
-Cada informe empieza con los datos del proyecto y el dashboard, y sigue con el detalle (hasta 2 fotos por observación). Se arma en el servidor con su número **INF-‹código›-0001** y queda en Drive › **Informes › ‹código›**. Al terminar se descarga solo. Puede tardar hasta 2 minutos y necesita señal. Los informes anteriores quedan en la lista para volver a descargarlos; el perfil de lectura también puede descargarlos.
+Cada informe empieza con los datos del proyecto y del alcance. Se arma en el servidor con su número **INF-‹código›-0001** y queda en Drive › **Informes › ‹código›**. Al terminar se descarga solo. Puede tardar hasta 2 minutos y necesita señal. Los informes anteriores quedan en la lista para volver a descargarlos; el perfil de lectura también puede descargarlos.
 
-**Límites.** Hasta 300 observaciones por informe (si son más, elija un piso o haga uno por empresa). Con más de 60 fotos se usa la foto más liviana y con más de 150, una sola foto por observación.
+**Peso y límites.** Las fotos del informe van en su tamaño liviano (480 px), por eso un informe pesa poco. Hasta 300 observaciones con fotos y 3.000 sin fotos (si son más, elija un piso o haga el consolidado sin fotos). Con más de 150 fotos, va una sola foto por observación.
 
 **Borrar un informe** (solo el administrador del proyecto): la ✕ junto al informe. Se quitan la fila y el PDF, sin dejar registro; si era el último número, queda libre.
 
