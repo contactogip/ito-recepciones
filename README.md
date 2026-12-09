@@ -238,6 +238,7 @@ En el proyecto, toque **Reportes e informes PDF**.
 
 **Dashboard.** Muestra las cifras del proyecto. Se puede ver todo o solo un tipo de visita (por ejemplo, solo R1).
 - **Resumen:** vigentes, críticas, mayores, menores, con plazo vencido y unidades con observaciones. Vigentes son las que no están anuladas ni cerradas.
+- **Seguimiento por revisión:** una fila por revisión (R0, R1, R2, RF…), con las que **venían** pendientes de antes, las **nuevas**, las **levantadas** y las que **pasan** pendientes a la siguiente (venían + nuevas − levantadas), más el **% levantado** acumulado (levantadas hasta esa revisión sobre las emitidas hasta ella). Las anuladas no cuentan. Es siempre de todo el proyecto, aunque se elija un tipo de visita arriba, y las visitas con nombres antiguos de tipo (*R0 · Primera revisión*) cuentan en su misma revisión.
 - **Severidad.**
 - **Avance de unidades:** % de unidades revisadas en cada tipo de visita (R0, R1, Rf…), en total y por piso.
 - **Por partida.**
@@ -246,8 +247,8 @@ En el proyecto, toque **Reportes e informes PDF**.
 
 **Generar un informe PDF** (administrador del proyecto e ITO residentes). Elija el tipo:
 - **Informe del recinto:** las observaciones de una unidad, por ejemplo *Piso 4 (Depto 423)*, o del espacio común de un piso, *Piso 4 (espacio común)*. Elija la visita (o «Todas las visitas») y el recinto. Las observaciones van numeradas (1, 2, 3…), dos por fila y con hasta 2 fotos cada una, así caben varias por hoja. En una revisión (R1, R2…) trae las pendientes: las nuevas de esa visita y las que vienen sin levantar de las anteriores (marcadas *Viene de R0*); al final, una lista de las que se levantaron en esa revisión.
-- **Consolidado del proyecto:** el dashboard y la lista de todas las observaciones emitidas a la fecha (las no anuladas, incluidas las cerradas). Elija **Sin fotos** (una tabla, más liviano) o **Con fotos** (en el mismo formato del informe del recinto).
-- **Resumen ejecutivo:** solo el dashboard, en una o dos páginas.
+- **Consolidado del proyecto:** el dashboard (con el seguimiento por revisión) y la lista de todas las observaciones emitidas a la fecha (las no anuladas, incluidas las cerradas). Cada observación dice su recorrido por las revisiones: *Emitida en R0 · Levantada en R1* o *Pendiente desde R0* (con fotos, también el número de visita). Elija **Sin fotos** (una tabla, más liviano) o **Con fotos** (en el mismo formato del informe del recinto).
+- **Resumen ejecutivo:** solo el dashboard, con el seguimiento por revisión, en una o dos páginas.
 
 El consolidado y el resumen se pueden acotar a un sector (por ejemplo, un piso). Antes de generar, la app muestra cuántas observaciones y fotos incluirá.
 

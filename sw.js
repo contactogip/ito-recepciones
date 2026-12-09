@@ -8,7 +8,7 @@
  *
  * Si cambia la lista de archivos, suba el número de VERSION.
  */
-const VERSION = 'gip-ito-8';
+const VERSION = 'gip-ito-9';
 const BASICOS = ['./', 'index.html', 'config.js', 'compartido.js', 'manifest.webmanifest', 'logo-gip.png', 'marca-gip.png', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'favicon-32.png'];
 
 self.addEventListener('install', function (e) {

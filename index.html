@@ -284,6 +284,9 @@ textarea.desc{min-height:72px;font:16px/1.4 var(--f-body)}
 .tabla tfoot td{font-weight:700;background:var(--surface-2)}
 .tabla tbody tr[data-act]{cursor:pointer}
 .tabla tbody tr.sel{background:var(--accent-soft)}
+/* Seguimiento por revisión: seis columnas que deben caber en un teléfono */
+.tabla.segrev th{padding:10px 3px;letter-spacing:0;font-size:11.5px}.tabla.segrev td{padding:9px 3px}
+.tabla.segrev th:first-child,.tabla.segrev td:first-child{padding-left:12px}.tabla.segrev th:last-child,.tabla.segrev td:last-child{padding-right:10px}
 .tabla .okc{color:var(--ok)}.tabla .medio{color:var(--warn)}.tabla .cero{color:var(--muted)}
 .tabla.det td.hecha{color:var(--ok)}
 .tabla.det td.hecha .ico{width:18px;height:18px;vertical-align:-4px}
@@ -2482,6 +2485,16 @@ VISTAS.reportes = function (r) {
   h += '<p class="muted small">Vigentes = no anuladas ni cerradas' + (T.n.anuladas ? ' (' + plural(T.n.anuladas, 'anulada', 'anuladas') + ' no se cuentan)' : '') + '. Plazo vencido = vigentes con plazo anterior a hoy.</p>';
   if (!T.n.vigentes && !T.evolucion.length) h += vacio('Aún no hay observaciones. Cuando se registren visitas, aquí se verán las cifras del proyecto.');
   else {
+    const S = T.seguimiento;
+    if (S && S.filas.length) {
+      const pcB = function (pc) { return '<b class="' + (pc === 100 ? 'okc' : pc ? 'medio' : 'cero') + '">' + pc + '%</b>'; };
+      h += '<h2 class="sec">Seguimiento por revisión</h2><div class="card tabla-c"><p class="nota-c">Por cada revisión: las que venían pendientes, las nuevas, las levantadas y las que pasan pendientes a la siguiente. % levantado acumulado; sin anuladas.</p>' +
+        '<table class="tabla segrev"><thead><tr><th>Revisión</th><th>Venían</th><th>Nuevas</th><th>Levant.</th><th>Pasan</th><th>% lev.</th></tr></thead><tbody>' +
+        S.filas.map(function (x) {
+          return '<tr><td>' + esc(x.corto) + '<small>' + plural(x.visitas, 'visita', 'visitas') + '</small></td><td>' + x.vienen + '</td><td>' + x.nuevas + '</td><td>' + x.levantadas + '</td><td>' + x.pendientes + '</td><td>' + pcB(x.pc) + '</td></tr>';
+        }).join('') + '</tbody>' +
+        (S.filas.length > 1 ? '<tfoot><tr><td>Total</td><td></td><td>' + S.emitidas + '</td><td>' + S.levantadas + '</td><td>' + S.pendientes + '</td><td>' + pcB(S.pc) + '</td></tr></tfoot>' : '') + '</table></div>';
+    }
     const maxS = Math.max.apply(null, T.severidad.map(function (x) { return x.n; }).concat([1]));
     h += '<h2 class="sec">Severidad</h2><div class="card">' + barrasHtml(T.severidad, maxS, function (x) { return 'sev-' + norm(x.nombre).replace(/[^a-z]/g, ''); }) + '</div>';
     if (T.avance.tipos.length) {

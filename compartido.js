@@ -406,6 +406,76 @@ function estadoObsTexto(o, visitas) {
   return 'Levantada' + (vc ? ' en ' + tipoCorto(vc.tipo) + (vc.n_visita ? ' (Visita ' + vc.n_visita + ')' : '') : '');
 }
 
+/**
+ * Recorrido de una observación por las revisiones: «Emitida en R0 · Levantada en R1» o «Pendiente desde R0».
+ * largo: con el número de visita («Emitida en R0 (Visita 1) · Levantada en R1 (Visita 3)»).
+ */
+function recorridoObs(o, visitas, largo) {
+  var por = function (id) { return id ? visitas.filter(function (v) { return v.id === id; })[0] : null; };
+  var txt = function (v) { return tipoCorto(v.tipo) + (largo && v.n_visita ? ' (Visita ' + v.n_visita + ')' : ''); };
+  var va = por(o.recepcion);
+  if (o.estado === 'Anulada') return 'Anulada';
+  if (o.estado === 'Cerrada') {
+    var vc = por(o.recepcion_verif);
+    return (va ? 'Emitida en ' + txt(va) + ' · ' : '') + (vc ? 'Levantada en ' + txt(vc) : 'Cerrada');
+  }
+  return (va ? 'Pendiente desde ' + txt(va) : 'Pendiente') + (o.estado === 'Informada' ? ' · por verificar' : '');
+}
+
+/** Orden de una revisión por su código: R0, R1, R2… RF y después las demás (Recepción Provisoria…). */
+function rangoRevision(corto) {
+  var s = String(corto || ''), m = s.match(/^R(\d+)$/i);
+  if (m) return Number(m[1]);
+  if (/^RF$/i.test(s)) return 500;
+  var i = TIPOS_VISITA.map(function (x) { return claveTexto(tipoCorto(x)); }).indexOf(claveTexto(s));
+  return 1000 + (i < 0 ? 99 : i);
+}
+
+/**
+ * Seguimiento por revisión (R0 → R1 → R2 → RF…): en cada una, las observaciones que venían pendientes de antes, las
+ * nuevas, las levantadas y las que quedan pendientes y pasan a la siguiente, con el % levantado acumulado.
+ * Las visitas se agrupan por su código (R0, R1…): un nombre antiguo («R0 · Primera revisión») cuenta en la misma.
+ * Anuladas no cuentan. enGrupo(ubicación) acota a un sector; grupo: su id (para contar solo las visitas que trabajaron en él).
+ */
+function seguimientoRevisiones(t, enGrupo, grupo) {
+  var claveDe = function (tp) { return claveTexto(tipoCorto(tp)); };
+  var revs = {}, lista = [], porId = {};
+  var rev = function (tp) {
+    var k = claveDe(tp);
+    if (!revs[k]) {
+      var oficial = TIPOS_VISITA.filter(function (x) { return claveDe(x) === k; })[0] || tp;
+      revs[k] = { tipo: oficial, corto: tipoCorto(oficial), rango: rangoRevision(tipoCorto(oficial)), visitas: 0, vienen: 0, nuevas: 0, levantadas: 0, pendientes: 0, pc: 0 };
+      lista.push(revs[k]);
+    }
+    return revs[k];
+  };
+  t.visitas.forEach(function (v) {
+    porId[v.id] = v;
+    if (grupo && !ubicacionesDeVisita(v.id, t.obs, t.revisiones).some(enGrupo)) return;
+    rev(v.tipo).visitas++;
+  });
+  var obs = t.obs.filter(function (o) { return o.estado !== 'Anulada' && porId[o.recepcion] && enGrupo(o.ubicacion); });
+  obs.forEach(function (o) { rev(porId[o.recepcion].tipo); if (o.estado === 'Cerrada' && porId[o.recepcion_verif]) rev(porId[o.recepcion_verif].tipo); });
+  lista.sort(function (a, b) { return (a.rango - b.rango) || a.corto.localeCompare(b.corto, 'es'); });
+  lista.forEach(function (x, i) { x.i = i; });
+  obs.forEach(function (o) {
+    var e = revs[claveDe(porId[o.recepcion].tipo)];
+    e.nuevas++;
+    if (o.estado !== 'Cerrada') return;
+    var vc = porId[o.recepcion_verif], c = vc ? revs[claveDe(vc.tipo)] : e;
+    if (c.i < e.i) c = e;   // levantada en una revisión de código anterior al de la suya: cuenta en la suya
+    c.levantadas++;
+  });
+  var pend = 0, emit = 0, lev = 0;
+  var pc = function () { return !emit ? 0 : lev === emit ? 100 : Math.min(99, Math.round(lev * 100 / emit)); };
+  lista = lista.filter(function (x) { return x.visitas || x.nuevas || x.levantadas; });
+  lista.forEach(function (x) {
+    x.vienen = pend; emit += x.nuevas; lev += x.levantadas; pend += x.nuevas - x.levantadas;
+    x.pendientes = pend; x.pc = pc(); delete x.i; delete x.rango;
+  });
+  return { filas: lista, visitas: lista.reduce(function (n, x) { return n + x.visitas; }, 0), emitidas: emit, levantadas: lev, pendientes: pend, pc: pc() };
+}
+
 /** «Visita 3 · Piso 4 · 423»; mientras no tenga nada registrado, «Visita 3 · R1». */
 function tituloDeVisita(v, lugar) { return (v.n_visita ? 'Visita ' + v.n_visita : 'Visita nueva') + ' · ' + (lugar || tipoCorto(v.tipo)); }
 
@@ -560,7 +630,9 @@ function resumenTablero(t, f) {
     n: { emitidas: alc.length - (est['Anulada'] || 0), cerradas: est['Cerrada'] || 0, vigentes: vig.length, criticas: sev['Crítica'] || 0, mayores: sev['Mayor'] || 0, menores: sev['Menor'] || 0, anuladas: est['Anulada'] || 0, vencidas: vencidas, unidades: Object.keys(unidadesObs).length, visitas: visitas.filter(function (v) { return v.n_visita; }).length },
     severidad: SEVERIDADES_INF.map(function (s) { return { nombre: s, n: sev[s] || 0 }; }),
     estados: Object.keys(est).sort().map(function (k) { return { nombre: k, n: est[k] }; }),
-    partidas: partidas, empresas: empresas, avance: avance, evolucion: evolucion
+    partidas: partidas, empresas: empresas, avance: avance, evolucion: evolucion,
+    /* De todo el proyecto (o del sector), aunque el dashboard esté acotado a un tipo de visita. */
+    seguimiento: seguimientoRevisiones(t, enGrupo, f.grupo || '')
   };
 }
 
@@ -697,6 +769,8 @@ function armarInforme(t, op) {
             n: ++num, correlativo: o.correlativo, partida: o.partida, severidad: o.severidad, descripcion: o.descripcion, recinto: o.recinto,
             referencia: o.referencia, empresa: e ? e.nombre : '', plazo: o.plazo, vencida: !!(esVigente(o) && o.plazo && String(o.plazo) < op.hoy), estado: estadoObsTexto(o, t.visitas),
             origen: vis && o.recepcion !== vis.id ? origenObs(o, t.visitas) : '',
+            /* En el consolidado: en qué revisión se emitió y en cuál se levantó (con fotos, también el número de visita). */
+            recorrido: tipo === 'consolidado' ? recorridoObs(o, t.visitas, conFotos) : '',
             registro: (nomUsr[o.creado_por] || o.creado_por || '') + (o.capturada_en ? ' · ' + fechaCl(String(o.capturada_en).slice(0, 10)) : ''),
             fotos: fs.map(function (f) { return f.id; }), dims: fs.map(function (f) { return [Number(f.ancho) || 4, Number(f.alto) || 3]; }),
             sev: sevOrden[o.severidad] != null ? sevOrden[o.severidad] : 3
@@ -812,6 +886,22 @@ function htmlInforme(inf, fotos, logo) {
     }).join('') + '</table>';
   };
   if (inf.tipo !== 'recinto') {
+    var S = T.seguimiento;
+    if (S && S.filas.length) {
+      /* Barra corta del % levantado (con PNG de 1 px, como las demás: el conversor de Google no pinta fondos). */
+      var mini = function (pc) { var w = Math.round(50 * pc / 100); return pix('pet', w) + pix('pista', 50 - w); };
+      var filaS = function (x, total) {
+        return '<tr' + (total ? ' style="font-weight:bold"' : '') + '><td class="iz"' + (total ? ' style="border-top:1px solid ' + C.tinta + '"' : '') + '>' + e(total ? 'Total a la fecha' : x.tipo) + '</td>' +
+          [x.visitas, total ? '' : x.vienen, x.nuevas, x.levantadas, x.pendientes].map(function (v) { return '<td' + (total ? ' style="border-top:1px solid ' + C.tinta + '"' : '') + '>' + (v === '' ? '' : v) + '</td>'; }).join('') +
+          '<td style="white-space:nowrap' + (total ? ';border-top:1px solid ' + C.tinta : '') + (x.pc === 100 ? ';color:' + C.pet : '') + '">' + mini(x.pc) + ' ' + x.pc + '%</td></tr>';
+      };
+      cerrar(); B.push('<h2>Seguimiento por revisión</h2>' +
+        '<table class="emp"><tr><th class="iz">Revisión</th><th>Visitas</th><th>Venían de antes</th><th>Nuevas</th><th>Levantadas</th><th>Pendientes que pasan a la siguiente</th><th>% levantado</th></tr>' +
+        S.filas.map(function (x) { return filaS(x); }).join('') +
+        (S.filas.length > 1 ? filaS({ visitas: S.visitas, nuevas: S.emitidas, levantadas: S.levantadas, pendientes: S.pendientes, pc: S.pc }, true) : '') + '</table>' +
+        '<p class="nota">Pendientes que pasan = venían de antes + nuevas − levantadas: siguen abiertas al terminar esa revisión y pasan a la siguiente (en la última, son las pendientes a la fecha). ' +
+        '% levantado = levantadas hasta esa revisión sobre las emitidas hasta ella. No se cuentan las anuladas.</p>');
+    }
     var maxSev = Math.max.apply(null, T.severidad.map(function (x) { return x.n; }).concat([1]));
     cerrar(); B.push('<h2>Severidad (vigentes)</h2>' + barras(T.severidad, maxSev, function (x) { return x.nombre; }));
     if (T.avance.tipos.length) {
@@ -848,12 +938,13 @@ function htmlInforme(inf, fotos, logo) {
     var fs = [];
     o.fotos.forEach(function (id, k) { if (fotos && fotos[id]) fs.push([id, o.dims && o.dims[k] || [4, 3]]); });
     var caja = fs.length === 1 ? [300, 210] : [158, 150];
-    var meta = [o.origen, o.referencia ? 'Ref.: ' + o.referencia : '', o.partida, 'Responsable: ' + (o.empresa || 'sin asignar'),
-      'Plazo: ' + (o.plazo ? fechaCl(o.plazo) + (o.vencida ? ' (vencido)' : '') : '—'), o.estado && o.estado !== 'Abierta' ? 'Estado: ' + o.estado : '', 'Registró: ' + o.registro].filter(Boolean);
-    if (o.origen) meta[0] = '<b style="color:' + C.pet + '">' + e(o.origen) + '</b>';
+    var dest = o.origen || o.recorrido || '';
+    var meta = [dest, o.referencia ? 'Ref.: ' + o.referencia : '', o.partida, 'Responsable: ' + (o.empresa || 'sin asignar'),
+      'Plazo: ' + (o.plazo ? fechaCl(o.plazo) + (o.vencida ? ' (vencido)' : '') : '—'), !o.recorrido && o.estado && o.estado !== 'Abierta' ? 'Estado: ' + o.estado : '', 'Registró: ' + o.registro].filter(Boolean);
+    if (dest) meta[0] = '<b style="color:' + (o.recorrido && !/^Emitida/.test(o.recorrido) ? C.tinta : C.pet) + '">' + e(dest) + '</b>';
     return '<table class="tar"><tr><td class="nro" bgcolor="#E6F0F2">' + o.n + '</td><td class="c1">' + e(o.correlativo) + (o.recinto ? ' · ' + e(o.recinto) : '') + '</td><td class="sv"><span class="sev" style="color:' + (C[o.severidad] || C.gris) + '">' + e(o.severidad) + '</span></td></tr>' +
       '<tr><td colspan="3" class="desc">' + e(o.descripcion) + '</td></tr>' +
-      '<tr><td colspan="3" class="meta">' + meta.map(function (x, k) { return k === 0 && o.origen ? x : e(x); }).join(' · ') + '</td></tr>' +
+      '<tr><td colspan="3" class="meta">' + meta.map(function (x, k) { return k === 0 && dest ? x : e(x); }).join(' · ') + '</td></tr>' +
       (fs.length ? '<tr><td colspan="3" class="fo"><table><tr>' + fs.map(function (x) { return '<td>' + img(x[0], x[1], caja) + '</td>'; }).join('') + '</tr></table></td></tr>' : '') +
       '</table>';
   };
@@ -871,11 +962,13 @@ function htmlInforme(inf, fotos, logo) {
         }
       });
     } else if (total) {
-      h.push('<table class="lst"><thead><tr><th style="width:4%">N°</th><th style="width:14%">Correlativo</th><th style="width:11%">Recinto</th><th style="width:13%">Partida</th><th>Descripción</th><th style="width:7%">Sev.</th><th style="width:13%">Responsable</th><th style="width:9%">Plazo</th><th style="width:7%">Estado</th></tr></thead><tbody>' +
+      var rec = inf.tipo === 'consolidado';
+      h.push('<table class="lst"><thead><tr><th style="width:4%">N°</th><th style="width:14%">Correlativo</th><th style="width:' + (rec ? 9 : 11) + '%">Recinto</th><th style="width:' + (rec ? 11 : 13) + '%">Partida</th><th>Descripción</th><th style="width:7%">Sev.</th><th style="width:' + (rec ? 11 : 13) + '%">Responsable</th><th style="width:8%">Plazo</th><th style="width:' + (rec ? 13 : 7) + '%">Estado</th></tr></thead><tbody>' +
         inf.detalle.map(function (g) {
           return '<tr class="gr"><td colspan="9">' + e(g.ubicacion) + '</td></tr>' + g.obs.map(function (o) {
             return '<tr><td>' + o.n + '</td><td>' + e(o.correlativo) + '</td><td>' + e(o.recinto || '—') + '</td><td>' + e(o.partida) + '</td><td>' + e(o.descripcion) + (o.referencia ? ' <span style="color:' + C.gris + '">(' + e(o.referencia) + ')</span>' : '') + '</td>' +
-              '<td style="color:' + (C[o.severidad] || C.gris) + ';font-weight:bold">' + e(o.severidad) + '</td><td>' + e(o.empresa || '—') + '</td><td style="white-space:nowrap' + (o.vencida ? ';color:' + C['Crítica'] : '') + '">' + (o.plazo ? e(fechaCl(o.plazo)) : '—') + '</td><td>' + e(o.estado) + '</td></tr>';
+              '<td style="color:' + (C[o.severidad] || C.gris) + ';font-weight:bold">' + e(o.severidad) + '</td><td>' + e(o.empresa || '—') + '</td><td style="white-space:nowrap' + (o.vencida ? ';color:' + C['Crítica'] : '') + '">' + (o.plazo ? e(fechaCl(o.plazo)) : '—') + '</td>' +
+              (o.recorrido ? '<td' + (/^Emitida/.test(o.recorrido) ? ' style="color:' + C.pet + '"' : '') + '>' + o.recorrido.split(' · ').map(e).join('<br>') + '</td>' : '<td>' + e(o.estado) + '</td>') + '</tr>';
           }).join('');
         }).join('') + '</tbody></table>');
     }

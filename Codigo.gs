@@ -2271,6 +2271,19 @@ function pruebas() {
     const jpgL = Utilities.base64Encode(Utilities.newBlob('foto del levantamiento').getBytes());
     r = llamar({ action: 'foto_subir', token: tI.token, foto: { id: FL, observacion: O9, tipo: 'levantamiento', orden: 1, ancho: 1600, alto: 1200 }, grande: jpgL, informe: jpgL, mini: jpgL });
     ok('La ITO agrega la foto del levantamiento', r.ok && buscar('Fotos', FL).tipo === 'levantamiento', corto(r));
+    const tS = tablasProyecto(buscar('Proyectos', P1)), S = resumenTablero(tS).seguimiento;
+    const sR0 = S.filas.filter(function (x) { return x.corto === 'R0'; })[0], sR1 = S.filas.filter(function (x) { return x.corto === 'R1'; })[0];
+    ok('Seguimiento por revisión: R0 y después R1 (los nombres antiguos de los tipos cuentan en la misma revisión)', !!sR0 && !!sR1 && S.filas.indexOf(sR0) < S.filas.indexOf(sR1) && sR0.tipo === 'Revisión 0 (R0)' && sR1.visitas === 2, JSON.stringify(S));
+    ok('En R1 venían las pendientes de R0, se levantaron 2 y el resto pasa a la siguiente, con el % levantado', !!sR0 && !!sR1 && sR0.vienen === 0 && sR0.levantadas === 0 && sR0.pendientes === sR0.nuevas &&
+      sR1.vienen === sR0.pendientes && sR1.levantadas === 2 && sR1.pendientes === sR1.vienen + sR1.nuevas - 2 && S.levantadas === 2 && S.pendientes === S.emitidas - 2 &&
+      S.pc === (S.emitidas === 2 ? 100 : Math.min(99, Math.round(200 / S.emitidas))), JSON.stringify(S));
+    const infS = armarInforme(tS, { tipo: 'consolidado', fotos: 'no', hoy: tS.hoy }), obsS = [].concat.apply([], infS.detalle.map(function (g) { return g.obs; }));
+    const recO2 = obsS.filter(function (o) { return o.correlativo === 'OBS-ZZ-SALUD-0002'; })[0];
+    ok('Consolidado: cada observación dice en qué revisión se emitió y en cuál se levantó', !!recO2 && recO2.recorrido === 'Emitida en R0 · Levantada en R1' && obsS.some(function (o) { return o.recorrido === 'Pendiente desde R0'; }), JSON.stringify(obsS.map(function (o) { return o.recorrido; })));
+    const infSF = armarInforme(tS, { tipo: 'consolidado', fotos: 'si', hoy: tS.hoy }), recO2F = [].concat.apply([], infSF.detalle.map(function (g) { return g.obs; })).filter(function (o) { return o.correlativo === 'OBS-ZZ-SALUD-0002'; })[0];
+    ok('Con fotos, también con el número de visita', !!recO2F && recO2F.recorrido === 'Emitida en R0 (Visita 1) · Levantada en R1 (Visita ' + (nVis0 + 1) + ')', recO2F && recO2F.recorrido);
+    const hS = htmlInforme(infS, {}, ''), hR = htmlInforme(armarInforme(tS, { tipo: 'resumen', hoy: tS.hoy }), {}, ''), hRec = htmlInforme(armarInforme(tS, { tipo: 'recinto', recepcion: VR1, ubicacion: urg.id, hoy: tS.hoy }), {}, '');
+    ok('El consolidado y el resumen ejecutivo traen el seguimiento por revisión (el informe del recinto no)', hS.indexOf('Seguimiento por revisión') > 0 && hS.indexOf('Levantada en R1') > 0 && hR.indexOf('Seguimiento por revisión') > 0 && hRec.indexOf('Seguimiento por revisión') < 0);
     r = llamar({ action: 'informe_generar', token: tI.token, informe: { id: I5, proyecto: P1, tipo: 'recinto', recepcion: VR1, ubicacion: urg.id } });
     const det5 = r.ok ? JSON.parse(r.filas.Informes[0].detalle) : {};
     const siguen = leerTabla('Observaciones').filter(function (o) { return o.ubicacion === urg.id && o.recepcion !== VR1 && o.estado === 'Abierta'; }).length;
