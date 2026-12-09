@@ -310,6 +310,17 @@ textarea.desc{min-height:72px;font:16px/1.4 var(--f-body)}
 .brow .val{font-weight:700;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
 .brow .val small{font-weight:500;color:var(--muted);margin-left:4px}
 .brow .val em{font-style:normal;font-weight:600;color:var(--sev-critica);margin-left:4px;font-size:12.5px}
+.brow .val em.lev{color:var(--accent)}
+/* revisión siguiente: pendientes de revisiones anteriores */
+.pend-ant{display:flex;align-items:center;gap:10px;width:100%;margin-top:10px;padding:10px 12px;border:1.5px solid var(--warn);border-radius:10px;background:var(--warn-soft);color:var(--ink);text-align:left;min-height:52px}
+.pend-ant span{flex:1;min-width:0}.pend-ant b{display:block;font:700 15px var(--f-title);color:var(--warn)}.pend-ant small{display:block;font-size:13px;color:var(--muted)}
+.sub-ant{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 2px 6px;font:600 13px var(--f-title);color:var(--warn)}
+.fila .tx span.origen{color:var(--accent);font-weight:600;font-size:13px}
+.verif-top{display:flex;gap:12px;align-items:flex-start}.verif-top>div{flex:1;min-width:0}
+.verif-top .mini-v{flex:0 0 84px;width:84px;height:84px;padding:0;border:0;border-radius:10px;overflow:hidden;background:var(--surface-2)}
+.mini-v img{width:100%;height:100%;object-fit:cover;display:block}
+.verif.hecha{border-left:4px solid var(--ok)}
+em.npend{font-style:normal;display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;margin-left:4px;border-radius:999px;background:var(--warn);color:var(--surface);font:700 12px/1 var(--f-body)}
 .tablero .nota-c{font-size:13px;color:var(--muted);padding:10px 14px 0;margin:0}
 .lista li.inf{display:flex;align-items:center}
 .lista li.inf .fila{flex:1;min-width:0}
@@ -828,14 +839,32 @@ function tituloVisita(v) {
   return tituloDeVisita(v, lugarVisita(ubicacionesDeVisita(v.id, obsDeVisita(v.id), filas('Revisiones')), ubics, niveles(proyecto(v.proyecto))));
 }
 function obsDeVisita(vid) { return filas('Observaciones').filter(function (o) { return o.recepcion === vid; }); }
-function fotosDe(oid) { return filas('Fotos').filter(function (f) { return f.observacion === oid && f.estado !== 'quitada'; }).sort(function (a, b) { return (a.tipo === b.tipo ? 0 : a.tipo === 'hallazgo' ? -1 : 1) || (a.orden - b.orden); }); }
+/** Fotos de una observación: las del hallazgo (por defecto), las del levantamiento ('levantamiento') o todas ('*'). */
+function fotosDe(oid, tipo) {
+  tipo = tipo || 'hallazgo';
+  return filas('Fotos').filter(function (f) { return f.observacion === oid && f.estado !== 'quitada' && (tipo === '*' || (f.tipo || 'hallazgo') === tipo); }).sort(function (a, b) { return (a.tipo === b.tipo ? 0 : a.tipo === 'hallazgo' ? -1 : 1) || (a.orden - b.orden); });
+}
 function revisionDe(vid, ub) { return filas('Revisiones').filter(function (r) { return r.recepcion === vid && r.ubicacion === ub; })[0] || null; }
 function puedeCapturar(pid) { const r = rolEn(pid), p = proyecto(pid); return (r === 'admin' || r === 'ito') && p && p.estado !== 'cerrado'; }
 function puedeEditarObs(o) {
   if (!o || o.estado === 'Anulada') return false;
   const v = D.Recepciones.get(o.recepcion), r = rolEn(o.proyecto);
-  return r === 'admin' || (r === 'ito' && o.creado_por === yo().correo && v && v.estado === 'abierta');
+  return r === 'admin' || (r === 'ito' && o.estado !== 'Cerrada' && o.creado_por === yo().correo && v && v.estado === 'abierta');
 }
+/** Levantar (cerrar) en la visita v una observación pendiente de una visita anterior: cualquier ITO del proyecto o el administrador. */
+function puedeLevantar(o, v) {
+  if (!o || !v || o.estado === 'Anulada' || o.estado === 'Cerrada' || v.estado !== 'abierta' || !puedeCapturar(v.proyecto)) return false;
+  const va = D.Recepciones.get(o.recepcion);
+  return !!va && ordenVisita(va) < ordenVisita(v);
+}
+/** Deshacer «Levantada»: quien la levantó mientras esa visita sigue abierta, o el administrador. */
+function puedeDeshacer(o) {
+  if (!o || o.estado !== 'Cerrada') return false;
+  const r = rolEn(o.proyecto), vc = D.Recepciones.get(o.recepcion_verif);
+  return r === 'admin' || (r === 'ito' && o.cerrada_por === yo().correo && !!vc && vc.estado === 'abierta');
+}
+/** Lo que pasa a una unidad en una visita: nuevas, las que vienen de revisiones anteriores y las levantadas en ella. */
+function listadoDe(v, ub) { return listadoUnidad(v, ub, filas('Observaciones').filter(function (o) { return o.proyecto === v.proyecto; }), visitasDe(v.proyecto)); }
 /** Borrar sin dejar registro: el administrador del proyecto siempre; la ITO lo suyo mientras la visita sigue abierta. */
 function puedeBorrarObs(o) {
   if (!o || !o.correlativo) return false;
@@ -883,6 +912,7 @@ function controlProyecto(pid) {
     if (esObs) c.n++;
   };
   filas('Observaciones').forEach(function (o) { const v = vis[o.recepcion]; if (v && o.estado !== 'Anulada') marca(o.ubicacion, v, true); });
+  filas('Observaciones').forEach(function (o) { const v = vis[o.recepcion_verif]; if (v && o.estado === 'Cerrada') marca(o.ubicacion, v, false); });
   filas('Revisiones').forEach(function (r) { const v = vis[r.recepcion]; if (v && r.estado === 'revisada') marca(r.ubicacion, v, false); });
   return res;
 }
@@ -895,7 +925,7 @@ function controlProyecto(pid) {
  * que sus fotos. Si no hay señal se reintenta con espera creciente, al volver la señal y al volver a la app.
  */
 const COLA = { items: [], enviando: false, timer: null, fallos: 0, n: 0 };
-const TABLA_DE = { visita_guardar: 'Recepciones', obs_guardar: 'Observaciones', obs_anular: 'Observaciones', revision_guardar: 'Revisiones', foto_subir: 'Fotos' };
+const TABLA_DE = { visita_guardar: 'Recepciones', obs_guardar: 'Observaciones', obs_anular: 'Observaciones', obs_verificar: 'Observaciones', revision_guardar: 'Revisiones', foto_subir: 'Fotos' };
 function enCola() { return COLA.items.filter(function (q) { return !q.error; }).length; }
 function conError() { return COLA.items.filter(function (q) { return q.error; }).length; }
 function guardarQ(q) { return idb.put('cola', { id: q.id, seq: q.seq, accion: q.accion, ref: q.ref, intentos: q.intentos || 0, error: q.error || '', creado: q.creado }); }
@@ -922,7 +952,8 @@ function dependencias(q) {
     if (q.accion === 'obs_anular') d.push('obs_guardar:' + q.ref);
     return d;
   }
-  if (q.accion === 'foto_subir') { const f = D.Fotos.get(q.ref); return f ? ['obs_guardar:' + f.observacion] : []; }
+  if (q.accion === 'obs_verificar') { const o = D.Observaciones.get(q.ref); return ['obs_guardar:' + q.ref].concat(o && o.recepcion_verif ? ['visita_guardar:' + o.recepcion_verif] : []); }
+  if (q.accion === 'foto_subir') { const f = D.Fotos.get(q.ref); return f ? ['obs_guardar:' + f.observacion].concat(f.tipo === 'levantamiento' ? ['obs_verificar:' + f.observacion] : []) : []; }
   if (q.accion === 'revision_guardar') { const r = D.Revisiones.get(q.ref); return r ? ['visita_guardar:' + r.recepcion] : []; }
   return [];
 }
@@ -936,6 +967,7 @@ async function cargaDe(q) {
   if (q.accion === 'visita_guardar') { const v = D.Recepciones.get(q.ref); return v ? { visita: sinLocal(v) } : null; }
   if (q.accion === 'obs_guardar') { const o = D.Observaciones.get(q.ref); return o ? { obs: Object.assign(sinLocal(o), { nuevo: !o.correlativo }) } : null; }
   if (q.accion === 'obs_anular') { const o = D.Observaciones.get(q.ref); return o && o.estado === 'Anulada' ? { id: o.id, motivo: o.motivo_anulacion } : null; }
+  if (q.accion === 'obs_verificar') { const o = D.Observaciones.get(q.ref); return o ? { id: o.id, levantada: o.estado === 'Cerrada', recepcion: o.recepcion_verif || '', comentario: o.ultimo_comentario || '' } : null; }
   if (q.accion === 'revision_guardar') { const r = D.Revisiones.get(q.ref); return r ? { revision: sinLocal(r) } : null; }
   if (q.accion === 'foto_subir') {
     const f = D.Fotos.get(q.ref);
@@ -1012,6 +1044,7 @@ function textoCola(q) {
   if (q.accion === 'visita_guardar') return tituloVisita(x) + (x.estado === 'cerrada' ? ' (cierre)' : '');
   if (q.accion === 'revision_guardar') { const u = D.Ubicaciones.get(x.ubicacion); return 'Unidad revisada · ' + (u ? textoUbic(u, '') : ''); }
   if (q.accion === 'foto_subir') { const o = D.Observaciones.get(x.observacion); return 'Foto ' + x.orden + ' · ' + (o ? (o.correlativo || o.partida) : 'observación'); }
+  if (q.accion === 'obs_verificar') return (x.estado === 'Cerrada' ? 'Levantada · ' : 'Reabierta · ') + (x.correlativo || '') + ' · ' + x.ubicacion_txt;
   return (q.accion === 'obs_anular' ? 'Anulación · ' : 'Observación · ') + (x.correlativo ? x.correlativo + ' · ' : '') + x.ubicacion_txt + ' · ' + x.partida;
 }
 /** Borra del teléfono una observación que nunca llegó al servidor, con sus fotos. */
@@ -1048,6 +1081,7 @@ async function quitarBorrado(q) {
   if (q.accion === 'visita_guardar') await eliminarVisitaLocal(q.ref);
   else if (q.accion === 'revision_guardar') { const r = D.Revisiones.get(q.ref); await eliminarVisitaLocal(r ? r.recepcion : ''); }
   else if (q.accion === 'foto_subir') { const f = D.Fotos.get(q.ref); if (f) await eliminarLocal(f.observacion); }
+  else if (q.accion === 'obs_verificar') { await quitarDeCola(q); SY.v = 0; sincronizar(); return; }   // se borró la visita donde se verificó: se vuelve a lo del servidor
   else await eliminarLocal(q.ref);
   if (COLA.items.indexOf(q) >= 0) await quitarDeCola(q);
 }
@@ -1308,6 +1342,83 @@ async function cambiarVisita(id, cambio, msg) {
   await encolar('visita_guardar', id);
   toast(msg); render();
 }
+/* ---------- revisión siguiente: levantar lo pendiente de visitas anteriores ---------- */
+
+/** Fotos del levantamiento (el «después»): hasta 2, con el mismo sello y compresión que las del hallazgo. */
+async function agregarFotosLev(input) {
+  const l = ui.lev;
+  if (!l) return;
+  const files = Array.from(input.files || []);
+  input.value = '';
+  const o = D.Observaciones.get(l.id), pr = o ? proyecto(o.proyecto) : null;
+  for (const file of files) {
+    if (l.fotos.length >= 2) { toast('Máximo 2 fotos del levantamiento.', true); break; }
+    if (file.type && !/^image\//.test(file.type)) continue;
+    const f = { id: uuid(), file: file, url: URL.createObjectURL(file), marcas: [], res: null, error: '', capturada: isoLocal() };
+    const sello = prefs.sello === false ? '' : fechaHora(f.capturada) + ' · ' + (pr ? pr.codigo : '');
+    f.proc = procesarFoto(f, sello).then(function (res) { f.res = res; render(); }, function (e) { f.error = e.message || 'No se pudo leer la foto.'; render(); });
+    l.fotos.push(f);
+  }
+  render();
+}
+/** Marca como levantada (cerrada) en la visita vid una observación de una visita anterior. Queda en la cola si no hay señal. */
+async function levantarObs(vid) {
+  const l = ui.lev, v = D.Recepciones.get(vid), o = l && D.Observaciones.get(l.id);
+  if (!l || !o || !v || l.guardando) return;
+  if (!puedeLevantar(o, v)) { toast('Esta observación ya no se puede levantar en esta visita.', true); return; }
+  if (l.fotos.some(function (f) { return f.error; })) { toast('Una foto no se pudo leer. Quítela y vuelva a tomarla.', true); return; }
+  l.guardando = true; render();
+  try {
+    await Promise.all(l.fotos.map(function (f) { return f.proc; }));
+    if (l.fotos.some(function (f) { return !f.res; })) { toast('Una foto no se pudo comprimir. Quítela y vuelva a tomarla.', true); return; }
+    const me = yo().correo, ahora = isoLocal();
+    const x = Object.assign({}, o, { estado: 'Cerrada', cerrada_por: me, cerrada_en: ahora, recepcion_verif: v.id, ultimo_comentario: String(l.comentario || '').trim() || o.ultimo_comentario || '', _pend: true });
+    D.Observaciones.set(o.id, x);
+    await idb.put('Observaciones', x);
+    await encolar('obs_verificar', o.id);
+    let orden = fotosDe(o.id, 'levantamiento').reduce(function (m, f) { return Math.max(m, f.orden || 0); }, 0);
+    for (const f of l.fotos) {
+      orden++;
+      const fr = { id: f.id, proyecto: o.proyecto, observacion: o.id, tipo: 'levantamiento', orden: orden, archivo: '', archivo_informe: '', miniatura: '', ancho: f.res.ancho, alto: f.res.alto, bytes: f.res.bytes, estado: 'pendiente', capturada_en: f.capturada, creado_por: me, creado_en: ahora, _pend: true };
+      await idb.put('blobs', f.res.g, claveBlob(f.id, 'g'));
+      await idb.put('blobs', f.res.i, claveBlob(f.id, 'i'));
+      await idb.put('blobs', f.res.m, claveBlob(f.id, 'm'));
+      FOTO.urls.set(claveBlob(f.id, 'm'), URL.createObjectURL(f.res.m));
+      D.Fotos.set(f.id, fr);
+      await idb.put('Fotos', fr);
+      await encolar('foto_subir', f.id);
+      soltarFoto(f);
+    }
+    ui.lev = null;
+    const sinSenal = SY.err === 'red' || ui.sinSenal || navigator.onLine === false;
+    toast((o.correlativo || 'Observación') + ' levantada' + (sinSenal ? ' · se enviará al tener señal' : ''));
+  } finally {
+    if (ui.lev) ui.lev.guardando = false;
+    render();
+  }
+}
+/** Deshace «Levantada»: vuelve a quedar pendiente (y sus fotos del levantamiento se quitan). */
+function deshacerLevantada(id) {
+  const o = D.Observaciones.get(id);
+  if (!o || !puedeDeshacer(o)) return;
+  confirmar('¿Deshacer «Levantada» de ' + (o.correlativo || 'esta observación') + '?', 'Vuelve a quedar pendiente y sigue en el listado. Las fotos del levantamiento se quitan.', 'Deshacer', async function () {
+    const x = Object.assign({}, o, { estado: 'Abierta', cerrada_por: '', cerrada_en: '', recepcion_verif: '', _pend: true });
+    D.Observaciones.set(id, x);
+    await idb.put('Observaciones', x);
+    /* Fotos del levantamiento: las que no se alcanzaron a enviar se borran del teléfono; las enviadas las quita el servidor. */
+    for (const f of fotosDe(id, 'levantamiento')) {
+      if (!f.archivo) {
+        for (const q of COLA.items.slice()) if (q.accion === 'foto_subir' && q.ref === f.id) await quitarDeCola(q);
+        await idb.delMany('blobs', ['g', 'i', 'm'].map(function (t) { return claveBlob(f.id, t); }));
+        D.Fotos.delete(f.id); await idb.delMany('Fotos', [f.id]);
+      } else {
+        const fx = Object.assign({}, f, { estado: 'quitada' }); D.Fotos.set(f.id, fx); await idb.put('Fotos', fx);
+      }
+    }
+    await encolar('obs_verificar', id);
+    toast('Vuelve a quedar pendiente.'); render();
+  });
+}
 function anularObs(id) {
   const o = D.Observaciones.get(id);
   if (!o) return;
@@ -1350,7 +1461,7 @@ async function borrarEnServidor(accion, id, listo) {
 function borrarObs(id) {
   const o = D.Observaciones.get(id);
   if (!o || !o.correlativo) return;
-  const nf = fotosDe(id).length;
+  const nf = fotosDe(id, '*').length;
   confirmar('¿Borrar ' + o.correlativo + '?',
     'Se elimina por completo' + (nf ? ' junto con ' + (nf === 1 ? 'su foto' : 'sus ' + nf + ' fotos') : '') + ', sin dejar registro en la app ni en la planilla. No se puede deshacer.' +
     (o.estado !== 'Anulada' ? ' Para dejarla sin efecto conservando su historia, use Anular.' : ''),
@@ -1365,7 +1476,7 @@ function borrarObs(id) {
 function borrarVisita(id) {
   const v = D.Recepciones.get(id);
   if (!v || !v.n_visita) return;
-  const obs = obsDeVisita(id), nf = obs.reduce(function (n, o) { return n + fotosDe(o.id).length; }, 0);
+  const obs = obsDeVisita(id), nf = obs.reduce(function (n, o) { return n + fotosDe(o.id, '*').length; }, 0);
   const nr = filas('Revisiones').filter(function (r) { return r.recepcion === id; }).length;
   const partes = [];
   if (obs.length) partes.push(plural(obs.length, 'observación', 'observaciones') + (nf ? ' (con ' + plural(nf, 'foto', 'fotos') + ')' : ''));
@@ -1925,7 +2036,7 @@ VISTAS.biblioteca = function () {
 function pillSev(s) { return '<span class="pill sev-' + norm(s).replace(/[^a-z]/g, '') + '">' + esc(s) + '</span>'; }
 function pillEstadoObs(o) {
   if (o.estado === 'Anulada') return '<span class="pill">Anulada</span>';
-  if (o.estado === 'Cerrada') return '<span class="pill ok">Cerrada</span>';
+  if (o.estado === 'Cerrada') return '<span class="pill ok">Levantada</span>';
   if (o.estado === 'Informada') return '<span class="pill pri">Por verificar</span>';
   return '';
 }
@@ -1974,23 +2085,37 @@ VISTAS.visita = function (r) {
   if (abierta && puedeCapturar(o.id)) h += '<button class="btn pri block grande" style="margin-top:14px" data-act="cap-iniciar" data-v="' + esc(v.id) + '">' + ico('camara') + 'Registrar observaciones</button>';
   const crit = obs.filter(function (x) { return x.severidad === 'Crítica'; }).length;
   const unidades = {};
-  obs.forEach(function (x) { unidades[x.ubicacion] = 1; });
-  revs.forEach(function (x) { unidades[x.ubicacion] = 1; });
-  h += '<div class="kpis" style="margin-top:14px"><div class="kpi"><b>' + obs.length + '</b><span>Observaciones</span></div><div class="kpi crit"><b>' + crit + '</b><span>Críticas</span></div>' +
-    '<div class="kpi"><b>' + Object.keys(unidades).length + '</b><span>Unidades</span></div><div class="kpi"><b>' + pendV + '</b><span>Por enviar</span></div></div>';
+  ubicacionesDeVisita(v.id, filas('Observaciones'), filas('Revisiones')).forEach(function (id) { unidades[id] = 1; });
+  /* Lo que viene de revisiones anteriores en las unidades de esta visita, y lo que se levantó en ella. */
+  const listas = {};
+  let nVienen = 0, nLev = 0;
+  Object.keys(unidades).forEach(function (ub) { const L = listadoDe(v, ub); listas[ub] = L; nVienen += L.vienen.length; nLev += L.levantadas.length; });
+  h += '<div class="kpis" style="margin-top:14px"><div class="kpi"><b>' + obs.length + '</b><span>Nuevas</span></div><div class="kpi"><b>' + nVienen + '</b><span>Vienen de antes</span></div>' +
+    '<div class="kpi"><b>' + nLev + '</b><span>Levantadas</span></div><div class="kpi crit"><b>' + crit + '</b><span>Críticas nuevas</span></div></div>';
+  if (pendV) h += '<p class="muted small" style="margin:8px 0 0">' + plural(pendV, 'observación por enviar', 'observaciones por enviar') + '.</p>';
   /* Observaciones agrupadas por unidad, en el orden de la estructura. */
   const orden = {};
   hojasDe(o.id).forEach(function (u, i) { orden[u.id] = i; });
   const grupos = {};
   todas.forEach(function (x) { (grupos[x.ubicacion] = grupos[x.ubicacion] || []).push(x); });
-  revs.forEach(function (x) { if (!grupos[x.ubicacion]) grupos[x.ubicacion] = []; });
+  Object.keys(unidades).forEach(function (ub) { if (!grupos[ub]) grupos[ub] = []; });
   const ids = Object.keys(grupos).sort(function (a, b) { return ((orden[a] != null ? orden[a] : 1e6) - (orden[b] != null ? orden[b] : 1e6)) || a.localeCompare(b); });
   if (!ids.length) h += '<div style="margin-top:14px">' + vacio('Aún no hay observaciones en esta visita.') + '</div>';
+  filaObs.desde = v.id;
   h += ids.map(function (ub) {
     const nodo = D.Ubicaciones.get(ub), rev = revisionDe(v.id, ub), lst = grupos[ub].sort(function (a, b) { return String(a.capturada_en).localeCompare(String(b.capturada_en)); });
-    return '<h2 class="sec">' + esc(nodo ? textoUbic(nodo, '') : 'Ubicación') + (rev && rev.estado === 'revisada' ? ' <span class="pill ok">Revisada</span>' : '') + '</h2>' +
-      (lst.length ? '<div class="card"><ul class="lista">' + lst.map(filaObs).join('') + '</ul></div>' : '<div class="card pad muted small">Revisada sin observaciones.</div>');
+    const L = listas[ub] || { vienen: [], levantadas: [] }, ant = L.vienen.concat(L.levantadas).sort(function (a, b) { return String(a.correlativo).localeCompare(String(b.correlativo)); });
+    let g = '<h2 class="sec">' + esc(nodo ? textoUbic(nodo, '') : 'Ubicación') + (rev && rev.estado === 'revisada' ? ' <span class="pill ok">Revisada</span>' : '') + '</h2>';
+    if (lst.length) g += '<div class="card"><ul class="lista">' + lst.map(filaObs).join('') + '</ul></div>';
+    else if (!ant.length) g += '<div class="card pad muted small">Revisada sin observaciones.</div>';
+    if (ant.length) {
+      g += '<div class="sub-ant"><span>De revisiones anteriores · ' + L.vienen.length + ' pendiente' + (L.vienen.length === 1 ? '' : 's') + (L.levantadas.length ? ' · ' + L.levantadas.length + ' levantada' + (L.levantadas.length === 1 ? '' : 's') : '') + '</span>' +
+        (abierta && puedeCapturar(o.id) ? '<button class="btn chico" data-act="ir" data-p="verificar" data-id="' + esc(v.id) + '" data-ref="' + esc(ub) + '">Verificar</button>' : '') + '</div>' +
+        '<div class="card"><ul class="lista">' + ant.map(filaObs).join('') + '</ul></div>';
+    }
+    return g;
   }).join('');
+  filaObs.desde = null;
   if (anuladas) h += '<p class="muted small" style="margin-top:12px">' + plural(anuladas, 'observación anulada', 'observaciones anuladas') + ' (se muestran tachadas).</p>';
   const pie = [];
   if (abierta && (rol === 'admin' || (rol === 'ito' && esMia))) pie.push('<button class="btn" data-act="visita-cerrar" data-v="' + esc(v.id) + '">Cerrar visita</button>');
@@ -2003,9 +2128,44 @@ function filaObs(x) {
   const f = fotosDe(x.id)[0], u = f ? urlFoto(f.id, 'm') : '';
   return '<li><button class="fila obs' + (x.estado === 'Anulada' ? ' apagada' : '') + '" data-act="ir" data-p="obs" data-id="' + esc(x.id) + '">' +
     (u ? '<img class="mini" src="' + esc(u) + '" alt="">' : '<span class="mini vacia">' + (f ? '' : ico('camara')) + '</span>') +
-    '<span class="tx"><b>' + esc(x.correlativo || 'Por numerar') + ' · ' + esc(x.partida) + '</b><span>' + esc([x.recinto, x.descripcion].filter(Boolean).join(' · ')) + '</span></span>' +
+    '<span class="tx"><b>' + esc(x.correlativo || 'Por numerar') + ' · ' + esc(x.partida) + '</b><span>' + esc([x.recinto, x.descripcion].filter(Boolean).join(' · ')) + '</span>' + (filaObs.desde && x.recepcion !== filaObs.desde ? '<span class="origen">' + esc(origenObs(x, visitasDe(x.proyecto))) + '</span>' : '') + '</span>' +
     '<span class="der">' + (x._pend ? '<span class="pill warn">Por enviar</span>' : '') + pillEstadoObs(x) + (x.estado !== 'Anulada' ? pillSev(x.severidad) : '') + '</span></button></li>';
 }
+
+/* ---------- revisión siguiente: verificar lo pendiente de visitas anteriores en una unidad ---------- */
+
+VISTAS.verificar = function (r) {
+  const v = D.Recepciones.get(r.id), nodo = D.Ubicaciones.get(r.ref), o = v ? proyecto(v.proyecto) : null;
+  if (!v || !nodo || !o || !rolEn(o.id)) return barra('Pendientes anteriores') + '<main class="wrap">' + vacio('No disponible.') + '</main>';
+  const L = listadoDe(v, nodo.id), lst = L.vienen.concat(L.levantadas).sort(function (a, b) { return String(a.correlativo).localeCompare(String(b.correlativo)); });
+  let h = '<p class="muted small" style="margin-top:0">Observaciones de revisiones anteriores que seguían pendientes en esta unidad. Marque las que se levantaron: se cierran. Las demás siguen pendientes, con su mismo número, y pasan solas al listado de esta visita.</p>';
+  if (!lst.length) h += vacio('Esta unidad no tiene pendientes de revisiones anteriores.');
+  h += lst.map(function (x) {
+    const f = fotosDe(x.id)[0], u = f ? (urlFoto(f.id, 'i') || urlFoto(f.id, 'm')) : '', abierto = ui.lev && ui.lev.id === x.id;
+    let c = '<div class="card pad verif' + (x.estado === 'Cerrada' ? ' hecha' : '') + '" style="margin-bottom:12px">';
+    c += '<div class="verif-top">' + (u ? '<button class="foto-btn mini-v" data-act="ver-foto" data-v="' + esc(f.id) + '"><img src="' + esc(u) + '" alt="Foto del hallazgo"></button>' : '') +
+      '<div><b>' + esc(x.correlativo || 'Por numerar') + '</b> · ' + esc(x.partida) + '<div class="muted small">' + esc(origenObs(x, visitasDe(o.id))) + (x.recinto ? ' · ' + esc(x.recinto) : '') + '</div>' +
+      '<p style="margin:6px 0 0">' + esc(x.descripcion) + '</p><div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">' + pillSev(x.severidad) + pillEstadoObs(x) + '</div></div></div>';
+    if (x.estado === 'Cerrada') {
+      const lf = fotosDe(x.id, 'levantamiento');
+      c += '<div class="muted small" style="margin-top:8px">' + esc(estadoObsTexto(x, visitasDe(o.id))) + ' · ' + esc(nombreDe(x.cerrada_por)) + ' · ' + esc(fechaHora(x.cerrada_en)) + (x.ultimo_comentario ? '<br>«' + esc(x.ultimo_comentario) + '»' : '') + (x._pend ? ' <span class="pill warn">Por enviar</span>' : '') + '</div>';
+      if (lf.length) c += '<div class="fotos" style="margin-top:8px">' + lf.map(function (g) { const ug = urlFoto(g.id, 'm'); return ug ? '<span class="miniatura"><img src="' + esc(ug) + '" alt="Foto del levantamiento"></span>' : ''; }).join('') + '</div>';
+      if (puedeDeshacer(x)) c += '<div class="btns" style="margin-top:10px"><button class="btn chico" data-act="lev-deshacer" data-v="' + esc(x.id) + '">Deshacer</button></div>';
+    } else if (abierto) {
+      const l = ui.lev;
+      c += '<label class="lbl" for="lev-com">Comentario<small>Opcional</small></label><textarea id="lev-com" class="inp" data-f="!levCom" placeholder="Ej.: se reemplazó la palmeta">' + esc(l.comentario) + '</textarea>';
+      c += '<div class="lbl">Foto del levantamiento<small>Opcional, hasta 2</small></div><div class="fotos">' + l.fotos.map(function (g, i) {
+        return '<span class="miniatura' + (g.error ? ' mala' : '') + '"><img src="' + esc(g.url) + '" alt="Foto ' + (i + 1) + ' del levantamiento">' + (!g.res && !g.error ? '<span class="procesando">Comprimiendo…</span>' : '') +
+          '<button class="quitar" data-act="lev-foto-quitar" data-v="' + i + '" aria-label="Quitar foto">' + ico('x') + '</button></span>';
+      }).join('') + (l.fotos.length < 2 ? '<label class="camara">' + ico('camara') + '<span>Tomar foto</span><input type="file" accept="image/*" capture="environment" data-foto-lev="1" class="sr"></label>' : '') + '</div>';
+      c += '<div class="btns" style="margin-top:12px"><button class="btn" data-act="lev-cancelar">Cancelar</button><button class="btn pri" data-act="lev-confirmar" data-v="' + esc(v.id) + '"' + (l.guardando ? ' disabled' : '') + '>' + ico('check') + (l.guardando ? 'Guardando…' : 'Confirmar levantada') + '</button></div>';
+    } else if (puedeLevantar(x, v)) {
+      c += '<div class="btns" style="margin-top:10px"><button class="btn pri" data-act="lev-abrir" data-v="' + esc(x.id) + '">' + ico('check') + 'Levantada</button></div>';
+    }
+    return c + '</div>';
+  }).join('');
+  return barra('Pendientes anteriores', etiquetaNodo(nodo) + ' · ' + tituloVisita(v)) + '<main class="wrap sin-nav">' + h + '</main>';
+};
 
 /* ---------- captura ---------- */
 
@@ -2028,6 +2188,11 @@ VISTAS.captura = function () {
     const rev = revisionDe(v.id, nodo.id), hecha = rev && rev.estado === 'revisada';
     h += '<div class="ubic-pie"><span class="muted small">' + (enUnidad ? plural(enUnidad, 'observación', 'observaciones') + ' en esta visita' : 'Sin observaciones en esta visita') + '</span>' +
       '<button class="rev' + (hecha ? ' on' : '') + '" data-act="cap-revisada">' + (hecha ? ico('check') + 'Revisada' : 'Marcar revisada') + '</button></div>';
+    const L = listadoDe(v, nodo.id);
+    if (L.vienen.length || L.levantadas.length) {
+      h += '<button class="pend-ant" data-act="ir" data-p="verificar" data-id="' + esc(v.id) + '" data-ref="' + esc(nodo.id) + '"><span><b>' + (L.vienen.length ? plural(L.vienen.length, 'pendiente', 'pendientes') + ' de revisiones anteriores' : 'Sin pendientes de revisiones anteriores') + '</b>' +
+        '<small>' + (L.levantadas.length ? plural(L.levantadas.length, 'levantada', 'levantadas') + ' en esta visita · ' : '') + 'Toque para verificar</small></span>' + ico('sig') + '</button>';
+    }
   }
   h += '</div>';
   /* fotos */
@@ -2091,17 +2256,19 @@ VISTAS['elegir-ubic'] = function (r) {
   let padre = ui.sel.padre;
   /* Si un nivel tiene una sola opción (por ejemplo, un solo edificio), se entra directo. */
   for (let g = 0; g < 4; g++) { const hs = hijosDe(o.id, padre); if (hs.length === 1 && hijosDe(o.id, hs[0].id).length) padre = hs[0].id; else break; }
-  const v = D.Recepciones.get(c.visita), hechas = {};
+  const v = D.Recepciones.get(c.visita), hechas = {}, pend = {}, porIdU = {};
+  filas('Ubicaciones').forEach(function (u) { if (u.proyecto === o.id) porIdU[u.id] = u; });
   if (v) {
-    obsDeVisita(v.id).forEach(function (x) { if (x.estado !== 'Anulada') hechas[x.ubicacion] = 1; });
-    filas('Revisiones').forEach(function (x) { if (x.recepcion === v.id && x.estado === 'revisada') hechas[x.ubicacion] = 1; });
+    ubicacionesDeVisita(v.id, filas('Observaciones'), filas('Revisiones')).forEach(function (id) { hechas[id] = 1; });
+    /* Unidades con observaciones pendientes de revisiones anteriores (para verificarlas en esta visita). */
+    filas('Observaciones').forEach(function (x) { if (x.proyecto === v.proyecto && x.recepcion !== v.id && esVigente(x) && puedeLevantar(x, v)) pend[x.ubicacion] = (pend[x.ubicacion] || 0) + 1; });
   }
   let h = '<div class="busca">' + ico('buscar') + '<input class="inp" type="search" inputmode="search" data-f="!selQ" value="' + esc(ui.sel.q) + '" placeholder="Buscar unidad (ej.: 504)" aria-label="Buscar unidad"></div>';
   const q = norm(ui.sel.q);
   if (q) {
     const res = hojasDe(o.id).filter(function (u) { return norm(u.nombre).indexOf(q) >= 0 || norm(textoUbic(u, '')).indexOf(q) >= 0; }).slice(0, 40);
     h += res.length ? '<div class="card"><ul class="lista">' + res.map(function (u) {
-      return '<li><button class="fila" data-act="sel-elegir" data-v="' + esc(u.id) + '"><span class="tx"><b>' + esc(etiquetaNodo(u)) + '</b><span>' + esc(textoUbic(u, '')) + '</span></span>' + (hechas[u.id] ? '<span class="pill ok">Hecha</span>' : '') + ico('sig') + '</button></li>';
+      return '<li><button class="fila" data-act="sel-elegir" data-v="' + esc(u.id) + '"><span class="tx"><b>' + esc(etiquetaNodo(u)) + '</b><span>' + esc(textoUbic(u, '')) + '</span></span>' + (hechas[u.id] ? '<span class="pill ok">Hecha</span>' : '') + (pend[u.id] ? '<span class="pill warn">' + pend[u.id] + ' pend.</span>' : '') + ico('sig') + '</button></li>';
     }).join('') + '</ul></div>' : vacio('No hay unidades que coincidan con «' + esc(ui.sel.q) + '».');
     return barra('Ubicación', o.codigo) + '<main class="wrap sin-nav">' + h + '</main>';
   }
@@ -2117,10 +2284,12 @@ VISTAS['elegir-ubic'] = function (r) {
   if (!hs.length) h += vacio('El proyecto aún no tiene estructura. El administrador del proyecto la carga en Estructura.');
   else h += '<div class="chips">' + hs.map(function (u) {
     const hoja = !hijosDe(o.id, u.id).length;
-    return '<button class="chip u' + (u.id === c.ubic ? ' on' : '') + (hoja && hechas[u.id] ? ' hecha' : '') + '" data-act="' + (hoja ? 'sel-elegir' : 'sel-padre') + '" data-v="' + esc(u.id) + '">' + esc(etiquetaNodo(u)) + (hoja ? '' : ' ›') + '</button>';
+    const np = hoja ? (pend[u.id] || 0) : Object.keys(pend).filter(function (k) { return dentroDeNodo(k, u.id, porIdU); }).reduce(function (a, k) { return a + pend[k]; }, 0);
+    return '<button class="chip u' + (u.id === c.ubic ? ' on' : '') + (hoja && hechas[u.id] ? ' hecha' : '') + '" data-act="' + (hoja ? 'sel-elegir' : 'sel-padre') + '" data-v="' + esc(u.id) + '">' + esc(etiquetaNodo(u)) + (np ? ' <em class="npend">' + np + '</em>' : '') + (hoja ? '' : ' ›') + '</button>';
   }).join('') + '</div>';
   if (nodoPadre) h += '<button class="btn block" style="margin-top:16px" data-act="sel-elegir" data-v="' + esc(nodoPadre.id) + '">Usar «' + esc(etiquetaNodo(nodoPadre)) + '» completo</button><p class="muted small">Para observaciones de áreas comunes de ese nivel, sin unidad.</p>';
   if (Object.keys(hechas).length) h += '<p class="muted small" style="margin-top:14px"><span class="pill ok">verde</span> = ya tiene observaciones o está revisada en esta visita.</p>';
+  if (Object.keys(pend).length) h += '<p class="muted small"><em class="npend">3</em> = observaciones pendientes de revisiones anteriores, para verificar en esta visita.</p>';
   return barra('Ubicación', o.codigo) + '<main class="wrap sin-nav">' + h + '</main>';
 };
 
@@ -2197,7 +2366,15 @@ VISTAS.obs = function (r) {
     '<dt>Plazo</dt><dd>' + (x.plazo ? fechaDia(x.plazo) : '—') + '</dd>' +
     '<dt>Visita</dt><dd>' + esc(v ? tituloVisita(v) + ' · ' + tipoCorto(v.tipo) + ' · ' + fechaDia(v.fecha) : '—') + '</dd>' +
     '<dt>Registró</dt><dd>' + esc(nombreDe(x.creado_por)) + ' · ' + esc(fechaHora(x.capturada_en)) + '</dd>' +
+    (x.estado === 'Cerrada' ? '<dt>Levantada</dt><dd>' + esc(estadoObsTexto(x, visitasDe(o.id)).replace(/^Levantada /, '')) + ' · ' + esc(nombreDe(x.cerrada_por)) + ' · ' + esc(fechaHora(x.cerrada_en)) + '</dd>' : '') +
+    (x.ultimo_comentario ? '<dt>Comentario</dt><dd>' + esc(x.ultimo_comentario) + '</dd>' : '') +
     (x.estado === 'Anulada' ? '<dt>Motivo</dt><dd>' + esc(x.motivo_anulacion) + '</dd>' : '') + '</dl></div>';
+  const lf = fotosDe(x.id, 'levantamiento');
+  if (lf.length) h += '<h2 class="sec">Fotos del levantamiento</h2><div class="galeria-obs' + (lf.length === 1 ? ' una' : '') + '">' + lf.map(function (f) {
+    const u = urlFoto(f.id, 'i') || urlFoto(f.id, 'm');
+    return u ? '<button class="foto-btn" data-act="ver-foto" data-v="' + esc(f.id) + '" aria-label="Ampliar foto del levantamiento"><img src="' + esc(u) + '" alt="Foto del levantamiento"></button>' : '<span class="foto-vacia">' + (f._pend ? 'Por enviar' : 'Cargando foto…') + '</span>';
+  }).join('') + '</div>';
+  if (puedeDeshacer(x)) h += '<div class="btns" style="margin-top:14px"><button class="btn chico" data-act="lev-deshacer" data-v="' + esc(x.id) + '">Deshacer «Levantada»</button></div>';
   if (puedeBorrarObs(x)) h += '<div class="btns" style="margin-top:14px"><button class="btn chico peligro" data-act="obs-borrar" data-v="' + esc(x.id) + '">Borrar observación</button></div>';
   const btns = [];
   if (puedeEditarObs(x)) {
@@ -2323,8 +2500,8 @@ VISTAS.reportes = function (r) {
       h += '<h2 class="sec">Empresas responsables</h2><div class="card tabla-c"><table class="tabla"><thead><tr><th>Empresa</th><th>Vigentes</th><th>Críticas</th><th>Vencidas</th></tr></thead><tbody>' +
         T.empresas.map(function (x) { return '<tr><td style="white-space:normal">' + esc(x.nombre) + '</td><td>' + x.n + '</td><td' + (x.criticas ? ' style="color:var(--sev-critica);font-weight:700"' : '') + '>' + (x.criticas || '—') + '</td><td>' + (x.vencidas || '—') + '</td></tr>'; }).join('') + '</tbody></table></div>';
     }
-    if (T.evolucion.length) h += '<h2 class="sec">Evolución por visita</h2><div class="card"><p class="nota-c">Observaciones nuevas vigentes en cada visita.</p>' +
-      barrasHtml(T.evolucion.map(function (x) { return { nombre: x.titulo + ' · ' + fechaDia(x.fecha).slice(0, 5), n: x.n, criticas: x.criticas }; }), T.evolucion.reduce(function (m, x) { return Math.max(m, x.n); }, 1), '', critTxt) + '</div>';
+    if (T.evolucion.length) h += '<h2 class="sec">Evolución por visita</h2><div class="card"><p class="nota-c">Observaciones nuevas en cada visita y, aparte, las de visitas anteriores que se levantaron en ella.</p>' +
+      barrasHtml(T.evolucion.map(function (x) { return { nombre: x.titulo + ' · ' + fechaDia(x.fecha).slice(0, 5), n: x.n, criticas: x.criticas, lev: x.levantadas }; }), T.evolucion.reduce(function (m, x) { return Math.max(m, x.n); }, 1), '', function (x) { return critTxt(x) + (x.lev ? '<em class="lev">' + x.lev + ' levant.</em>' : ''); }) + '</div>';
   }
   /* Informes PDF */
   const infs = filas('Informes').filter(function (x) { return x.proyecto === o.id; }).sort(function (a, b) { return String(b.correlativo).localeCompare(String(a.correlativo)); });
@@ -2615,6 +2792,7 @@ function onCampo(el) {
   if (k === '!nivel') { if (ui.form && ui.form.niveles) ui.form.niveles[Number(el.getAttribute('data-i'))] = el.value; return; }
   if (k === '!capDesc') { if (ui.cap) ui.cap.descripcion = el.value; return; }
   if (k === '!capRef') { if (ui.cap) ui.cap.referencia = el.value; return; }
+  if (k === '!levCom') { if (ui.lev) ui.lev.comentario = el.value; return; }
   if (k === '!selQ') { if (ui.sel) { ui.sel.q = el.value; render(); } return; }
   if (k === '!confirmCampo') { if (ui.confirm && ui.confirm.campo) ui.confirm.campo.valor = el.value; return; }
   if (ui.form) ui.form[k] = el.value;
@@ -2716,6 +2894,11 @@ function act(a, el) {
     case 'cap-mover': moverUnidad(Number(v)); break;
     case 'cap-recinto': ui.cap.recinto = ui.cap.recinto === v ? '' : v; break;
     case 'cap-revisada': if (ui.cap && ui.cap.ubic) marcarRevisada(ui.cap.visita, ui.cap.ubic); return;
+    case 'lev-abrir': if (ui.lev) ui.lev.fotos.forEach(soltarFoto); ui.lev = { id: v, comentario: '', fotos: [], guardando: false }; break;
+    case 'lev-cancelar': if (ui.lev) ui.lev.fotos.forEach(soltarFoto); ui.lev = null; break;
+    case 'lev-foto-quitar': { const fq = ui.lev && ui.lev.fotos.splice(Number(v), 1)[0]; if (fq) soltarFoto(fq); break; }
+    case 'lev-confirmar': levantarObs(v); return;
+    case 'lev-deshacer': deshacerLevantada(v); return;
     case 'cap-partida': {
       const c = ui.cap;
       if (c.partida !== v && c.fraseUsada && c.descripcion === c.fraseUsada) c.descripcion = '';
@@ -2968,7 +3151,7 @@ app.addEventListener('click', function (e) {
   act(el.getAttribute('data-act'), el);
 });
 app.addEventListener('input', function (e) { const el = e.target; if (el.hasAttribute && el.hasAttribute('data-f')) onCampo(el); });
-app.addEventListener('change', function (e) { const el = e.target; if (el.matches && el.matches('input[data-foto]')) agregarFotos(el); });
+app.addEventListener('change', function (e) { const el = e.target; if (el.matches && el.matches('input[data-foto]')) agregarFotos(el); else if (el.matches && el.matches('input[data-foto-lev]')) agregarFotosLev(el); });
 app.addEventListener('keydown', function (e) {
   if (e.key !== 'Enter' || !e.target.hasAttribute || !e.target.hasAttribute('data-f')) return;
   const k = e.target.getAttribute('data-f');
@@ -3426,6 +3609,7 @@ const Demo = (function () {
         const cambia = Object.keys(datos).some(function (k) { return String(prev[k]) !== String(datos[k]); });
         if (!cambia || (x.nuevo && prev.creado_por === u.correo && !puede)) { junta('Observaciones', [prev]); return; }
         if (!puede) fallar('Solo quien registró la observación (con la visita abierta) o el administrador del proyecto pueden editarla.', { kind: 'permiso' });
+        if (prev.estado === 'Cerrada' && rol(u, prev.proyecto) !== 'admin') fallar('La observación ' + prev.correlativo + ' ya está levantada (cerrada). Para cambiarla, primero hay que reabrirla.', { kind: 'permiso' });
         junta('Observaciones', put('Observaciones', [Object.assign({ id: x.id }, datos)], u.correo));
         reg(u.correo, 'observación editada', 'Observaciones', x.id, prev.correlativo);
       });
@@ -3441,6 +3625,32 @@ const Demo = (function () {
       if (rol(u, prev.proyecto) !== 'admin' && !(prev.creado_por === u.correo && vis && vis.estado === 'abierta')) fallar('La ITO solo anula sus propias observaciones mientras la visita sigue abierta. El administrador del proyecto puede anular siempre.', { kind: 'permiso' });
       reg(u.correo, 'observación anulada', 'Observaciones', prev.id, motivo);
       return { ok: true, filas: { Observaciones: put('Observaciones', [{ id: prev.id, estado: 'Anulada', motivo_anulacion: motivo }], u.correo) } };
+    } },
+    obs_verificar: { fn: function (p, u) {
+      const prev = buscar('Observaciones', p.id);
+      if (!prev) fallar('La observación aún no llega al servidor. Se reintentará.', { kind: 'espera' });
+      exigir(u, prev.proyecto, ['admin', 'ito']);
+      if (prev.estado === 'Anulada') fallar('La observación ' + prev.correlativo + ' está anulada.');
+      if (p.levantada === false) {
+        if (prev.estado !== 'Cerrada') return { ok: true, filas: { Observaciones: [prev] } };
+        const vc = buscar('Recepciones', prev.recepcion_verif);
+        if (rol(u, prev.proyecto) !== 'admin' && !(prev.cerrada_por === u.correo && vc && vc.estado === 'abierta')) fallar('Solo quien la marcó como levantada (con esa visita abierta) o el administrador del proyecto pueden reabrirla.', { kind: 'permiso' });
+        const lev = E.t.Fotos.filter(function (f) { return f.observacion === prev.id && f.tipo === 'levantamiento' && f.estado !== 'quitada'; });
+        reg(u.correo, 'observación reabierta', 'Observaciones', prev.id, prev.correlativo);
+        const out = { Observaciones: put('Observaciones', [{ id: prev.id, estado: 'Abierta', cerrada_por: '', cerrada_en: '', recepcion_verif: '' }], u.correo) };
+        if (lev.length) out.Fotos = put('Fotos', lev.map(function (f) { return { id: f.id, estado: 'quitada' }; }), u.correo);
+        return { ok: true, filas: out };
+      }
+      const vis = buscar('Recepciones', p.recepcion);
+      if (!vis) fallar('La visita aún no llega al servidor. Se reintentará.', { kind: 'espera' });
+      if (prev.estado === 'Cerrada') { if (prev.recepcion_verif === vis.id) return { ok: true, filas: { Observaciones: [prev] } }; fallar('La observación ' + prev.correlativo + ' ya se levantó en otra visita.'); }
+      const va = buscar('Recepciones', prev.recepcion);
+      if (!va || !(Number(va.n_visita) < Number(vis.n_visita))) fallar('Una observación se levanta en una visita posterior a la que la registró.');
+      if (vis.estado !== 'abierta') fallar('La visita ' + vis.n_visita + ' ya está cerrada. Pídale al administrador del proyecto que la reabra.');
+      const cambio = { id: prev.id, estado: 'Cerrada', cerrada_por: u.correo, cerrada_en: isoLocal(), recepcion_verif: vis.id };
+      if (String(p.comentario || '').trim()) cambio.ultimo_comentario = String(p.comentario).trim().slice(0, 300);
+      reg(u.correo, 'observación levantada', 'Observaciones', prev.id, prev.correlativo + ' · visita ' + vis.n_visita);
+      return { ok: true, filas: { Observaciones: put('Observaciones', [cambio], u.correo) } };
     } },
     obs_borrar: { fn: async function (p, u) {
       const prev = buscar('Observaciones', p.id);
@@ -3462,6 +3672,13 @@ const Demo = (function () {
         if (rol(u, vis.proyecto) !== 'ito' || vis.creado_por !== u.correo || vis.estado !== 'abierta' || ajeno) fallar('La ITO solo borra una visita que ella creó, mientras sigue abierta y si todo lo registrado en ella es suyo. El administrador del proyecto puede borrar cualquier visita.', { kind: 'permiso' });
       }
       const revs = E.t.Revisiones.filter(function (r) { return r.recepcion === vis.id; }).map(function (r) { return r.id; });
+      /* Lo que se levantó en esta visita vuelve a quedar pendiente. */
+      const lev = E.t.Observaciones.filter(function (o) { return o.recepcion !== vis.id && o.recepcion_verif === vis.id && o.estado === 'Cerrada'; });
+      if (lev.length) {
+        const set = {}; lev.forEach(function (o) { set[o.id] = 1; });
+        E.t.Fotos = E.t.Fotos.filter(function (f) { return !(set[f.observacion] && f.tipo === 'levantamiento'); });
+        put('Observaciones', lev.map(function (o) { return { id: o.id, estado: 'Abierta', cerrada_por: '', cerrada_en: '', recepcion_verif: '' }; }), u.correo);
+      }
       const ids = (await borrarObsD(obs)).concat(revs, [vis.id]);
       E.t.Revisiones = E.t.Revisiones.filter(function (r) { return r.recepcion !== vis.id; });
       E.t.Recepciones = E.t.Recepciones.filter(function (r) { return r.id !== vis.id; });

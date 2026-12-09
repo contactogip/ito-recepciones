@@ -353,10 +353,57 @@ function lugarVisita(ids, ubicaciones, niveles) {
   return grupos.length + ' ' + (mismo ? plural(nv) : 'sectores') + ' · ' + unidades;
 }
 
-/** Ids de las ubicaciones donde se trabajó en una visita: observaciones no anuladas y unidades marcadas «Revisada». */
+/** Ids de las ubicaciones donde se trabajó en una visita: observaciones no anuladas, unidades marcadas «Revisada» y observaciones levantadas en ella. */
 function ubicacionesDeVisita(visId, obs, revisiones) {
   return obs.filter(function (o) { return o.recepcion === visId && o.estado !== 'Anulada'; }).map(function (o) { return o.ubicacion; })
-    .concat((revisiones || []).filter(function (r) { return r.recepcion === visId && r.estado === 'revisada'; }).map(function (r) { return r.ubicacion; }));
+    .concat((revisiones || []).filter(function (r) { return r.recepcion === visId && r.estado === 'revisada'; }).map(function (r) { return r.ubicacion; }))
+    .concat(obs.filter(function (o) { return o.recepcion_verif === visId && o.estado === 'Cerrada'; }).map(function (o) { return o.ubicacion; }));
+}
+
+/* ---------- revisiones en orden cronológico (R0 → R1 → R2 → RF) ---------- */
+
+/** Posición cronológica de una visita: su número; las que aún no llegan al servidor van al final, por su creación. */
+function ordenVisita(v) { return v && Number(v.n_visita) ? Number(v.n_visita) : 1e6 + (Date.parse(v && v.creado_en) || 0) / 1e13; }
+
+/**
+ * Listado de una unidad en una visita V:
+ *  - nuevas: registradas en V (no anuladas).
+ *  - vienen: de visitas anteriores, que seguían pendientes al llegar a V y no se levantaron en V. Mantienen su número
+ *    y pasan solas al listado de V.
+ *  - levantadas: de visitas anteriores, levantadas (cerradas) en V.
+ * Una que se levantó en una visita posterior a V cuenta en V como pendiente: lo era en ese momento.
+ */
+function listadoUnidad(V, ubicacion, obs, visitas) {
+  var por = {}, pos = ordenVisita(V), out = { nuevas: [], vienen: [], levantadas: [] };
+  visitas.forEach(function (v) { por[v.id] = v; });
+  obs.forEach(function (o) {
+    if (o.ubicacion !== ubicacion || o.estado === 'Anulada') return;
+    if (o.recepcion === V.id) { out.nuevas.push(o); return; }
+    var va = por[o.recepcion];
+    if (!va || ordenVisita(va) >= pos) return;
+    if (o.estado === 'Cerrada') {
+      if (o.recepcion_verif === V.id) { out.levantadas.push(o); return; }
+      var vc = por[o.recepcion_verif];
+      if (!vc || ordenVisita(vc) < pos) return;        // ya estaba levantada antes de V
+    }
+    out.vienen.push(o);
+  });
+  var cmp = function (a, b) { return String(a.correlativo || '~' + a.capturada_en).localeCompare(String(b.correlativo || '~' + b.capturada_en)); };
+  out.nuevas.sort(cmp); out.vienen.sort(cmp); out.levantadas.sort(cmp);
+  return out;
+}
+
+/** «Viene de R0 (Visita 1)». */
+function origenObs(o, visitas) {
+  var va = visitas.filter(function (v) { return v.id === o.recepcion; })[0];
+  return va ? 'Viene de ' + tipoCorto(va.tipo) + (va.n_visita ? ' (Visita ' + va.n_visita + ')' : '') : '';
+}
+
+/** Estado para mostrar: «Levantada en R1 (Visita 3)» en vez de «Cerrada». */
+function estadoObsTexto(o, visitas) {
+  if (o.estado !== 'Cerrada') return o.estado || 'Abierta';
+  var vc = visitas.filter(function (v) { return v.id === o.recepcion_verif; })[0];
+  return 'Levantada' + (vc ? ' en ' + tipoCorto(vc.tipo) + (vc.n_visita ? ' (Visita ' + vc.n_visita + ')' : '') : '');
 }
 
 /** «Visita 3 · Piso 4 · 423»; mientras no tenga nada registrado, «Visita 3 · R1». */
@@ -474,6 +521,7 @@ function resumenTablero(t, f) {
   var marcar = function (ub, v) { (marca[ub] = marca[ub] || {})[v.tipo] = 1; };
   t.obs.forEach(function (o) { var v = visId[o.recepcion]; if (v && o.estado !== 'Anulada') marcar(o.ubicacion, v); });
   (t.revisiones || []).forEach(function (r) { var v = visId[r.recepcion]; if (v && r.estado === 'revisada') marcar(r.ubicacion, v); });
+  t.obs.forEach(function (o) { var v = visId[o.recepcion_verif]; if (v && o.estado === 'Cerrada') marcar(o.ubicacion, v); });
   var hojas = hojasOrdenadas(t.ubicaciones).filter(function (u) { return enGrupo(u.id); });
   var tipsRev = {};
   hojas.forEach(function (u) { if (marca[u.id]) tipsRev[u.tipologia || ''] = 1; });
@@ -498,13 +546,14 @@ function resumenTablero(t, f) {
     grupos: grupos.map(function (g) { return { nombre: nomGrupo(g), total: g.unidades.length, porTipo: tipos.map(function (tp) { return pct(g.unidades, tp); }) }; })
   };
 
-  /* Evolución por visita: observaciones nuevas (vigentes) en cada visita, de la más antigua a la más nueva. */
-  var nuevas = {};
-  todas.forEach(function (o) { if (!esVigente(o)) return; var x = nuevas[o.recepcion] || (nuevas[o.recepcion] = { n: 0, criticas: 0 }); x.n++; if (o.severidad === 'Crítica') x.criticas++; });
+  /* Evolución por visita: observaciones nuevas (no anuladas) y levantadas en cada visita, de la más antigua a la más nueva. */
+  var nuevas = {}, levantadas = {};
+  todas.forEach(function (o) { if (o.estado === 'Anulada') return; var x = nuevas[o.recepcion] || (nuevas[o.recepcion] = { n: 0, criticas: 0 }); x.n++; if (o.severidad === 'Crítica') x.criticas++; });
+  t.obs.forEach(function (o) { if (o.estado === 'Cerrada' && o.recepcion_verif && enGrupo(o.ubicacion)) levantadas[o.recepcion_verif] = (levantadas[o.recepcion_verif] || 0) + 1; });
   var evolucion = visitas.filter(function (v) { return v.n_visita; }).sort(function (a, b) { return Number(a.n_visita) - Number(b.n_visita); }).map(function (v) {
     var x = nuevas[v.id] || { n: 0, criticas: 0 };
     var lugar = lugarVisita(ubicacionesDeVisita(v.id, t.obs, t.revisiones), t.ubicaciones, nivelesP);
-    return { id: v.id, titulo: tituloDeVisita(v, lugar) + (lugar ? ' · ' + tipoCorto(v.tipo) : ''), fecha: v.fecha, n: x.n, criticas: x.criticas };
+    return { id: v.id, titulo: tituloDeVisita(v, lugar) + (lugar ? ' · ' + tipoCorto(v.tipo) : ''), fecha: v.fecha, n: x.n, criticas: x.criticas, levantadas: levantadas[v.id] || 0 };
   });
 
   return {
@@ -540,8 +589,17 @@ function nombreRecinto(id, ubicaciones, niveles) {
 /** Unidades que se pueden elegir para el informe del recinto (con observaciones vigentes o revisadas), en el orden de la estructura. */
 function recintosInforme(t, recepcion) {
   var niv = String(t.proyecto && t.proyecto.niveles || '').split('|').filter(Boolean), n = {}, rev = {};
-  t.obs.forEach(function (o) { if (esVigente(o) && (!recepcion || o.recepcion === recepcion)) n[o.ubicacion] = (n[o.ubicacion] || 0) + 1; });
-  (t.revisiones || []).forEach(function (r) { if (r.estado === 'revisada' && (!recepcion || r.recepcion === recepcion)) rev[r.ubicacion] = 1; });
+  var V = recepcion && t.visitas.filter(function (v) { return v.id === recepcion; })[0];
+  if (V) {
+    ubicacionesDeVisita(V.id, t.obs, t.revisiones).forEach(function (id) {
+      if (id in n || id in rev) return;
+      var L = listadoUnidad(V, id, t.obs, t.visitas), k = L.nuevas.length + L.vienen.length;
+      if (k) n[id] = k; else rev[id] = 1;
+    });
+  } else {
+    t.obs.forEach(function (o) { if (esVigente(o)) n[o.ubicacion] = (n[o.ubicacion] || 0) + 1; });
+    (t.revisiones || []).forEach(function (r) { if (r.estado === 'revisada') rev[r.ubicacion] = 1; });
+  }
   var orden = {}, k = 0, porId = {}, hijos = {};
   t.ubicaciones.forEach(function (u) { porId[u.id] = u; if (u.padre) (hijos[u.padre] = hijos[u.padre] || []).push(u); });
   Object.keys(hijos).forEach(function (p) { hijos[p].sort(function (a, b) { return (Number(a.orden) - Number(b.orden)) || String(a.nombre).localeCompare(String(b.nombre), 'es', { numeric: true }); }); });
@@ -570,16 +628,21 @@ function armarInforme(t, op) {
   var tipo = TIPOS_INFORME[op.tipo] ? op.tipo : '';
   if (!tipo) return { error: 'Elija el tipo de informe.' };
   var conFotos = tipo === 'recinto' || (tipo === 'consolidado' && op.fotos === 'si');
-  var alcance = [], obs = t.obs.slice(), vis = null, ub = null, nomRec = '';
+  var alcance = [], obs = t.obs.slice(), vis = null, ub = null, nomRec = '', listaRec = null;
   if (tipo === 'recinto') {
     if (op.recepcion) {
       vis = t.visitas.filter(function (v) { return v.id === op.recepcion; })[0];
       if (!vis || !vis.n_visita) return { error: 'Elija una visita que ya esté en el servidor.' };
-      obs = obs.filter(function (o) { return o.recepcion === vis.id; });
     }
     ub = porId[op.ubicacion];
     if (!ub) return { error: 'Elija el recinto.' };
-    obs = obs.filter(function (o) { return o.ubicacion === ub.id; });
+    if (vis) {
+      /* En una revisión (R1, R2…): las nuevas y las que vienen pendientes de antes; aparte, las levantadas en ella. */
+      listaRec = listadoUnidad(vis, ub.id, t.obs, t.visitas);
+      obs = listaRec.nuevas.concat(listaRec.vienen);
+    } else {
+      obs = obs.filter(function (o) { return o.ubicacion === ub.id && esVigente(o); });
+    }
     nomRec = nombreRecinto(ub.id, t.ubicaciones, niv);
     alcance.push(['Recinto', nomRec]);
     alcance.push(['Ubicación', textoUbicacion(ruta(ub.id), niv, '')]);
@@ -608,7 +671,7 @@ function armarInforme(t, op) {
   /* Detalle: agrupado por unidad, en el orden de la estructura, y numerado (1, 2, 3…) en todo el informe. */
   var detalle = null, sinObs = [], fotosIds = [];
   if (tipo !== 'resumen') {
-    var lista = tipo === 'recinto' ? obs.filter(esVigente) : obs.filter(function (o) { return o.estado !== 'Anulada'; });
+    var lista = tipo === 'recinto' ? obs : obs.filter(function (o) { return o.estado !== 'Anulada'; });
     var max = conFotos ? INFORME_MAX_OBS : INFORME_MAX_OBS_SIN_FOTOS;
     if (lista.length > max) return { error: 'El informe tendría ' + lista.length + ' observaciones (máximo ' + max + (conFotos ? ' con fotos' : '') + '). Elija un sector (por ejemplo, un piso)' + (conFotos ? ' o hágalo sin fotos.' : '.') };
     var orden = {};
@@ -619,7 +682,7 @@ function armarInforme(t, op) {
       return hs.length ? Math.min.apply(null, hs) - 0.5 : 1e6;
     };
     var fotosDe = {};
-    if (conFotos) (t.fotos || []).forEach(function (f) { if (f.estado !== 'quitada' && f.archivo) (fotosDe[f.observacion] = fotosDe[f.observacion] || []).push(f); });
+    if (conFotos) (t.fotos || []).forEach(function (f) { if (f.estado !== 'quitada' && f.archivo && (f.tipo || 'hallazgo') === 'hallazgo') (fotosDe[f.observacion] = fotosDe[f.observacion] || []).push(f); });
     var grupos = {};
     lista.forEach(function (o) { (grupos[o.ubicacion] = grupos[o.ubicacion] || []).push(o); });
     var sevOrden = { 'Crítica': 0, 'Mayor': 1, 'Menor': 2 }, num = 0;
@@ -632,7 +695,8 @@ function armarInforme(t, op) {
           var e = (t.empresas || []).filter(function (x) { return x.id === o.empresa; })[0];
           return {
             n: ++num, correlativo: o.correlativo, partida: o.partida, severidad: o.severidad, descripcion: o.descripcion, recinto: o.recinto,
-            referencia: o.referencia, empresa: e ? e.nombre : '', plazo: o.plazo, vencida: !!(esVigente(o) && o.plazo && String(o.plazo) < op.hoy), estado: o.estado,
+            referencia: o.referencia, empresa: e ? e.nombre : '', plazo: o.plazo, vencida: !!(esVigente(o) && o.plazo && String(o.plazo) < op.hoy), estado: estadoObsTexto(o, t.visitas),
+            origen: vis && o.recepcion !== vis.id ? origenObs(o, t.visitas) : '',
             registro: (nomUsr[o.creado_por] || o.creado_por || '') + (o.capturada_en ? ' · ' + fechaCl(String(o.capturada_en).slice(0, 10)) : ''),
             fotos: fs.map(function (f) { return f.id; }), dims: fs.map(function (f) { return [Number(f.ancho) || 4, Number(f.alto) || 3]; }),
             sev: sevOrden[o.severidad] != null ? sevOrden[o.severidad] : 3
@@ -641,13 +705,21 @@ function armarInforme(t, op) {
       };
     });
   }
+  /* Levantadas en esta revisión: lista corta, sin fotos. */
+  var levantadas = listaRec ? listaRec.levantadas.map(function (o) {
+    return { correlativo: o.correlativo, recinto: o.recinto, descripcion: o.descripcion, severidad: o.severidad, origen: origenObs(o, t.visitas).replace(/^Viene de /, ''),
+      cuando: o.cerrada_en ? fechaCl(String(o.cerrada_en).slice(0, 10)) : '', por: nomUsr[o.cerrada_por] || o.cerrada_por || '', comentario: o.ultimo_comentario || '' };
+  }) : null;
+  /* Las cifras de la revisión (nuevas, vienen, levantadas) solo si hay algo de visitas anteriores; si no (por ejemplo, R0), las de siempre. */
+  var cifras = listaRec && (listaRec.vienen.length || listaRec.levantadas.length) ? { pendientes: obs.length, nuevas: listaRec.nuevas.length, vienen: listaRec.vienen.length, levantadas: listaRec.levantadas.length,
+    criticas: obs.filter(function (o) { return o.severidad === 'Crítica' && o.estado !== 'Cerrada'; }).length } : null;
   var titulo = TIPOS_INFORME[tipo] + (tipo === 'recinto' ? ' · ' + nomRec + (vis ? ' · ' + tipoCorto(vis.tipo) : '') : '');
   return {
     tipo: tipo, titulo: titulo, tituloCorto: TIPOS_INFORME[tipo], correlativo: op.correlativo || '', emitido: op.emitido || '', emisor: op.emisor || '',
     conFotos: conFotos, recinto: nomRec,
     proyecto: { codigo: pr.codigo, nombre: pr.nombre, mandante: pr.mandante, contratista: pr.contratista, direccion: [pr.direccion, pr.comuna].filter(Boolean).join(', ') },
-    alcance: alcance, tablero: tablero, detalle: detalle, sinObs: sinObs, fotos: fotosIds,
-    resumen: { obs: detalle ? detalle.reduce(function (n, g) { return n + g.obs.length; }, 0) : tablero.n.vigentes, unidades: detalle ? detalle.length : tablero.n.unidades, fotos: fotosIds.length }
+    alcance: alcance, tablero: tablero, detalle: detalle, sinObs: sinObs, fotos: fotosIds, levantadas: levantadas, cifras: cifras,
+    resumen: { obs: detalle ? detalle.reduce(function (n, g) { return n + g.obs.length; }, 0) : tablero.n.vigentes, unidades: detalle ? detalle.length : tablero.n.unidades, fotos: fotosIds.length, levantadas: levantadas ? levantadas.length : 0 }
   };
 }
 
@@ -716,7 +788,8 @@ function htmlInforme(inf, fotos, logo) {
   /* ---- dashboard: cada sección va en un bloque que no se corta entre páginas ---- */
   var B = [], secs = [];
   var cerrar = function () { if (B.length) secs.push('<table class="blq"><tr><td>' + B.join('') + '</td></tr></table>'); B = []; };
-  var kp = inf.tipo === 'recinto' ? [['Observaciones', T.n.vigentes], ['Críticas', T.n.criticas], ['Mayores', T.n.mayores], ['Menores', T.n.menores], ['Plazo vencido', T.n.vencidas]] :
+  var kp = inf.cifras ? [['Pendientes', inf.cifras.pendientes], ['Nuevas en esta revisión', inf.cifras.nuevas], ['Vienen de revisiones anteriores', inf.cifras.vienen], ['Levantadas en esta revisión', inf.cifras.levantadas], ['Críticas', inf.cifras.criticas]] :
+    inf.tipo === 'recinto' ? [['Observaciones', T.n.vigentes], ['Críticas', T.n.criticas], ['Mayores', T.n.mayores], ['Menores', T.n.menores], ['Plazo vencido', T.n.vencidas]] :
     inf.tipo === 'consolidado' ? [['Emitidas a la fecha', T.n.emitidas], ['Vigentes', T.n.vigentes], ['Críticas', T.n.criticas], ['Mayores', T.n.mayores], ['Menores', T.n.menores], ['Plazo vencido', T.n.vencidas], ['Unidades con obs.', T.n.unidades]] :
     [['Vigentes', T.n.vigentes], ['Críticas', T.n.criticas], ['Mayores', T.n.mayores], ['Menores', T.n.menores], ['Plazo vencido', T.n.vencidas], ['Unidades con obs.', T.n.unidades]];
   var anchoKp = Math.floor(1000 / kp.length) / 10;
@@ -724,7 +797,8 @@ function htmlInforme(inf, fotos, logo) {
     var col = (k[0] === 'Críticas' || k[0] === 'Plazo vencido') && k[1] ? C['Crítica'] : C.tinta;
     return '<td style="width:' + anchoKp + '%"><b style="color:' + col + '">' + k[1] + '</b><span>' + e(k[0]) + '</span></td>';
   }).join('') + '</tr></table>');
-  B.push('<p class="nota">' + (inf.tipo === 'recinto' ? 'Observaciones vigentes (no anuladas ni cerradas) de este recinto.' :
+  B.push('<p class="nota">' + (inf.cifras ? 'Pendientes = las nuevas de esta revisión más las que vienen sin levantar de revisiones anteriores (mantienen su número).' :
+    inf.tipo === 'recinto' ? 'Observaciones vigentes (no anuladas ni cerradas) de este recinto.' :
     (inf.tipo === 'consolidado' ? 'Emitidas = registradas y no anuladas, incluidas las cerradas' + (T.n.cerradas ? ' (' + T.n.cerradas + ')' : '') + '. Vigentes = no anuladas ni cerradas; críticas, mayores, menores y plazo vencido se cuentan sobre las vigentes.' :
       'Vigentes = observaciones no anuladas ni cerradas' + (T.n.anuladas ? ' · ' + T.n.anuladas + ' anulada' + (T.n.anuladas === 1 ? '' : 's') + ' no se cuentan' : '') + '.') +
     ' Plazo vencido = vigentes con plazo anterior a la fecha de corte.') + '</p>');
@@ -758,8 +832,8 @@ function htmlInforme(inf, fotos, logo) {
     }
     if (T.evolucion.length) {
       var maxE = T.evolucion.reduce(function (m, x) { return Math.max(m, x.n); }, 1);
-      cerrar(); B.push('<h2>Evolución por visita</h2><p class="nota">Observaciones nuevas vigentes registradas en cada visita.</p>' +
-        barras(T.evolucion.map(function (x) { return { nombre: x.titulo + ' · ' + fechaCl(x.fecha), n: x.n, criticas: x.criticas }; }), maxE, 'pet', function (x) { return x.criticas ? ' <span style="color:' + C['Crítica'] + '">(' + x.criticas + ' crít.)</span>' : ''; }));
+      cerrar(); B.push('<h2>Evolución por visita</h2><p class="nota">Observaciones nuevas registradas en cada visita (no anuladas) y, aparte, las de visitas anteriores que se levantaron en ella.</p>' +
+        barras(T.evolucion.map(function (x) { return { nombre: x.titulo + ' · ' + fechaCl(x.fecha), n: x.n, criticas: x.criticas, lev: x.levantadas }; }), maxE, 'pet', function (x) { return (x.criticas ? ' <span style="color:' + C['Crítica'] + '">(' + x.criticas + ' crít.)</span>' : '') + (x.lev ? ' <span style="color:' + C.pet + '">· ' + x.lev + ' levantada' + (x.lev === 1 ? '' : 's') + '</span>' : ''); }));
     }
   }
   cerrar();
@@ -774,19 +848,20 @@ function htmlInforme(inf, fotos, logo) {
     var fs = [];
     o.fotos.forEach(function (id, k) { if (fotos && fotos[id]) fs.push([id, o.dims && o.dims[k] || [4, 3]]); });
     var caja = fs.length === 1 ? [300, 210] : [158, 150];
-    var meta = [o.referencia ? 'Ref.: ' + o.referencia : '', o.partida, 'Responsable: ' + (o.empresa || 'sin asignar'),
+    var meta = [o.origen, o.referencia ? 'Ref.: ' + o.referencia : '', o.partida, 'Responsable: ' + (o.empresa || 'sin asignar'),
       'Plazo: ' + (o.plazo ? fechaCl(o.plazo) + (o.vencida ? ' (vencido)' : '') : '—'), o.estado && o.estado !== 'Abierta' ? 'Estado: ' + o.estado : '', 'Registró: ' + o.registro].filter(Boolean);
+    if (o.origen) meta[0] = '<b style="color:' + C.pet + '">' + e(o.origen) + '</b>';
     return '<table class="tar"><tr><td class="nro" bgcolor="#E6F0F2">' + o.n + '</td><td class="c1">' + e(o.correlativo) + (o.recinto ? ' · ' + e(o.recinto) : '') + '</td><td class="sv"><span class="sev" style="color:' + (C[o.severidad] || C.gris) + '">' + e(o.severidad) + '</span></td></tr>' +
       '<tr><td colspan="3" class="desc">' + e(o.descripcion) + '</td></tr>' +
-      '<tr><td colspan="3" class="meta">' + meta.map(e).join(' · ') + '</td></tr>' +
+      '<tr><td colspan="3" class="meta">' + meta.map(function (x, k) { return k === 0 && o.origen ? x : e(x); }).join(' · ') + '</td></tr>' +
       (fs.length ? '<tr><td colspan="3" class="fo"><table><tr>' + fs.map(function (x) { return '<td>' + img(x[0], x[1], caja) + '</td>'; }).join('') + '</tr></table></td></tr>' : '') +
       '</table>';
   };
   if (inf.detalle) {
     var total = inf.detalle.reduce(function (n, g) { return n + g.obs.length; }, 0);
-    if (inf.tipo === 'recinto') h.push('<h2>Observaciones (' + total + ')</h2>');
+    if (inf.tipo === 'recinto') h.push('<h2>' + (inf.cifras ? 'Observaciones pendientes' : 'Observaciones') + ' (' + total + ')</h2>');
     else h.push('<div class="salto"></div><h2>Detalle de observaciones (' + total + ')</h2>');
-    if (!total) h.push('<p>' + (inf.tipo === 'recinto' ? 'No hay observaciones vigentes en este recinto.' : 'No hay observaciones emitidas en este alcance.') + '</p>');
+    if (!total) h.push('<p>' + (inf.cifras ? 'No quedan observaciones pendientes en este recinto.' : inf.tipo === 'recinto' ? 'No hay observaciones vigentes en este recinto.' : 'No hay observaciones emitidas en este alcance.') + '</p>');
     if (inf.conFotos) {
       inf.detalle.forEach(function (g) {
         for (var k = 0; k < g.obs.length; k += 2) {
@@ -804,6 +879,13 @@ function htmlInforme(inf, fotos, logo) {
           }).join('');
         }).join('') + '</tbody></table>');
     }
+  }
+  if (inf.levantadas && inf.levantadas.length) {
+    h.push('<table class="par"><tr><td><h2>Levantadas en esta revisión (' + inf.levantadas.length + ')</h2></td></tr></table>');
+    h.push('<table class="lst"><thead><tr><th style="width:15%">Correlativo</th><th style="width:12%">Recinto</th><th>Descripción</th><th style="width:12%">Venía de</th><th style="width:17%">Levantada</th><th style="width:16%">Comentario</th></tr></thead><tbody>' +
+      inf.levantadas.map(function (o) {
+        return '<tr><td>' + e(o.correlativo) + '</td><td>' + e(o.recinto || '—') + '</td><td>' + e(o.descripcion) + '</td><td>' + e(o.origen) + '</td><td>' + e([o.cuando, o.por].filter(Boolean).join(' · ')) + '</td><td>' + e(o.comentario || '—') + '</td></tr>';
+      }).join('') + '</tbody></table>');
   }
   h.push('<div class="pie">' + e(inf.correlativo) + ' · ' + e(inf.titulo) + ' · Emitido ' + e(fechaCl((inf.emitido || '').slice(0, 10))) + (inf.emitido && inf.emitido.length > 15 ? ' ' + e(inf.emitido.slice(11, 16)) : '') + (inf.emisor ? ' por ' + e(inf.emisor) : '') +
     '<br>Generado con GIP · ITO Recepciones. GIP Gestión Integral de Proyectos · gipchile.com</div>');

@@ -321,6 +321,7 @@ const ACCIONES = {
   visita_guardar:       { escribe: true, fn: accVisitaGuardar },
   obs_guardar:          { escribe: true, fn: accObsGuardar },
   obs_anular:           { escribe: true, fn: accObsAnular },
+  obs_verificar:        { escribe: true, fn: accObsVerificar },
   obs_borrar:           { escribe: true, fn: accObsBorrar },
   visita_borrar:        { escribe: true, fn: accVisitaBorrar },
   revision_guardar:     { escribe: true, fn: accRevisionGuardar },
@@ -986,6 +987,7 @@ function accObsGuardar(p, u) {
     if (!vis || vis.proyecto !== pr.id) fallar('La visita de esta observación aún no llega al servidor. Se reintentará.', { kind: 'espera' });
     if (prev && prev.estado === 'Anulada') fallar('La observación ' + prev.correlativo + ' está anulada.');
     const datos = datosObservacion(x, pr);
+    if (prev && prev.estado === 'Cerrada' && rol !== 'admin' && cambiaAlgo(prev, datos)) fallar('La observación ' + prev.correlativo + ' ya está levantada (cerrada). Para cambiarla, primero hay que reabrirla.', { kind: 'permiso' });
     if (!prev) {
       if (pr.estado === 'cerrado') fallar('El proyecto ' + pr.codigo + ' está cerrado.');
       /* Con la visita cerrada solo entra lo que se capturó antes del cierre (por ejemplo, sin señal). */
@@ -1023,6 +1025,56 @@ function accObsAnular(p, u) {
   const res = guardarFilas('Observaciones', [{ id: prev.id, estado: 'Anulada', motivo_anulacion: motivo }], u.correo);
   registrar(u.correo, 'observación anulada', 'Observaciones', prev.id, prev.correlativo + ' · ' + motivo);
   return { ok: true, filas: { Observaciones: res.map(function (r) { return salida('Observaciones', r); }) } };
+}
+
+/*
+ * Verificación en una revisión siguiente (R0 → R1 → R2 → RF): en una visita posterior y abierta, la ITO revisa las
+ * observaciones que siguen pendientes de visitas anteriores. Las que se levantaron se cierran («Levantada»: estado
+ * Cerrada, con la visita donde se verificó en recepcion_verif). Las demás siguen pendientes con su mismo número y
+ * pasan solas al listado de la visita nueva. Cualquier ITO del proyecto o el administrador puede levantarlas.
+ * p: { id, levantada: true|false, recepcion, comentario }. levantada = false deshace (reabre): quien la levantó
+ * mientras esa visita sigue abierta, o el administrador siempre.
+ */
+function accObsVerificar(p, u) {
+  const prev = buscar('Observaciones', String(p.id || ''));
+  if (!prev && fueBorrado(p.id)) yaBorrado('esta observación');
+  if (!prev) fallar('La observación aún no llega al servidor. Se reintentará.', { kind: 'espera' });
+  const pr = proyectoExistente(prev.proyecto);
+  const rol = exigirRol(u, pr.id, ['admin', 'ito']);
+  const salidaObs = function (rs) { return { ok: true, filas: { Observaciones: rs.map(function (r) { return salida('Observaciones', r); }) } }; };
+  if (prev.estado === 'Anulada') fallar('La observación ' + prev.correlativo + ' está anulada.');
+  if (p.levantada === false || p.levantada === 'no') {
+    if (prev.estado !== 'Cerrada') return salidaObs([prev]);
+    const vc = buscar('Recepciones', prev.recepcion_verif);
+    if (rol !== 'admin' && !(prev.cerrada_por === u.correo && vc && vc.estado === 'abierta')) {
+      fallar('Solo quien la marcó como levantada (con esa visita abierta) o el administrador del proyecto pueden reabrirla.', { kind: 'permiso' });
+    }
+    const res = guardarFilas('Observaciones', [{ id: prev.id, estado: 'Abierta', cerrada_por: '', cerrada_en: '', recepcion_verif: '' }], u.correo);
+    /* Las fotos del levantamiento se quitan (quedan en Drive y en el registro, pero ya no se muestran). */
+    const lev = leerTabla('Fotos').filter(function (f) { return f.observacion === prev.id && f.tipo === 'levantamiento' && f.estado !== 'quitada'; });
+    const fs = lev.length ? guardarFilas('Fotos', lev.map(function (f) { return { id: f.id, estado: 'quitada' }; }), u.correo) : [];
+    registrar(u.correo, 'observación reabierta', 'Observaciones', prev.id, prev.correlativo + (vc ? ' · visita ' + vc.n_visita : ''));
+    const out = salidaObs(res);
+    if (fs.length) out.filas.Fotos = fs.map(function (f) { return salida('Fotos', f); });
+    return out;
+  }
+  const vis = buscar('Recepciones', String(p.recepcion || ''));
+  if (!vis && fueBorrado(p.recepcion)) yaBorrado('la visita donde se verificó');
+  if (!vis) fallar('La visita aún no llega al servidor. Se reintentará.', { kind: 'espera' });
+  if (vis.proyecto !== pr.id) fallar('La visita es de otro proyecto.');
+  if (prev.estado === 'Cerrada') {
+    if (prev.recepcion_verif === vis.id) return salidaObs([prev]);
+    fallar('La observación ' + prev.correlativo + ' ya se levantó en otra visita.');
+  }
+  const va = buscar('Recepciones', prev.recepcion);
+  if (!va || !(Number(va.n_visita) < Number(vis.n_visita))) fallar('Una observación se levanta en una visita posterior a la que la registró.');
+  if (vis.estado !== 'abierta') fallar('La visita ' + vis.n_visita + ' ya está cerrada. Pídale al administrador del proyecto que la reabra.');
+  const comentario = txt(p.comentario, 300);
+  const cambio = { id: prev.id, estado: 'Cerrada', cerrada_por: u.correo, cerrada_en: iso(new Date()), recepcion_verif: vis.id };
+  if (comentario) cambio.ultimo_comentario = comentario;
+  const res = guardarFilas('Observaciones', [cambio], u.correo);
+  registrar(u.correo, 'observación levantada', 'Observaciones', prev.id, prev.correlativo + ' · visita ' + vis.n_visita + (comentario ? ' · ' + comentario : ''));
+  return salidaObs(res);
 }
 
 /* ---------- borrar sin dejar registro (el administrador del proyecto, o la ITO lo suyo con la visita abierta) ---------- */
@@ -1082,6 +1134,16 @@ function quitarDelRegistro(ids) {
   if (last < 2) return;
   const nums = [];
   sh.getRange(2, 5, last - 1, 1).getValues().forEach(function (r, i) { if (set[String(r[0])]) nums.push(i + 2); });
+  quitarFilas('Registro', nums);
+}
+
+/** Quita del Registro los levantamientos y reaperturas hechos en una visita: «OBS-‹código›-… · visita N» en el detalle. */
+function quitarRegistroDeVerificaciones(codigo, nVisita) {
+  if (!nVisita || !codigo) return;
+  const sh = hoja('Registro'), last = sh.getLastRow();
+  if (last < 2) return;
+  const acc = { 'observación levantada': 1, 'observación reabierta': 1 }, re = new RegExp('· visita ' + Number(nVisita) + '( ·|$)'), nums = [];
+  sh.getRange(2, 3, last - 1, 4).getValues().forEach(function (r, i) { if (acc[String(r[0])] && String(r[3]).indexOf('OBS-' + codigo + '-') === 0 && re.test(String(r[3]))) nums.push(i + 2); });
   quitarFilas('Registro', nums);
 }
 
@@ -1152,19 +1214,32 @@ function accVisitaBorrar(p, u) {
   const vis = buscar('Recepciones', id);
   if (!vis) { if (fueBorrado(id)) return { ok: true, ya: true }; fallar('La visita no está en el servidor.'); }
   const rol = rolEn(u, vis.proyecto);
-  const obs = leerTabla('Observaciones').filter(function (o) { return o.recepcion === id; });
+  const todas = leerTabla('Observaciones');
+  const obs = todas.filter(function (o) { return o.recepcion === id; });
   const revs = leerTabla('Revisiones').filter(function (r) { return r.recepcion === id; });
+  /* Observaciones de visitas anteriores que se levantaron en esta: vuelven a quedar pendientes. */
+  const levantadas = todas.filter(function (o) { return o.recepcion !== id && o.recepcion_verif === id && o.estado === 'Cerrada'; });
   if (rol !== 'admin') {
-    const ajeno = obs.concat(revs).some(function (x) { return x.creado_por !== u.correo; });
+    const ajeno = obs.concat(revs).some(function (x) { return x.creado_por !== u.correo; }) || levantadas.some(function (o) { return o.cerrada_por !== u.correo; });
     if (rol !== 'ito' || vis.creado_por !== u.correo || vis.estado !== 'abierta' || ajeno) {
       fallar('La ITO solo borra una visita que ella creó, mientras sigue abierta y si todo lo registrado en ella es suyo. El administrador del proyecto puede borrar cualquier visita.', { kind: 'permiso' });
     }
   }
-  const ids = borrarObservaciones(obs).concat(revs.map(function (r) { return r.id; }), [id]);
+  let ids = borrarObservaciones(obs).concat(revs.map(function (r) { return r.id; }), [id]);
+  if (levantadas.length) {
+    const set = {};
+    levantadas.forEach(function (o) { set[o.id] = 1; });
+    const fotosLev = leerTabla('Fotos').filter(function (f) { return set[f.observacion] && f.tipo === 'levantamiento'; });
+    fotosLev.forEach(function (f) { [f.archivo, f.archivo_informe, f.miniatura].forEach(function (a) { if (a) { try { botar(DriveApp.getFileById(a)); } catch (e) { /* ya no estaba */ } } }); cDel('FM_' + f.id); });
+    quitarFilas('Fotos', fotosLev.map(function (f) { return f._fila; }));
+    ids = ids.concat(fotosLev.map(function (f) { return f.id; }));
+    guardarFilas('Observaciones', levantadas.map(function (o) { return { id: o.id, estado: 'Abierta', cerrada_por: '', cerrada_en: '', recepcion_verif: '' }; }), u.correo);
+  }
+  quitarRegistroDeVerificaciones(proyectoExistente(vis.proyecto).codigo, vis.n_visita);
   quitarFilas('Revisiones', revs.map(function (r) { return r._fila; }));
   quitarFilas('Recepciones', [vis._fila]);
   cerrarBorrado(vis.proyecto, u, ids, [id].concat(obs.map(function (o) { return o.id; })));
-  return { ok: true, borrados: ids, observaciones: obs.length };
+  return { ok: true, borrados: ids, observaciones: obs.length, reabiertas: levantadas.length };
 }
 
 /* ---------- unidades revisadas ---------- */
@@ -1375,7 +1450,7 @@ function accInformeGenerar(p, u) {
     }
     const res = guardarFilas('Informes', [{
       id: id, estado: 'lista', progreso: 100, pdf: archivo.getId(),
-      detalle: JSON.stringify({ titulo: inf.titulo, grupo: op.grupo, ubicacion: op.tipo === 'recinto' ? op.ubicacion : '', conFotos: inf.conFotos, obs: inf.resumen.obs, unidades: inf.resumen.unidades, fotos: inf.fotos.length, bytes: archivo.getSize(), nombre: archivo.getName() })
+      detalle: JSON.stringify({ titulo: inf.titulo, grupo: op.grupo, ubicacion: op.tipo === 'recinto' ? op.ubicacion : '', conFotos: inf.conFotos, obs: inf.resumen.obs, levantadas: inf.resumen.levantadas || 0, unidades: inf.resumen.unidades, fotos: inf.fotos.length, bytes: archivo.getSize(), nombre: archivo.getName() })
     }], u.correo);
     registrar(u.correo, 'informe generado', 'Informes', id, inf.correlativo + ' · ' + inf.titulo);
     terminar();
@@ -2167,6 +2242,52 @@ function pruebas() {
     ok('El administrador borra el último informe: el PDF va a la papelera y el número queda libre', r.ok && !buscar('Informes', I4) && DriveApp.getFileById(pdf4).isTrashed() && buscar('Proyectos', P1).n_inf === 3, corto(r));
     r = llamar({ action: 'sync', token: tI.token, since: 0, epoca: 'x' });
     ok('Los informes llegan a la app al sincronizar', r.ok && (r.tablas.Informes || []).length === 3, corto(r));
+
+    /* 6b. Revisión siguiente (R0 → R1): lo pendiente de visitas anteriores se levanta o pasa al listado de la nueva. */
+    const VR1 = Utilities.getUuid(), O9 = Utilities.getUuid(), FL = Utilities.getUuid(), I5 = Utilities.getUuid(), nVis0 = Number(buscar('Proyectos', P1).n_vis) || 0;
+    r = llamar({ action: 'obs_guardar', token: tI.token, obs: obsP(O9, { descripcion: 'Junta sin sello' }) });
+    r = llamar({ action: 'visita_guardar', token: tI.token, visita: { id: VR1, proyecto: P1, tipo: 'Revisión 1 (R1)', fecha: '2026-12-09' } });
+    ok('La ITO abre una visita R1, posterior a la R0', r.ok && Number(buscar('Recepciones', VR1).n_visita) === nVis0 + 1 && nVis0 >= 1, corto(r));
+    r = llamar({ action: 'obs_verificar', token: tL.token, id: O2, levantada: true, recepcion: VR1 });
+    ok('Lectura no levanta observaciones', !r.ok && r.kind === 'permiso', corto(r));
+    r = llamar({ action: 'obs_verificar', token: tI.token, id: O2, levantada: true, recepcion: V1 });
+    ok('No se levanta en la misma visita donde se registró', !r.ok && buscar('Observaciones', O2).estado === 'Abierta', corto(r));
+    r = llamar({ action: 'obs_verificar', token: tI.token, id: O2, levantada: true, recepcion: Utilities.getUuid() });
+    ok('Si la visita aún no llega, se reintenta', !r.ok && r.kind === 'espera', corto(r));
+    r = llamar({ action: 'obs_verificar', token: tI.token, id: O2, levantada: true, recepcion: VR1, comentario: 'Rotulada' });
+    const o2l = buscar('Observaciones', O2);
+    ok('Una ITO levanta en R1 la observación de otra persona en R0: queda cerrada, con quién, cuándo y en qué visita, y el mismo número', r.ok && o2l.estado === 'Cerrada' && o2l.recepcion_verif === VR1 && o2l.cerrada_por === 'ito.prueba' + D && !!o2l.cerrada_en && o2l.ultimo_comentario === 'Rotulada' && o2l.correlativo === 'OBS-ZZ-SALUD-0002', corto(r));
+    r = llamar({ action: 'obs_verificar', token: tI.token, id: O2, levantada: true, recepcion: VR1 });
+    ok('Reenviar el levantamiento no cambia nada', r.ok && String(buscar('Observaciones', O2).cerrada_en) === String(o2l.cerrada_en), corto(r));
+    r = llamar({ action: 'obs_verificar', token: tA.token, id: O9, levantada: true, recepcion: VR1 });
+    ok('El administrador también levanta', r.ok && buscar('Observaciones', O9).estado === 'Cerrada', corto(r));
+    r = llamar({ action: 'obs_guardar', token: tI.token, obs: obsP(O9, { descripcion: 'Otra cosa', nuevo: false }) });
+    ok('Levantada, su autora ya no la edita (primero hay que reabrirla)', !r.ok && r.kind === 'permiso' && buscar('Observaciones', O9).descripcion === 'Junta sin sello', corto(r));
+    r = llamar({ action: 'obs_verificar', token: tI.token, id: O9, levantada: false });
+    ok('La ITO no deshace lo que levantó otra persona', !r.ok && r.kind === 'permiso', corto(r));
+    r = llamar({ action: 'obs_verificar', token: tA.token, id: O9, levantada: false });
+    ok('El administrador la reabre: vuelve a quedar pendiente', r.ok && buscar('Observaciones', O9).estado === 'Abierta' && !buscar('Observaciones', O9).recepcion_verif, corto(r));
+    r = llamar({ action: 'obs_verificar', token: tI.token, id: O9, levantada: true, recepcion: VR1 });
+    const jpgL = Utilities.base64Encode(Utilities.newBlob('foto del levantamiento').getBytes());
+    r = llamar({ action: 'foto_subir', token: tI.token, foto: { id: FL, observacion: O9, tipo: 'levantamiento', orden: 1, ancho: 1600, alto: 1200 }, grande: jpgL, informe: jpgL, mini: jpgL });
+    ok('La ITO agrega la foto del levantamiento', r.ok && buscar('Fotos', FL).tipo === 'levantamiento', corto(r));
+    r = llamar({ action: 'informe_generar', token: tI.token, informe: { id: I5, proyecto: P1, tipo: 'recinto', recepcion: VR1, ubicacion: urg.id } });
+    const det5 = r.ok ? JSON.parse(r.filas.Informes[0].detalle) : {};
+    const siguen = leerTabla('Observaciones').filter(function (o) { return o.ubicacion === urg.id && o.recepcion !== VR1 && o.estado === 'Abierta'; }).length;
+    ok('Informe del recinto de R1: las que siguen pendientes de antes y, aparte, las 2 levantadas en R1', r.ok && det5.obs === siguen && det5.levantadas === 2, r.ok ? r.filas.Informes[0].detalle : corto(r));
+    r = llamar({ action: 'informe_borrar', token: tA.token, id: I5 });
+    r = llamar({ action: 'obs_verificar', token: tI.token, id: O9, levantada: false });
+    ok('Quien la levantó la deshace con la visita abierta; su foto se quita', r.ok && buscar('Observaciones', O9).estado === 'Abierta' && buscar('Fotos', FL).estado === 'quitada' && (r.filas.Fotos || []).length === 1, corto(r));
+    r = llamar({ action: 'visita_guardar', token: tI.token, visita: { id: VR1, estado: 'cerrada' } });
+    r = llamar({ action: 'obs_verificar', token: tI.token, id: O9, levantada: true, recepcion: VR1 });
+    ok('Con la visita R1 cerrada ya no se levanta en ella', !r.ok && buscar('Observaciones', O9).estado === 'Abierta', corto(r));
+    r = llamar({ action: 'obs_verificar', token: tI.token, id: O2, levantada: false });
+    ok('Ni se deshace lo levantado en ella', !r.ok && r.kind === 'permiso' && buscar('Observaciones', O2).estado === 'Cerrada', corto(r));
+    r = llamar({ action: 'visita_borrar', token: tA.token, id: VR1 });
+    terminar(); CTX = contexto();
+    ok('Al borrar la visita R1, lo levantado en ella vuelve a quedar pendiente y sus levantamientos salen del registro', r.ok && r.reabiertas === 1 && buscar('Observaciones', O2).estado === 'Abierta' && !buscar('Observaciones', O2).recepcion_verif &&
+      !leerTabla('Registro').some(function (x) { return (x.id === O2 || x.id === O9) && /levantada|reabierta/.test(x.accion); }) && leerTabla('Registro').some(function (x) { return x.id === O2 && x.accion === 'observación creada'; }) && Number(buscar('Proyectos', P1).n_vis) === nVis0, corto(r));
+    r = llamar({ action: 'obs_borrar', token: tA.token, id: O9 });
 
     /* 7. Personas externas (mandante, asesores…): solo lectura y solo donde las invitan. */
     const EXT = 'mandante.prueba@inmobiliaria-prueba.cl', EXT2 = 'otro.externo@asesor-prueba.cl';

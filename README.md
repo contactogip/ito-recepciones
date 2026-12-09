@@ -219,6 +219,13 @@ Desde ahí se abre como una app y funciona sin señal.
 
 **Borrar.** Para pruebas y errores. En la observación, **Borrar observación**; en la visita, **Borrar visita** (con todas sus observaciones, fotos y unidades revisadas). El administrador del proyecto borra cualquier observación o visita. La ITO residente borra sus propias observaciones mientras la visita sigue abierta, y una visita completa solo si ella la creó, sigue abierta y todo lo registrado en ella es suyo. Se necesita señal. Se quita de la app, de la planilla y del Registro, y las fotos van a la papelera de Drive (que se vacía sola a los 30 días). Si era el último número del proyecto, el número vuelve a quedar libre. Los demás teléfonos recargan sus datos y también dejan de verla; si alguno tenía cambios sin enviar de ese registro, los descarta con un aviso. No se puede deshacer, salvo restaurando un respaldo diario (los respaldos de los días anteriores todavía la contienen).
 
+**Revisión siguiente (R0 → R1 → R2 → RF).** Las revisiones van en orden: cada visita nueva revisa lo que quedó pendiente en las anteriores.
+- En la visita nueva (por ejemplo R1), al llegar a una unidad, la captura avisa *N pendientes de revisiones anteriores*; al elegir la ubicación, las unidades con pendientes llevan un número naranjo.
+- Toque el aviso (o **Verificar** en la visita): se listan las observaciones de R0 de esa unidad. En las que se levantaron toque **Levantada**; puede agregar un comentario y hasta 2 fotos del *después* (opcionales). Queda cerrada como «Levantada en R1», con quién y cuándo.
+- Las que no se marquen siguen pendientes **con su mismo número** y pasan solas al listado de R1, con la marca *Viene de R0*. En R1 también se registran las observaciones nuevas, como siempre. Lo mismo se repite en R2 y así hasta la RF.
+- Puede levantar cualquier ITO del proyecto o el administrador, en una visita abierta y posterior a la que registró la observación. **Deshacer** la deja pendiente otra vez: quien la levantó, mientras esa visita siga abierta, o el administrador. Una observación levantada ya no se edita; primero hay que deshacerlo.
+- Funciona sin señal, como el resto. Si se borra la visita donde se levantó algo, eso vuelve a quedar pendiente.
+
 **Cerrar la visita.** Al terminar, la ITO a cargo toca **Cerrar visita**. Solo el administrador del proyecto puede reabrirla.
 
 **Control de unidades.** En el proyecto, *Control de unidades* muestra por piso cuántas unidades se revisaron en cada tipo de visita (por ejemplo R0, R1 y Rf), y en cada unidad la fecha y el n.º de observaciones. Se puede filtrar por tipología (por ejemplo, solo deptos).
@@ -238,7 +245,7 @@ En el proyecto, toque **Reportes e informes PDF**.
 - **Evolución por visita:** observaciones nuevas en cada visita.
 
 **Generar un informe PDF** (administrador del proyecto e ITO residentes). Elija el tipo:
-- **Informe del recinto:** las observaciones vigentes de una unidad, por ejemplo *Piso 4 (Depto 423)*, o del espacio común de un piso, *Piso 4 (espacio común)*. Elija la visita (o «Todas las visitas») y el recinto. Las observaciones van numeradas (1, 2, 3…), dos por fila y con hasta 2 fotos cada una, así caben varias por hoja.
+- **Informe del recinto:** las observaciones de una unidad, por ejemplo *Piso 4 (Depto 423)*, o del espacio común de un piso, *Piso 4 (espacio común)*. Elija la visita (o «Todas las visitas») y el recinto. Las observaciones van numeradas (1, 2, 3…), dos por fila y con hasta 2 fotos cada una, así caben varias por hoja. En una revisión (R1, R2…) trae las pendientes: las nuevas de esa visita y las que vienen sin levantar de las anteriores (marcadas *Viene de R0*); al final, una lista de las que se levantaron en esa revisión.
 - **Consolidado del proyecto:** el dashboard y la lista de todas las observaciones emitidas a la fecha (las no anuladas, incluidas las cerradas). Elija **Sin fotos** (una tabla, más liviano) o **Con fotos** (en el mismo formato del informe del recinto).
 - **Resumen ejecutivo:** solo el dashboard, en una o dos páginas.
 
