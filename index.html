@@ -214,6 +214,13 @@ pre.ej{margin:8px 0 0;padding:10px 12px;background:var(--surface-2);border-radiu
 .grupo{font:700 12.5px/1.2 var(--f-title);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 16px 4px}
 .sec-btn{display:flex;align-items:center;justify-content:space-between;width:100%;border:0;background:transparent;padding:0;margin:22px 0 8px;text-align:left}
 .sec-btn .sec{margin:0}
+/* Selección de visitas para borrar varias de una vez: casilla con ticket a la izquierda */
+.sec-fila{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:22px 0 8px}
+.sec-fila .sec{margin:0}
+.fila.sel .caja{width:24px;height:24px;flex:none;border-radius:6px;border:2px solid var(--line-2);background:var(--surface)}
+.fila.sel.on{background:var(--accent-soft)}
+.fila.sel.on .caja{border:0;background:var(--primary) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5L20 7'/%3E%3C/svg%3E") center/16px no-repeat}
+.pie .btns .btn{flex:1}
 .lib{display:block;width:100%;text-align:left;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);box-shadow:var(--shadow);margin-bottom:10px}
 .lib b{display:block;font:700 16px/1.25 var(--f-title)}
 .lib span{display:block;font-size:14px;color:var(--muted);margin-top:3px}
@@ -1476,16 +1483,25 @@ function borrarObs(id) {
       });
     }, true);
 }
-function borrarVisita(id) {
-  const v = D.Recepciones.get(id);
-  if (!v || !v.n_visita) return;
-  const obs = obsDeVisita(id), nf = obs.reduce(function (n, o) { return n + fotosDe(o.id, '*').length; }, 0);
-  const nr = filas('Revisiones').filter(function (r) { return r.recepcion === id; }).length;
+/** Lo que se va a borrar con estas visitas, en palabras (para la confirmación). */
+function detalleBorradoVisitas(ids) {
+  const obs = filas('Observaciones').filter(function (o) { return ids.indexOf(o.recepcion) >= 0; });
+  const nf = obs.reduce(function (n, o) { return n + fotosDe(o.id, '*').length; }, 0);
+  const nr = filas('Revisiones').filter(function (r) { return ids.indexOf(r.recepcion) >= 0; }).length;
+  const vuelven = filas('Observaciones').filter(function (o) { return o.estado === 'Cerrada' && ids.indexOf(o.recepcion_verif) >= 0 && ids.indexOf(o.recepcion) < 0; }).length;
   const partes = [];
   if (obs.length) partes.push(plural(obs.length, 'observación', 'observaciones') + (nf ? ' (con ' + plural(nf, 'foto', 'fotos') + ')' : ''));
   if (nr) partes.push(nr === 1 ? 'la unidad marcada como revisada' : 'las ' + nr + ' unidades marcadas como revisadas');
+  return { partes: partes, nota: vuelven ? ' ' + (vuelven === 1 ? 'Una observación de antes que se levantó en ' + (ids.length === 1 ? 'ella' : 'ellas') + ' vuelve a quedar pendiente.' : vuelven + ' observaciones de antes que se levantaron en ' + (ids.length === 1 ? 'ella' : 'ellas') + ' vuelven a quedar pendientes.') : '' };
+}
+/** «2, 5 y 7». */
+function listaNumeros(ns) { return ns.length === 1 ? String(ns[0]) : ns.slice(0, -1).join(', ') + ' y ' + ns[ns.length - 1]; }
+function borrarVisita(id) {
+  const v = D.Recepciones.get(id);
+  if (!v || !v.n_visita) return;
+  const d = detalleBorradoVisitas([id]);
   confirmar('¿Borrar ' + tituloVisita(v) + '?',
-    'Se eliminan la visita' + (partes.length ? ', ' + partes.join(' y ') : '') + ', sin dejar registro en la app ni en la planilla. No se puede deshacer.',
+    'Se eliminan la visita' + (d.partes.length ? ', ' + d.partes.join(' y ') : '') + ', sin dejar registro en la app ni en la planilla. No se puede deshacer.' + d.nota,
     'Borrar visita', function () {
       borrarEnServidor('visita_borrar', id, async function () {
         const t = tituloVisita(v);
@@ -1494,6 +1510,48 @@ function borrarVisita(id) {
         if (ruta().p === 'visita' && ruta().id === id) volver();
       });
     }, true);
+}
+/** Borrar las visitas marcadas en el modo «Seleccionar», una tras otra en el servidor (de la más nueva a la más antigua). */
+function borrarVisitasSel() {
+  const s = ui.selVis;
+  if (!s) return;
+  const vs = s.ids.map(function (id) { return D.Recepciones.get(id); }).filter(function (v) { return v && puedeBorrarVisita(v); })
+    .sort(function (a, b) { return Number(b.n_visita) - Number(a.n_visita); });
+  if (!vs.length) return;
+  if (vs.length === 1) { borrarVisita(vs[0].id); return; }
+  const ns = vs.map(function (v) { return Number(v.n_visita); }).sort(function (a, b) { return a - b; });
+  const d = detalleBorradoVisitas(vs.map(function (v) { return v.id; }));
+  confirmar('¿Borrar ' + vs.length + ' visitas?',
+    'Se eliminan las visitas ' + (ns.length <= 12 ? listaNumeros(ns) : listaNumeros(ns.slice(0, 11).concat(['otras ' + (ns.length - 11)]))) + (d.partes.length ? ', con ' + d.partes.join(' y ') : '') +
+    ', sin dejar registro en la app ni en la planilla. No se puede deshacer.' + d.nota,
+    'Borrar ' + vs.length + ' visitas', function () { borrarVisitasEnServidor(s.pid, vs); }, true);
+}
+async function borrarVisitasEnServidor(pid, vs) {
+  if (BORRANDO) return;
+  BORRANDO = true;
+  const hechas = [], fallas = [];
+  let sinSenal = false;
+  try {
+    for (let i = 0; i < vs.length; i++) {
+      const v = vs[i], titulo = tituloVisita(v);
+      if (sinSenal) { fallas.push({ v: v }); continue; }
+      ui.borrandoVis = { i: i + 1, n: vs.length, titulo: titulo }; render();
+      let r;
+      try { r = await api('visita_borrar', { id: v.id }, 120000); }
+      catch (e) { r = { ok: false, msg: 'Sin señal: para borrar se necesita conexión.' }; sinSenal = true; }
+      if (r.ok) { await eliminarVisitaLocal(v.id); hechas.push(titulo); }
+      else fallas.push({ v: v, titulo: titulo, msg: r.msg === 'Acción desconocida.' ? 'el servidor aún no tiene esta función' : (r.msg || 'No se pudo borrar.') });
+    }
+  } finally { BORRANDO = false; ui.borrandoVis = null; }
+  const f = fallas.filter(function (x) { return x.msg; })[0];
+  if (!fallas.length) { ui.selVis = null; toast(hechas.length === 1 ? hechas[0] + ' se borró.' : 'Se borraron ' + hechas.length + ' visitas.'); }
+  else {
+    ui.selVis = { pid: pid, ids: fallas.map(function (x) { return x.v.id; }) };
+    toast((hechas.length ? 'Se ' + (hechas.length === 1 ? 'borró 1 visita' : 'borraron ' + hechas.length + ' visitas') + '. ' : '') +
+      (sinSenal ? 'Sin señal: quedan ' + plural(fallas.length, 'visita marcada', 'visitas marcadas') + ' para intentarlo de nuevo.' : 'No se pudo borrar ' + f.titulo + ': ' + f.msg), true);
+  }
+  render();
+  sincronizar();
 }
 
 /* ================================================================ vistas */
@@ -1540,6 +1598,8 @@ function extras() {
   if (ui.generando) h += '<div class="velo"><div class="dialogo" role="alertdialog" aria-live="polite"><h2>Generando el informe</h2><div class="girando"></div><p class="muted">Se reúnen las observaciones y sus fotos, y Google arma el PDF. Puede tardar hasta 2 minutos; no cierre la app.</p></div></div>';
   if (ui.vistaInf) h += '<div class="vista-inf" role="dialog" aria-label="Informe"><div class="btns"><button class="btn" data-act="inf-cerrar">' + ico('x') + 'Cerrar</button><button class="btn pri" data-act="inf-imprimir">' + ico('descargar') + 'Imprimir o guardar PDF</button></div>' +
     '<iframe id="inf-marco" title="Informe" srcdoc="' + esc(ui.vistaInf.html) + '"></iframe></div>';
+  if (ui.borrandoVis) h += '<div class="velo"><div class="dialogo" role="alertdialog" aria-live="polite"><h2>Borrando visitas</h2><div class="girando"></div><p class="muted">' +
+    ui.borrandoVis.i + ' de ' + ui.borrandoVis.n + ': ' + esc(ui.borrandoVis.titulo) + '. Se necesita señal; no cierre la app.</p></div></div>';
   if (ui.toast) h += '<div class="toast' + (ui.toast.err ? ' err' : '') + '" role="status">' + esc(ui.toast.msg) + '</div>';
   if (ui.confirm) {
     const c = ui.confirm;
@@ -1646,9 +1706,10 @@ VISTAS.proyecto = function (r) {
   const parts = catalogo(o.id, 'partida').length;
   let h = '<div class="kpis"><div class="kpi"><b>' + c.abiertas + '</b><span>Abiertas</span></div><div class="kpi"><b>' + c.verificar + '</b><span>Por verificar</span></div>' +
     '<div class="kpi crit"><b>' + c.criticas + '</b><span>Críticas</span></div><div class="kpi"><b>' + c.visitas + '</b><span>Visitas</span></div></div>';
-  h += '<h2 class="sec">Visitas</h2>';
+  const vs = visitasDe(o.id), nVer = ui.verVisitas ? vs.length : 6, borrables = vs.filter(puedeBorrarVisita);
+  if (ui.selVis && ui.selVis.pid === o.id) return vSelVisitas(o, vs, borrables);
+  h += '<div class="sec-fila"><h2 class="sec">Visitas</h2>' + (borrables.length ? '<button class="btn chico" data-act="vis-sel" data-v="' + esc(o.id) + '">' + ico('check') + 'Seleccionar</button>' : '') + '</div>';
   if (puedeCapturar(o.id)) h += '<button class="btn pri block grande" data-act="ir" data-p="visita-nueva" data-id="' + esc(o.id) + '">' + ico('camara') + 'Nueva visita</button>';
-  const vs = visitasDe(o.id), nVer = ui.verVisitas ? vs.length : 6;
   if (!vs.length) h += '<div style="margin-top:10px">' + vacio(puedeCapturar(o.id) ? 'Aún no hay visitas. Cree la primera con «Nueva visita».' : 'Aún no hay visitas en este proyecto.') + '</div>';
   else h += '<div class="card" style="margin-top:10px"><ul class="lista">' + vs.slice(0, nVer).map(filaVisita).join('') + '</ul></div>' +
     (vs.length > 6 ? '<button class="btn block" style="margin-top:8px" data-act="ver-visitas">' + (ui.verVisitas ? 'Ver menos' : 'Ver las ' + vs.length + ' visitas') + '</button>' : '');
@@ -1671,6 +1732,23 @@ VISTAS.proyecto = function (r) {
     '</ul></div>';
   return barra(o.codigo, o.nombre) + '<main class="wrap">' + h + '</main>' + nav('proyectos');
 };
+
+/** Modo «Seleccionar» de la lista de visitas: se marcan con un ticket y se borran todas de una vez. */
+function vSelVisitas(o, vs, borrables) {
+  const ids = ui.selVis.ids.filter(function (id) { return borrables.some(function (v) { return v.id === id; }); });
+  ui.selVis.ids = ids;
+  const n = ids.length, todas = n > 0 && n === borrables.length;
+  let h = '<div class="sec-fila"><h2 class="sec">Visitas</h2>' + (borrables.length > 1 ? '<button class="btn chico" data-act="vis-sel-todas">' + (todas ? 'Quitar todas' : ico('check') + 'Todas') + '</button>' : '') + '</div>';
+  if (borrables.length < vs.length) {
+    h += '<p class="muted small" style="margin:0 0 10px">' + (rolEn(o.id) === 'admin'
+      ? 'No aparecen las visitas que aún no llegan al servidor.'
+      : 'Aparecen solo las que usted puede borrar: las suyas que siguen abiertas y donde todo lo registrado es suyo.') + '</p>';
+  }
+  h += '<div class="card"><ul class="lista">' + borrables.map(function (v) { return filaVisitaSel(v, ids.indexOf(v.id) >= 0); }).join('') + '</ul></div>';
+  h += '<div class="pie"><div class="btns"><button class="btn" data-act="vis-sel-no">Cancelar</button>' +
+    '<button class="btn peligro" data-act="vis-sel-borrar"' + (n ? '' : ' disabled') + '>' + (n ? 'Borrar ' + plural(n, 'visita', 'visitas') : 'Borrar') + '</button></div></div>';
+  return barra(o.codigo, n ? plural(n, 'visita seleccionada', 'visitas seleccionadas') : 'Toque las visitas que quiere borrar') + '<main class="wrap sin-nav">' + h + '</main>';
+}
 
 /* ---------- nuevo proyecto (asistente de 3 pasos, solo administrador general) ---------- */
 
@@ -2043,11 +2121,19 @@ function pillEstadoObs(o) {
   if (o.estado === 'Informada') return '<span class="pill pri">Por verificar</span>';
   return '';
 }
-function filaVisita(v) {
+function subVisita(v) {
   const obs = obsDeVisita(v.id).filter(function (o) { return o.estado !== 'Anulada'; });
-  const sub = [v.tipo, fechaDia(v.fecha), nombreDe(v.ito).split(' ').slice(0, 2).join(' '), plural(obs.length, 'observación', 'observaciones')].join(' · ');
-  return fila('ir', 'data-p="visita" data-id="' + esc(v.id) + '"', '', tituloVisita(v), sub,
-    '<span class="der">' + (v._pend ? '<span class="pill warn">Por enviar</span>' : '') + '<span class="pill ' + (v.estado === 'abierta' ? 'ok' : '') + '">' + (v.estado === 'abierta' ? 'Abierta' : 'Cerrada') + '</span></span>');
+  return [v.tipo, fechaDia(v.fecha), nombreDe(v.ito).split(' ').slice(0, 2).join(' '), plural(obs.length, 'observación', 'observaciones')].join(' · ');
+}
+function pillVisita(v) { return '<span class="pill ' + (v.estado === 'abierta' ? 'ok' : '') + '">' + (v.estado === 'abierta' ? 'Abierta' : 'Cerrada') + '</span>'; }
+function filaVisita(v) {
+  return fila('ir', 'data-p="visita" data-id="' + esc(v.id) + '"', '', tituloVisita(v), subVisita(v),
+    '<span class="der">' + (v._pend ? '<span class="pill warn">Por enviar</span>' : '') + pillVisita(v) + '</span>');
+}
+/** En el modo «Seleccionar»: la visita con su casilla (ticket); al tocarla se marca o desmarca. */
+function filaVisitaSel(v, on) {
+  return '<li><button class="fila sel' + (on ? ' on' : '') + '" data-act="vis-marcar" data-v="' + esc(v.id) + '" role="checkbox" aria-checked="' + (on ? 'true' : 'false') + '">' +
+    '<i class="caja"></i><span class="tx"><b>' + esc(tituloVisita(v)) + '</b><span>' + esc(subVisita(v)) + '</span></span><span class="der">' + pillVisita(v) + '</span></button></li>';
 }
 
 VISTAS['visita-nueva'] = function (r) {
@@ -2772,15 +2858,16 @@ function toast(msg, err) {
 }
 function confirmar(titulo, texto, si, fn, peligro) { ui.confirm = { titulo: titulo, texto: texto, si: si, fn: fn, peligro: peligro }; render(); }
 function ir(r) {
-  ui.pila.push(r); ui.form = null; ui.preview = null; ui.catEdit = null;
+  ui.pila.push(r); ui.form = null; ui.preview = null; ui.catEdit = null; ui.selVis = null;
   try { history.pushState({ n: ui.pila.length }, ''); } catch (e) { /* opcional */ }
   window.scrollTo(0, 0); render();
 }
 function volver() { if (ui.pila.length > 1) { try { history.back(); } catch (e) { alPopstate(); } } }
 function alPopstate() {
-  if (ui.generando) { try { history.pushState({ n: ui.pila.length }, ''); } catch (e) { /* opcional */ } return; }
+  if (ui.generando || ui.borrandoVis) { try { history.pushState({ n: ui.pila.length }, ''); } catch (e) { /* opcional */ } return; }
   if (ui.vistaInf) { ui.vistaInf = null; render(); return; }
   if (ui.confirm) { ui.confirm = null; render(); return; }
+  if (ui.selVis) { ui.selVis = null; try { history.pushState({ n: ui.pila.length }, ''); } catch (e) { /* opcional */ } render(); return; }   // «atrás» sale del modo Seleccionar
   if (ui.verFoto) { ui.verFoto = null; }
   if (ruta().p === 'captura' && capSucia(ui.cap) && !ui.salirCap) {
     try { history.pushState({ n: ui.pila.length }, ''); } catch (e) { /* opcional */ }
@@ -2824,7 +2911,7 @@ function act(a, el) {
       if (p === 'catalogo') { ui.catTab = null; ui.catPartida = ''; }
       ir({ p: p, id: el.getAttribute('data-id') || null, ref: el.getAttribute('data-ref') || null }); return;
     }
-    case 'raiz': ui.pila = [{ p: v }]; ui.form = null; window.scrollTo(0, 0); break;
+    case 'raiz': ui.pila = [{ p: v }]; ui.form = null; ui.selVis = null; window.scrollTo(0, 0); break;
     case 'sync': sincronizar(); return;
     case 'confirm-no': ui.confirm = null; break;
     case 'confirm-si': {
@@ -2952,6 +3039,11 @@ function act(a, el) {
     case 'inf-cerrar': ui.vistaInf = null; break;
     case 'inf-imprimir': { const fr = document.getElementById('inf-marco'); try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { toast('Use el menú del navegador para imprimir.', true); } return; }
     case 'visita-borrar': borrarVisita(v); return;
+    case 'vis-sel': ui.selVis = { pid: v, ids: [] }; window.scrollTo(0, 0); break;
+    case 'vis-sel-no': ui.selVis = null; break;
+    case 'vis-marcar': if (ui.selVis) { const i = ui.selVis.ids.indexOf(v); if (i >= 0) ui.selVis.ids.splice(i, 1); else ui.selVis.ids.push(v); } break;
+    case 'vis-sel-todas': if (ui.selVis) { const b = visitasDe(ui.selVis.pid).filter(puedeBorrarVisita).map(function (x) { return x.id; }); ui.selVis.ids = ui.selVis.ids.length === b.length ? [] : b; } break;
+    case 'vis-sel-borrar': borrarVisitasSel(); return;
     case 'ctl-grupo': ui.ctlGrupo = v; break;
     case 'ctl-tip': ui.ctlTip = v; break;
     case 'ver-foto': ui.verFoto = v; break;
