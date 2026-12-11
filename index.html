@@ -308,9 +308,14 @@ textarea.desc{min-height:72px;font:16px/1.4 var(--f-body)}
 .tabla.det td.hecha .ico{width:18px;height:18px;vertical-align:-4px}
 .marcador{position:fixed;inset:0;z-index:60;background:#0b0b0c;display:flex;flex-direction:column;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
 .marc-lienzo{flex:1;position:relative;min-height:0}
+.marc-ayuda{padding:12px 16px;color:#fff;background:#18181a;font:500 14px var(--f-body, system-ui);text-align:center}
+.nota-fotos{display:flex;gap:6px;align-items:flex-start;margin:8px 2px 0}.nota-fotos .ico{width:16px;height:16px;flex:none;margin-top:2px}
 .marc-lienzo canvas{position:absolute;inset:0;touch-action:none}
-.marc-barra{display:flex;gap:6px;padding:10px;background:#18181a;overflow-x:auto}
-.marc-barra button{flex:1 0 auto;min-height:52px;min-width:64px;border:0;border-radius:10px;background:#2a2a2d;color:#fff;font:600 13px var(--f-title);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0 10px}
+/* Teléfono: herramientas arriba y «Cancelar · Listo» abajo; tablet o PC: todo en una fila. */
+.marc-barra{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:10px;background:#18181a}
+.marc-barra button[data-act="marc-cancelar"],.marc-barra button.listo{grid-column:span 2}
+@media (min-width:700px){.marc-barra{grid-template-columns:repeat(6,1fr)}.marc-barra button[data-act="marc-cancelar"],.marc-barra button.listo{grid-column:auto}}
+.marc-barra button{min-height:52px;min-width:0;border:0;border-radius:10px;background:#2a2a2d;color:#fff;font:600 13px var(--f-title);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0 10px}
 .marc-barra button.on{background:#FF2D2D}
 .marc-barra button.listo{background:var(--primary)}
 .marc-barra button[disabled]{opacity:.4}
@@ -372,7 +377,7 @@ select.inp{appearance:auto}
 
 const API = String(window.ITO_API || '').trim();
 /** Versión de la app: la misma que VERSION en sw.js (se suben juntas en cada publicación). Viaja en cada llamada al servidor. */
-const VERSION_APP = 'gip-ito-12';
+const VERSION_APP = 'gip-ito-13';
 const CLIENT_ID = String(window.ITO_CLIENT_ID || '').trim();
 const DEMO = !API;
 const DOMINIO = 'gip.cl';
@@ -1010,6 +1015,7 @@ async function cargaDe(q) {
   if (q.accion === 'foto_subir') {
     const f = D.Fotos.get(q.ref);
     if (!f) return null;
+    try { await sellarAntesDeEnviar(f); } catch (e) { f._sello = false; }     // si no se pudo sellar, la foto se envía igual
     const b = await Promise.all(['g', 'i', 'm'].map(function (t) { return idb.get('blobs', claveBlob(f.id, t)); }));
     if (!b[0] || !b[1] || !b[2]) return { falta: 'Los archivos de esta foto ya no están en el teléfono.' };
     return { foto: sinLocal(f), grande: await aBase64(b[0]), informe: await aBase64(b[1]), mini: await aBase64(b[2]) };
@@ -1203,14 +1209,21 @@ function cargarImagen(file) {
     im.src = u;
   });
 }
-/** Marcas a mano alzada y círculos, en coordenadas de 0 a 1 sobre la foto. */
+/** Marcas a mano alzada, círculos y flechas, en coordenadas de 0 a 1 sobre la foto. */
 function dibujarMarcas(x, marcas, w, h) {
   if (!marcas || !marcas.length) return;
   x.save();
   x.strokeStyle = '#FF2D2D'; x.lineWidth = Math.max(3, Math.round(Math.max(w, h) * 0.007)); x.lineCap = 'round'; x.lineJoin = 'round';
   marcas.forEach(function (m) {
     x.beginPath();
-    if (m.t === 'circulo') {
+    if (m.t === 'flecha') {
+      /* De la cola (a) a la punta (b), donde está la observación. */
+      const ax = m.a[0] * w, ay = m.a[1] * h, bx = m.b[0] * w, by = m.b[1] * h, ang = Math.atan2(by - ay, bx - ax);
+      const L = Math.max(12, Math.max(w, h) * 0.045);
+      x.moveTo(ax, ay); x.lineTo(bx, by);
+      x.moveTo(bx, by); x.lineTo(bx - L * Math.cos(ang - 0.45), by - L * Math.sin(ang - 0.45));
+      x.moveTo(bx, by); x.lineTo(bx - L * Math.cos(ang + 0.45), by - L * Math.sin(ang + 0.45));
+    } else if (m.t === 'circulo') {
       const cx = (m.a[0] + m.b[0]) / 2 * w, cy = (m.a[1] + m.b[1]) / 2 * h;
       x.ellipse(cx, cy, Math.max(4, Math.abs(m.b[0] - m.a[0]) / 2 * w), Math.max(4, Math.abs(m.b[1] - m.a[1]) / 2 * h), 0, 0, Math.PI * 2);
     } else {
@@ -1221,19 +1234,55 @@ function dibujarMarcas(x, marcas, w, h) {
   });
   x.restore();
 }
-/** Sello con fecha, hora y código del proyecto, abajo a la izquierda. */
+/**
+ * Sello abajo a la izquierda: «OBS-GIP228-0084 · 11-12-2026 16:10». Proporcional al lado mayor (también legible en la
+ * miniatura de 480 px que va en los informes); si no cabe en una línea, el código va arriba y el resto abajo.
+ */
 function dibujarSello(x, texto, w, h) {
-  const fs = Math.max(11, Math.round(w * 0.024)), pad = Math.round(fs * 0.45);
+  const fs = Math.max(14, Math.round(Math.max(w, h) * 0.028)), pad = Math.round(fs * 0.45);
   x.save();
   x.font = '600 ' + fs + 'px system-ui, -apple-system, "Segoe UI", sans-serif';
-  const tw = x.measureText(texto).width;
-  x.fillStyle = 'rgba(0,0,0,.55)';
-  x.fillRect(pad, h - fs - pad * 3, tw + pad * 2, fs + pad * 2);
+  let lineas = [texto];
+  if (x.measureText(texto).width > w - pad * 6 && texto.indexOf(' · ') > 0) { const p = texto.split(' · '); lineas = [p[0], p.slice(1).join(' · ')]; }
+  const tw = Math.max.apply(null, lineas.map(function (l) { return x.measureText(l).width; })), alto = fs * 1.25;
+  x.fillStyle = 'rgba(0,0,0,.58)';
+  x.fillRect(pad, h - pad * 3 - alto * lineas.length, tw + pad * 2, alto * lineas.length + pad * 2);
   x.fillStyle = '#FFFFFF'; x.textBaseline = 'middle';
-  x.fillText(texto, pad * 2, h - pad * 2 - fs / 2);
+  lineas.forEach(function (l, i) { x.fillText(l, pad * 2, h - pad * 2 - alto * (lineas.length - i) + alto / 2); });
   x.restore();
 }
-/** Comprime en el teléfono: grande (1600 px), informe (800 px) y miniatura (480 px), JPEG ~0,7. */
+/** Texto del sello de una foto: n.º de observación (o código del proyecto si aún no tiene), «Levantamiento» y fecha y hora en que se tomó. */
+function textoSello(f) {
+  const o = D.Observaciones.get(f.observacion), pr = proyecto(f.proyecto);
+  return [o && o.correlativo ? o.correlativo : (pr ? pr.codigo : ''), f.tipo === 'levantamiento' ? 'Levantamiento' : '', fechaHora(f.capturada_en)].filter(Boolean).join(' · ');
+}
+/** Una foto (JPEG) con el sello encima. */
+async function sellarBlob(blob, texto) {
+  const u = URL.createObjectURL(blob);
+  try {
+    const im = await new Promise(function (res, rej) { const i = new Image(); i.onload = function () { res(i); }; i.onerror = function () { rej(new Error('No se pudo leer la foto para el sello.')); }; i.src = u; });
+    const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+    const x = c.getContext('2d'); x.drawImage(im, 0, 0); dibujarSello(x, texto, c.width, c.height);
+    return await new Promise(function (res, rej) { c.toBlob(function (b) { if (b) res(b); else rej(new Error('No se pudo sellar la foto.')); }, 'image/jpeg', 0.75); });
+  } finally { URL.revokeObjectURL(u); }
+}
+/**
+ * El sello se pone justo antes de enviar la foto, cuando la observación ya tiene su número (aunque se haya tomado sin
+ * señal), en los tres tamaños: grande, informe y miniatura. Queda guardado en el teléfono para no sellar dos veces.
+ */
+async function sellarAntesDeEnviar(f) {
+  if (!f._sello || f._sellada) return;
+  const texto = textoSello(f), tam = ['g', 'i', 'm'], nuevos = [];
+  for (const t of tam) { const b = await idb.get('blobs', claveBlob(f.id, t)); if (!b) return; nuevos.push(await sellarBlob(b, texto)); }
+  for (let k = 0; k < tam.length; k++) {
+    const clave = claveBlob(f.id, tam[k]);
+    await idb.put('blobs', nuevos[k], clave);
+    if (FOTO.urls.has(clave)) { try { URL.revokeObjectURL(FOTO.urls.get(clave)); } catch (e) { /* opcional */ } FOTO.urls.delete(clave); }
+  }
+  f._sellada = true; f.bytes = nuevos[0].size;
+  D.Fotos.set(f.id, f); await idb.put('Fotos', f);
+}
+/** Comprime en el teléfono: grande (1600 px), informe (800 px) y miniatura (480 px), JPEG ~0,7, con las marcas. El sello se pone al enviar. */
 async function procesarFoto(f, sello) {
   const img = f.img || (f.img = await cargarImagen(f.file));
   const W = img.naturalWidth, H = img.naturalHeight;
@@ -1249,7 +1298,7 @@ async function procesarFoto(f, sello) {
       c.toBlob(function (b) { if (b) res({ b: b, w: w, h: h }); else rej(new Error('No se pudo comprimir la foto.')); }, 'image/jpeg', q);
     });
   };
-  const g = await hacer(1600, 0.7, true), i = await hacer(800, 0.72, true), m = await hacer(480, 0.7, false);
+  const g = await hacer(1600, 0.7, true), i = await hacer(800, 0.72, true), m = await hacer(480, 0.7, true);
   return { g: g.b, i: i.b, m: m.b, ancho: g.w, alto: g.h, bytes: g.b.size };
 }
 
@@ -1275,7 +1324,7 @@ function iniciarCaptura(visitaId, obsId) {
 async function agregarFotos(input) {
   const c = ui.cap;
   if (!c) return;
-  const files = Array.from(input.files || []);
+  const files = Array.from(input.files || []), camara = input.hasAttribute('capture');
   input.value = '';
   const ya = c.editando ? fotosDe(c.editando).length : 0;
   for (const file of files) {
@@ -1285,15 +1334,26 @@ async function agregarFotos(input) {
     c.fotos.push(f);
     procesarCap(f);
   }
+  /* Recién tomada con la cámara: se abre el marcador para señalar dónde está la observación (se puede omitir). */
+  if (camara && files.length === 1 && prefs.marcar !== false && c.fotos.length) { abrirMarcador(c.fotos.length - 1, true); return; }
   render();
 }
-function procesarCap(f) {
-  const c = ui.cap, pr = c ? proyecto(c.proyecto) : null;
-  const sello = prefs.sello === false ? '' : fechaHora(f.capturada) + ' · ' + (pr ? pr.codigo : '');
-  f.res = null; f.error = '';
-  f.proc = procesarFoto(f, sello).then(function (res) { f.res = res; render(); }, function (e) { f.error = e.message || 'No se pudo leer la foto.'; render(); });
+function abrirMarcador(i, alTomar) {
+  const fm = ui.cap && ui.cap.fotos[i];
+  if (!fm || !fm.file) return;
+  Object.assign(MARC, { i: i, marcas: (fm.marcas || []).slice(), modo: 'circulo', trazo: null, dibujar: null, alTomar: !!alTomar });
+  ir({ p: 'marcar' });
 }
-function soltarFoto(f) { try { URL.revokeObjectURL(f.url); } catch (e) { /* opcional */ } f.img = null; f.file = null; }
+function procesarCap(f) {
+  f.res = null; f.error = '';
+  f.proc = procesarFoto(f, '').then(function (res) { f.res = res; vistaPrevia(f); render(); }, function (e) { f.error = e.message || 'No se pudo leer la foto.'; render(); });
+}
+/** La miniatura de la captura muestra la foto ya comprimida, con sus marcas. */
+function vistaPrevia(f) {
+  if (f.prev) { try { URL.revokeObjectURL(f.prev); } catch (e) { /* opcional */ } }
+  f.prev = f.res && f.res.m ? URL.createObjectURL(f.res.m) : '';
+}
+function soltarFoto(f) { try { URL.revokeObjectURL(f.url); if (f.prev) URL.revokeObjectURL(f.prev); } catch (e) { /* opcional */ } f.img = null; f.file = null; }
 function moverUnidad(d) {
   const c = ui.cap, hs = hojasDe(c.proyecto);
   if (!hs.length) return;
@@ -1328,7 +1388,7 @@ async function guardarObs(seguir) {
     let orden = prev ? fotosDe(id).reduce(function (m, f) { return Math.max(m, f.orden || 0); }, 0) : 0;
     for (const f of c.fotos) {
       orden++;
-      const fr = { id: f.id, proyecto: pr.id, observacion: id, tipo: 'hallazgo', orden: orden, archivo: '', archivo_informe: '', miniatura: '', ancho: f.res.ancho, alto: f.res.alto, bytes: f.res.bytes, estado: 'pendiente', capturada_en: f.capturada, creado_por: me, creado_en: ahora, _pend: true };
+      const fr = { id: f.id, proyecto: pr.id, observacion: id, tipo: 'hallazgo', orden: orden, archivo: '', archivo_informe: '', miniatura: '', ancho: f.res.ancho, alto: f.res.alto, bytes: f.res.bytes, estado: 'pendiente', capturada_en: f.capturada, creado_por: me, creado_en: ahora, _pend: true, _sello: prefs.sello !== false };
       await idb.put('blobs', f.res.g, claveBlob(f.id, 'g'));
       await idb.put('blobs', f.res.i, claveBlob(f.id, 'i'));
       await idb.put('blobs', f.res.m, claveBlob(f.id, 'm'));
@@ -1388,13 +1448,11 @@ async function agregarFotosLev(input) {
   if (!l) return;
   const files = Array.from(input.files || []);
   input.value = '';
-  const o = D.Observaciones.get(l.id), pr = o ? proyecto(o.proyecto) : null;
   for (const file of files) {
     if (l.fotos.length >= 2) { toast('Máximo 2 fotos del levantamiento.', true); break; }
     if (file.type && !/^image\//.test(file.type)) continue;
     const f = { id: uuid(), file: file, url: URL.createObjectURL(file), marcas: [], res: null, error: '', capturada: isoLocal() };
-    const sello = prefs.sello === false ? '' : fechaHora(f.capturada) + ' · ' + (pr ? pr.codigo : '');
-    f.proc = procesarFoto(f, sello).then(function (res) { f.res = res; render(); }, function (e) { f.error = e.message || 'No se pudo leer la foto.'; render(); });
+    f.proc = procesarFoto(f, '').then(function (res) { f.res = res; render(); }, function (e) { f.error = e.message || 'No se pudo leer la foto.'; render(); });
     l.fotos.push(f);
   }
   render();
@@ -1417,7 +1475,7 @@ async function levantarObs(vid) {
     let orden = fotosDe(o.id, 'levantamiento').reduce(function (m, f) { return Math.max(m, f.orden || 0); }, 0);
     for (const f of l.fotos) {
       orden++;
-      const fr = { id: f.id, proyecto: o.proyecto, observacion: o.id, tipo: 'levantamiento', orden: orden, archivo: '', archivo_informe: '', miniatura: '', ancho: f.res.ancho, alto: f.res.alto, bytes: f.res.bytes, estado: 'pendiente', capturada_en: f.capturada, creado_por: me, creado_en: ahora, _pend: true };
+      const fr = { id: f.id, proyecto: o.proyecto, observacion: o.id, tipo: 'levantamiento', orden: orden, archivo: '', archivo_informe: '', miniatura: '', ancho: f.res.ancho, alto: f.res.alto, bytes: f.res.bytes, estado: 'pendiente', capturada_en: f.capturada, creado_por: me, creado_en: ahora, _pend: true, _sello: prefs.sello !== false };
       await idb.put('blobs', f.res.g, claveBlob(f.id, 'g'));
       await idb.put('blobs', f.res.i, claveBlob(f.id, 'i'));
       await idb.put('blobs', f.res.m, claveBlob(f.id, 'm'));
@@ -2421,12 +2479,13 @@ VISTAS.captura = function () {
   h += '<div class="fotos">' + guardadas.map(function (f) {
     return '<span class="miniatura"><img src="' + esc(urlFoto(f.id, 'm')) + '" alt="Foto ' + f.orden + '"></span>';
   }).join('') + c.fotos.map(function (f, i) {
-    return '<span class="miniatura' + (f.error ? ' mala' : '') + '"><img src="' + esc(f.url) + '" alt="Foto nueva ' + (i + 1) + '">' +
+    return '<span class="miniatura' + (f.error ? ' mala' : '') + '"><img src="' + esc(f.prev || f.url) + '" alt="Foto nueva ' + (i + 1) + '">' +
       (!f.res && !f.error ? '<span class="procesando">Comprimiendo…</span>' : '') + (f.error ? '<span class="procesando">' + esc(f.error) + '</span>' : '') +
       '<button class="quitar" data-act="cap-foto-quitar" data-v="' + i + '" aria-label="Quitar foto">' + ico('x') + '</button>' +
       (!f.error ? '<button class="marcar" data-act="cap-marcar" data-v="' + i + '" aria-label="Marcar sobre la foto">' + ico('lapiz') + '</button>' : '') + '</span>';
   }).join('') + (guardadas.length + c.fotos.length < 4 ? '<label class="camara">' + ico('camara') + '<span>' + (guardadas.length + c.fotos.length ? 'Otra foto' : 'Tomar foto') + '</span><input type="file" accept="image/*" capture="environment" data-foto="1" class="sr"></label>' : '') + '</div>';
   if (guardadas.length + c.fotos.length < 4) h += '<label class="galeria">' + ico('foto') + 'Elegir de la galería<input type="file" accept="image/*" multiple data-foto="1" class="sr"></label>';
+  if (c.fotos.length) h += '<p class="muted small nota-fotos">' + ico('lapiz') + ' Toque el lápiz de una foto para marcar dónde está la observación.' + (prefs.sello !== false ? ' El sello (n.º de observación, fecha y hora) se pone al enviarla.' : '') + '</p>';
   /* partida */
   const ps = partidasOrdenadas(o.id), corte = 8;
   let vis = c.masPartidas ? ps : ps.slice(0, corte);
@@ -2520,11 +2579,12 @@ const MARC = { i: -1, marcas: [], modo: 'lapiz', trazo: null, img: null, caja: n
 VISTAS.marcar = function () {
   const c = ui.cap, f = c && c.fotos[MARC.i];
   if (!f) return barra('Marcar') + '<main class="wrap">' + vacio('La foto ya no está.') + '</main>';
-  return '<div class="marcador"><div class="marc-lienzo" data-keep="1"><canvas id="marc-canvas"></canvas></div><div class="marc-barra">' +
-    '<button class="' + (MARC.modo === 'lapiz' ? 'on' : '') + '" data-act="marc-modo" data-v="lapiz">' + ico('lapiz') + 'Lápiz</button>' +
-    '<button class="' + (MARC.modo === 'circulo' ? 'on' : '') + '" data-act="marc-modo" data-v="circulo">' + ico('circulo') + 'Círculo</button>' +
+  const modo = function (k, icono, txt) { return '<button class="' + (MARC.modo === k ? 'on' : '') + '" data-act="marc-modo" data-v="' + k + '" aria-pressed="' + (MARC.modo === k) + '">' + icono + txt + '</button>'; };
+  return '<div class="marcador"><div class="marc-ayuda">' + (MARC.marcas.length ? 'Puede agregar otra marca o tocar «Listo».' : 'Marque dónde está la observación: encierre con un círculo o apunte con una flecha.') + '</div>' +
+    '<div class="marc-lienzo" data-keep="1"><canvas id="marc-canvas"></canvas></div><div class="marc-barra">' +
+    modo('circulo', ico('circulo'), 'Círculo') + modo('flecha', '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19L19 5M19 5h-8M19 5v8"/></svg>', 'Flecha') + modo('lapiz', ico('lapiz'), 'Lápiz') +
     '<button data-act="marc-deshacer"' + (MARC.marcas.length ? '' : ' disabled') + '>' + ico('deshacer') + 'Deshacer</button>' +
-    '<button data-act="marc-cancelar">Cancelar</button><button class="listo" data-act="marc-listo">Listo</button></div></div>';
+    '<button data-act="marc-cancelar">' + (MARC.alTomar && !MARC.marcas.length ? 'Sin marca' : 'Cancelar') + '</button><button class="listo" data-act="marc-listo">Listo</button></div></div>';
 };
 async function montarMarcador() {
   const cv = document.getElementById('marc-canvas');
@@ -2553,13 +2613,13 @@ async function montarMarcador() {
   cv.addEventListener('pointerdown', function (e) {
     e.preventDefault(); cv.setPointerCapture(e.pointerId);
     const p = punto(e);
-    MARC.trazo = MARC.modo === 'circulo' ? { t: 'circulo', a: p, b: p } : { t: 'lapiz', p: [p] };
+    MARC.trazo = MARC.modo === 'circulo' || MARC.modo === 'flecha' ? { t: MARC.modo, a: p, b: p } : { t: 'lapiz', p: [p] };
     dibujar();
   });
   cv.addEventListener('pointermove', function (e) {
     if (!MARC.trazo) return;
     const p = punto(e);
-    if (MARC.trazo.t === 'circulo') MARC.trazo.b = p; else MARC.trazo.p.push(p);
+    if (MARC.trazo.t === 'circulo' || MARC.trazo.t === 'flecha') MARC.trazo.b = p; else MARC.trazo.p.push(p);
     dibujar();
   });
   const fin = function () { if (!MARC.trazo) return; MARC.marcas.push(MARC.trazo); MARC.trazo = null; dibujar(); render(); };
@@ -2890,7 +2950,8 @@ VISTAS.ajustes = function () {
     '<div class="cont">' + (u.perfil !== 'usuario' ? '<span class="pill pri">' + esc(PERFIL_TXT[u.perfil]) + '</span>' : '') +
     mios.map(function (x) { const p = proyecto(x.proyecto); return p ? '<span class="pill">' + esc(p.codigo + ' · ' + ROL_CORTO[x.rol]) + '</span>' : ''; }).join('') + '</div></div>';
   h += '<h2 class="sec">Pantalla</h2><div class="seg" role="group" aria-label="Tema"><button class="' + (prefs.tema !== 'oscuro' ? 'on' : '') + '" data-act="tema" data-v="claro">Claro</button><button class="' + (prefs.tema === 'oscuro' ? 'on' : '') + '" data-act="tema" data-v="oscuro">' + ico('tema') + 'Oscuro</button></div>';
-  h += '<h2 class="sec">Fotos</h2>' + opcion(prefs.sello !== false, 'pref-sello', null, null, 'Sello con fecha, hora y código', 'Se imprime abajo a la izquierda de cada foto nueva (no en la miniatura).', true);
+  h += '<h2 class="sec">Fotos</h2>' + opcion(prefs.marcar !== false, 'pref-marcar', null, null, 'Marcar al tomar la foto', 'Después de cada foto con la cámara se abre el marcador para encerrar o apuntar dónde está la observación (se puede omitir).', true) +
+    opcion(prefs.sello !== false, 'pref-sello', null, null, 'Sello con n.º de observación, fecha y hora', 'Abajo a la izquierda de cada foto nueva, también en la de los informes: por ejemplo «OBS-GIP228-0084 · 11-12-2026 16:10». Se pone al enviarla, cuando la observación ya tiene su número.', true);
   h += '<h2 class="sec">Datos</h2><div class="card"><ul class="lista">' +
     (COLA.items.length ? fila('ir', 'data-p="pendientes"', 'enviar', 'Por enviar', plural(enCola(), 'registro en espera', 'registros en espera') + (conError() ? ' · ' + plural(conError(), 'con error', 'con error') : '')) : '') +
     '<li><button class="fila" data-act="sync">' + ico('nube') + '<span class="tx"><b>Actualizar ahora</b><span>' + (SY.at ? 'Última actualización: ' + fechaHora(SY.at) : 'Aún no se actualiza') + (SY.err && SY.err !== 'red' ? ' · ' + esc(SY.err) : '') + '</span></span></button></li>' +
@@ -3162,12 +3223,7 @@ function act(a, el) {
     case 'cap-sev': ui.cap.severidad = v; ui.cap.sevTocada = true; break;
     case 'cap-empresa': ui.cap.empresa = v; ui.cap.empresaTocada = true; break;
     case 'cap-foto-quitar': { const fq = ui.cap.fotos.splice(Number(v), 1)[0]; if (fq) soltarFoto(fq); break; }
-    case 'cap-marcar': {
-      const fm = ui.cap.fotos[Number(v)];
-      if (!fm || !fm.file) return;
-      Object.assign(MARC, { i: Number(v), marcas: (fm.marcas || []).slice(), modo: 'lapiz', trazo: null, dibujar: null });
-      ir({ p: 'marcar' }); return;
-    }
+    case 'cap-marcar': abrirMarcador(Number(v), false); return;
     case 'cap-guardar': guardarObs(true); return;
     case 'sel-padre': ui.sel.padre = v; ui.sel.q = ''; window.scrollTo(0, 0); break;
     case 'sel-elegir': if (ui.cap) { if (ui.cap.ubic !== v) ui.cap.recinto = ''; ui.cap.ubic = v; } ui.sel = null; volver(); return;
@@ -3220,6 +3276,7 @@ function act(a, el) {
       return;
     }
     case 'pref-sello': prefs.sello = prefs.sello === false; guardarPrefs(); break;
+    case 'pref-marcar': prefs.marcar = prefs.marcar === false; guardarPrefs(); break;
     /* respaldos */
     case 'respaldar': guardar('respaldar', {}, 'Respaldo creado.', function () { ui.respaldos = null; }); return;
     case 'restaurar': confirmar('¿Volver a esta copia?', 'Se restaura la copia del ' + fechaHora(el.getAttribute('data-w')) + '. Lo que hay ahora queda guardado como otra copia. Todos los teléfonos recargarán los datos.', 'Restaurar', function () {
@@ -3532,7 +3589,7 @@ const Demo = (function () {
       if (conSello) dibujarSello(x, sello, w, h);
       return c.toDataURL('image/jpeg', 0.7).split(',')[1];
     };
-    return { g: hacer(1200, 900, true), i: hacer(800, 600, true), m: hacer(480, 360, false) };
+    return { g: hacer(1200, 900, true), i: hacer(800, 600, true), m: hacer(480, 360, true) };
   }
   /* Visitas de ejemplo en ED-VITA: R0 del piso 2 (cerrada), R0 del piso 3 (abierta) y R1 del piso 2. */
   function semillaVisitas(pid) {

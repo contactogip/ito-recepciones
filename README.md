@@ -205,7 +205,8 @@ Desde ahí se abre como una app y funciona sin señal.
 **Registrar observaciones** (meta: menos de 30 segundos cada una):
 
 1. **Ubicación** (arriba): elija el piso y la unidad, o escriba el número en el buscador. Las flechas ‹ › pasan a la unidad anterior o siguiente. Toque un **recinto** (Baño, Cocina…).
-2. **Foto:** toque **Tomar foto** (hasta 4). Con el lápiz de la foto se puede marcar con una línea o un círculo rojo. Las fotos se comprimen en el teléfono y llevan un sello con fecha, hora y código del proyecto (se puede quitar en *Ajustes*).
+2. **Foto:** toque **Tomar foto** (hasta 4). Apenas se toma, se abre el **marcador** para señalar dónde está la observación: **Círculo** (viene elegido), **Flecha** (se arrastra desde la cola hasta la punta, donde está el defecto) o **Lápiz** (a mano alzada), con **Deshacer**. **Listo** guarda las marcas; **Sin marca** la deja como está. Después se puede volver a marcar con el lápiz de la miniatura, que ya muestra la foto marcada. Las fotos de la galería no abren el marcador (use el lápiz). Para que no se abra solo, apague *Ajustes → Marcar al tomar la foto*.
+   - **Sello:** al enviar la foto, la app le pone abajo a la izquierda el n.º de la observación, la fecha y la hora en que se tomó, por ejemplo **OBS-GIP228-0084 · 11-12-2026 16:10** (en las de levantamiento: *OBS-… · Levantamiento · fecha hora*). Va en los tres tamaños, también en la foto chica que usan los informes PDF. Se pone al enviar, porque recién ahí la observación tiene su número, aunque se haya tomado sin señal. Se apaga en *Ajustes → Sello con n.º de observación, fecha y hora*. Las fotos enviadas antes de la versión 13 quedan como estaban.
 3. **Partida** (las más usadas aparecen primero) y **frase tipo**: un toque llena la descripción, que se puede corregir o dictar con el micrófono del teclado.
 4. **Severidad:** Crítica, Mayor o Menor. El plazo se calcula solo según los plazos del catálogo.
 5. **Responsable:** viene propuesto según la partida (ver *Empresas responsables*).
@@ -291,7 +292,7 @@ Cada informe empieza con los datos del proyecto y del alcance. Se arma en el ser
 
 **`compartido.js`.** Si cambia, cópielo completo en los dos lados: en GitHub y en el archivo `Compartido` de Apps Script, y luego publique una nueva versión del servidor.
 
-**App.** Edite los archivos en GitHub y toque **Commit changes**. GitHub Pages la publica en uno o dos minutos. En cada publicación suba el número de versión en **dos lugares, iguales**: `VERSION` en `sw.js` y `VERSION_APP` en `index.html` (por ejemplo `gip-ito-12`).
+**App.** Edite los archivos en GitHub y toque **Commit changes**. GitHub Pages la publica en uno o dos minutos. En cada publicación suba el número de versión en **dos lugares, iguales**: `VERSION` en `sw.js` y `VERSION_APP` en `index.html` (por ejemplo `gip-ito-13`).
 
 **Cómo llega la versión nueva a los teléfonos.** Un teléfono puede dejar la app abierta por días (sobre todo si está instalada en la pantalla de inicio) y seguir con el código antiguo. Por eso la app busca una versión nueva cada vez que se vuelve a ella y cada 30 minutos. Cuando la encuentra:
 - si la app no está a la vista y no hay nada a medio escribir, se recarga sola;
