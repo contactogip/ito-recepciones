@@ -766,11 +766,12 @@ function armarInforme(t, op) {
           fs.forEach(function (f) { fotosIds.push(f.id); });
           var e = (t.empresas || []).filter(function (x) { return x.id === o.empresa; })[0];
           return {
-            n: ++num, correlativo: o.correlativo, partida: o.partida, severidad: o.severidad, descripcion: o.descripcion, recinto: o.recinto,
+            n: ++num, id: o.id, correlativo: o.correlativo, partida: o.partida, severidad: o.severidad, descripcion: o.descripcion, recinto: o.recinto,
             referencia: o.referencia, empresa: e ? e.nombre : '', plazo: o.plazo, vencida: !!(esVigente(o) && o.plazo && String(o.plazo) < op.hoy), estado: estadoObsTexto(o, t.visitas),
             origen: vis && o.recepcion !== vis.id ? origenObs(o, t.visitas) : '',
             /* En el consolidado: en qué revisión se emitió y en cuál se levantó (con fotos, también el número de visita). */
             recorrido: tipo === 'consolidado' ? recorridoObs(o, t.visitas, conFotos) : '',
+            seg: recorridoObs(o, t.visitas, true),   // para el Excel: siempre con el n.º de visita
             registro: (nomUsr[o.creado_por] || o.creado_por || '') + (o.capturada_en ? ' · ' + fechaCl(String(o.capturada_en).slice(0, 10)) : ''),
             fotos: fs.map(function (f) { return f.id; }), dims: fs.map(function (f) { return [Number(f.ancho) || 4, Number(f.alto) || 3]; }),
             sev: sevOrden[o.severidad] != null ? sevOrden[o.severidad] : 3
@@ -781,7 +782,10 @@ function armarInforme(t, op) {
   }
   /* Levantadas en esta revisión: lista corta, sin fotos. */
   var levantadas = listaRec ? listaRec.levantadas.map(function (o) {
-    return { correlativo: o.correlativo, recinto: o.recinto, descripcion: o.descripcion, severidad: o.severidad, origen: origenObs(o, t.visitas).replace(/^Viene de /, ''),
+    var e = (t.empresas || []).filter(function (x) { return x.id === o.empresa; })[0];
+    return { id: o.id, correlativo: o.correlativo, recinto: o.recinto, descripcion: o.descripcion, severidad: o.severidad, origen: origenObs(o, t.visitas).replace(/^Viene de /, ''),
+      partida: o.partida, referencia: o.referencia, empresa: e ? e.nombre : '', plazo: o.plazo, seg: recorridoObs(o, t.visitas, true),
+      registro: (nomUsr[o.creado_por] || o.creado_por || '') + (o.capturada_en ? ' · ' + fechaCl(String(o.capturada_en).slice(0, 10)) : ''),
       cuando: o.cerrada_en ? fechaCl(String(o.cerrada_en).slice(0, 10)) : '', por: nomUsr[o.cerrada_por] || o.cerrada_por || '', comentario: o.ultimo_comentario || '' };
   }) : null;
   /* Las cifras de la revisión (nuevas, vienen, levantadas) solo si hay algo de visitas anteriores; si no (por ejemplo, R0), las de siempre. */
@@ -804,6 +808,284 @@ function tituloCortoInforme(t) { return String(t || '').replace(/^Informe del re
 function nombreInforme(inf) {
   var s = inf.correlativo + ' ' + tituloCortoInforme(inf.titulo).replace(/ · /g, ' ') + ' ' + (inf.emitido || '').slice(0, 10);
   return s.replace(/[^\wÁÉÍÓÚÑáéíóúñü .-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 120) + '.pdf';
+}
+
+/* ================================================================ Excel del informe (sin fotos) */
+
+var XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+var ESTADOS_CONSTRUCTORA = ['Pendiente', 'En proceso', 'Terminada'];
+
+/** El informe del recinto y el consolidado llevan, además del PDF, un Excel para la constructora. */
+function llevaExcel(tipo) { return tipo === 'recinto' || tipo === 'consolidado'; }
+/** Nombre del Excel: el mismo del PDF. */
+function nombreExcel(inf) { return nombreInforme(inf).replace(/\.pdf$/, '.xlsx'); }
+
+/** Texto seguro para XML (sin caracteres de control). */
+function escXml(s) {
+  return String(s == null ? '' : s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+/** «A», «B», … «P» (columna n, desde 1). */
+function letraCol(n) { var s = ''; while (n > 0) { var m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
+/** Fecha AAAA-MM-DD → número de serie de Excel (días desde 30-12-1899); vacío si no es fecha. */
+function serieExcel(f) {
+  var m = String(f || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? Math.round((Date.UTC(+m[1], +m[2] - 1, +m[3]) - Date.UTC(1899, 11, 30)) / 86400000) : '';
+}
+
+/**
+ * Partes del archivo .xlsx (Office Open XML) del informe: [{ ruta, texto }] y el logo { ruta, base64 }.
+ * Hoja «Observaciones»: encabezado GIP compacto (logo, título, proyecto y alcance), tabla con filtros, títulos fijos al
+ * bajar, impresión horizontal en A4 ajustada al ancho y cuatro columnas para la constructora (verdes, con lista de estado).
+ * Hoja «Datos del informe»: todos los datos del encabezado y las cifras (y el seguimiento por revisión en el consolidado).
+ * logoB64: PNG del logo (420 × 159 px) en base64, o vacío.
+ */
+function partesXlsx(inf, logoB64) {
+  var x = escXml, filas1 = [], filas2 = [];
+  /* Estilos (índices de cellXfs, en el orden de styles.xml más abajo). */
+  var S = { cab: 1, cabC: 2, txt: 3, cen: 4, fecha: 5, fechaV: 6, 'Crítica': 7, 'Mayor': 8, 'Menor': 9, lev: 10, con: 11, conF: 12, tit: 13, sub: 14, sub2: 15, nota: 16, et: 17, val: 18, num: 19 };
+  var celda = function (ref, v, st) {
+    if (v === '' || v == null) return st ? '<c r="' + ref + '" s="' + st + '"/>' : '';
+    if (typeof v === 'number') return '<c r="' + ref + '" s="' + (st || 0) + '"><v>' + v + '</v></c>';
+    return '<c r="' + ref + '" s="' + (st || 0) + '" t="inlineStr"><is><t xml:space="preserve">' + x(v) + '</t></is></c>';
+  };
+  var fila = function (lista, r, cels, alto) {
+    lista.push('<row r="' + r + '"' + (alto ? ' ht="' + alto + '" customHeight="1"' : '') + '>' + cels.join('') + '</row>');
+  };
+
+  /* ---------- hoja 1: Observaciones ---------- */
+  var cols = [
+    ['N°', 5], ['Correlativo', 19], ['Unidad', 22], ['Recinto', 15], ['Partida', 20], ['Descripción', 46], ['Referencia', 15], ['Severidad', 10],
+    ['Responsable', 20], ['Plazo', 11], ['Estado / revisión', 30], ['Registró', 24],
+    ['Subcontratista', 20], ['Fecha compromiso', 13], ['Estado constructora', 15], ['Comentario constructora', 36]
+  ];
+  var nCols = cols.length, primeraCon = 13, ult = letraCol(nCols), CAB = 5;
+  var d = inf.datos || {}, alc = {};
+  (inf.alcance || []).forEach(function (p) { alc[p[0]] = p[1]; });
+  var titulo = String(inf.titulo || '').toUpperCase();
+  var linea2 = [inf.proyecto.codigo + ' · ' + inf.proyecto.nombre, inf.proyecto.mandante ? 'Mandante: ' + inf.proyecto.mandante : '', inf.proyecto.contratista ? 'Contratista: ' + inf.proyecto.contratista : ''].filter(Boolean).join('   ·   ');
+  var linea3 = [inf.correlativo, alc['Fecha de corte'] ? 'Fecha de corte: ' + alc['Fecha de corte'] : '', alc['Visita'] || alc['Incluye'] || '', alc['Sector'] ? 'Sector: ' + alc['Sector'] : '', alc['ITO a cargo'] ? 'ITO: ' + alc['ITO a cargo'] : ''].filter(Boolean).join('   ·   ');
+  fila(filas1, 1, [celda('F1', titulo, S.tit)], 24);
+  fila(filas1, 2, [celda('F2', linea2, S.sub2)], 17);
+  fila(filas1, 3, [celda('F3', linea3, S.sub)], 17);
+  fila(filas1, 4, [celda('F4', 'Las columnas verdes son para la constructora: subcontratista, fecha compromiso, estado (lista) y comentario. Use los filtros de la fila de títulos para ordenar y repartir.', S.nota)], 22);
+  fila(filas1, CAB, cols.map(function (c, i) { return celda(letraCol(i + 1) + CAB, c[0], i + 1 >= primeraCon ? S.cabC : S.cab); }), 32);
+
+  var r = CAB, todas = [];
+  (inf.detalle || []).forEach(function (g) { g.obs.forEach(function (o) { todas.push({ o: o, unidad: g.ubicacion, n: o.n }); }); });
+  (inf.levantadas || []).forEach(function (o) { todas.push({ o: o, unidad: inf.recinto, n: '', lev: true }); });
+  todas.forEach(function (it) {
+    var o = it.o, c = [];
+    r++;
+    var pl = serieExcel(o.plazo), levantada = /^Emitida|Levantada/.test(o.seg || '') && /Levantada en/.test(o.seg || '');
+    var vals = [
+      [it.n === '' ? '' : it.n, S.cen], [o.correlativo, S.txt], [it.unidad, S.txt], [o.recinto, S.txt], [o.partida, S.txt], [o.descripcion, S.txt],
+      [o.referencia, S.txt], [o.severidad, S[o.severidad] || S.cen], [o.empresa || '', S.txt], [pl, o.vencida ? S.fechaV : S.fecha],
+      [o.seg || o.estado || '', levantada ? S.lev : S.txt], [o.registro, S.txt],
+      ['', S.con], ['', S.conF], ['', S.con], ['', S.con]
+    ];
+    vals.forEach(function (v, i) { c.push(celda(letraCol(i + 1) + r, v[0], v[1])); });
+    fila(filas1, r, c);
+  });
+  var ultFila = Math.max(r, CAB + 1);
+  if (r === CAB) fila(filas1, CAB + 1, [celda('B' + (CAB + 1), 'Sin observaciones.', S.txt)]);
+
+  var hoja1 = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+    '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:' + ult + ultFila + '"/>' +
+    '<sheetViews><sheetView workbookViewId="0" tabSelected="1"><pane ySplit="' + CAB + '" topLeftCell="A' + (CAB + 1) + '" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A' + (CAB + 1) + '" sqref="A' + (CAB + 1) + '"/></sheetView></sheetViews>' +
+    '<sheetFormatPr defaultRowHeight="15"/><cols>' + cols.map(function (c, i) { return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + c[1] + '" customWidth="1"/>'; }).join('') + '</cols>' +
+    '<sheetData>' + filas1.join('') + '</sheetData>' +
+    (r > CAB ? '<autoFilter ref="A' + CAB + ':' + ult + r + '"/>' : '') +
+    (r > CAB ? '<dataValidations count="2">' +
+      '<dataValidation type="list" allowBlank="1" showErrorMessage="1" errorTitle="Estado" error="Elija Pendiente, En proceso o Terminada." sqref="O' + (CAB + 1) + ':O' + r + '"><formula1>"' + ESTADOS_CONSTRUCTORA.join(',') + '"</formula1></dataValidation>' +
+      '<dataValidation type="date" operator="greaterThan" allowBlank="1" showErrorMessage="1" errorTitle="Fecha" error="Escriba una fecha (por ejemplo 20-12-2026)." sqref="N' + (CAB + 1) + ':N' + r + '"><formula1>1</formula1></dataValidation>' +
+      '</dataValidations>' : '') +
+    '<pageMargins left="0.35" right="0.35" top="0.5" bottom="0.55" header="0.25" footer="0.25"/>' +
+    '<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>' +
+    '<headerFooter><oddFooter>&amp;L&amp;8GIP · ITO Recepciones · ' + x(inf.correlativo) + '&amp;R&amp;8Página &amp;P de &amp;N</oddFooter></headerFooter>' +
+    (logoB64 ? '<drawing r:id="rId1"/>' : '') + '</worksheet>';
+
+  /* ---------- hoja 2: Datos del informe ---------- */
+  var r2 = 0, kv = function (k, v) { r2++; fila(filas2, r2, [celda('A' + r2, k, S.et), celda('B' + r2, v, typeof v === 'number' ? S.num : S.val)]); };
+  r2++; fila(filas2, r2, [celda('A' + r2, String(inf.titulo || ''), S.tit)], 24);
+  r2++; fila(filas2, r2, [celda('A' + r2, inf.correlativo + (inf.emitido ? ' · emitido el ' + fechaCl(String(inf.emitido).slice(0, 10)) : '') + (inf.emisor ? ' por ' + inf.emisor : ''), S.sub)]);
+  r2++;
+  kv('Proyecto', inf.proyecto.codigo + ' · ' + inf.proyecto.nombre);
+  if (inf.proyecto.mandante) kv('Mandante', inf.proyecto.mandante);
+  if (inf.proyecto.contratista) kv('Contratista', inf.proyecto.contratista);
+  if (inf.proyecto.direccion) kv('Dirección', inf.proyecto.direccion);
+  (inf.alcance || []).forEach(function (p) { kv(p[0], p[1]); });
+  r2++;
+  var T = inf.tablero && inf.tablero.n;
+  if (inf.cifras) {
+    kv('Pendientes', inf.cifras.pendientes); kv('Nuevas', inf.cifras.nuevas); kv('Vienen de antes', inf.cifras.vienen); kv('Levantadas', inf.cifras.levantadas); kv('Críticas', inf.cifras.criticas);
+  } else if (T) {
+    kv('Observaciones', inf.resumen.obs);
+    if (inf.tipo === 'consolidado') kv('Vigentes', T.vigentes);
+    kv('Críticas', T.criticas); kv('Mayores', T.mayores); kv('Menores', T.menores); kv('Plazo vencido', T.vencidas);
+  }
+  var SG = inf.tipo === 'consolidado' && inf.tablero && inf.tablero.seguimiento;
+  if (SG && SG.filas.length) {
+    r2++; r2++;
+    fila(filas2, r2, [celda('A' + r2, 'Seguimiento por revisión', S.sub2)]);
+    r2++;
+    fila(filas2, r2, ['Revisión', 'Visitas', 'Venían de antes', 'Nuevas', 'Levantadas', 'Pendientes que pasan', '% levantado'].map(function (h, i) { return celda(letraCol(i + 1) + r2, h, S.cab); }), 30);
+    SG.filas.forEach(function (f) {
+      r2++;
+      fila(filas2, r2, [f.tipo, f.visitas, f.vienen, f.nuevas, f.levantadas, f.pendientes, f.pc / 100].map(function (v, i) { return celda(letraCol(i + 1) + r2, v, i === 0 ? S.txt : i === 6 ? 20 : S.cen); }));
+    });
+  }
+  var hoja2 = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+    '<dimension ref="A1:G' + Math.max(r2, 1) + '"/><sheetViews><sheetView workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/>' +
+    '<cols><col min="1" max="1" width="24" customWidth="1"/><col min="2" max="2" width="60" customWidth="1"/><col min="3" max="7" width="14" customWidth="1"/></cols>' +
+    '<sheetData>' + filas2.join('') + '</sheetData>' +
+    '<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="portrait"/></worksheet>';
+
+  /* ---------- estilos ---------- */
+  var fuente = function (op) { return '<font>' + (op.b ? '<b/>' : '') + (op.i ? '<i/>' : '') + '<sz val="' + (op.sz || 10) + '"/><color rgb="FF' + (op.c || '1E1E1F') + '"/><name val="Arial"/><family val="2"/></font>'; };
+  var fonts = [fuente({}), fuente({ b: 1, c: 'FFFFFF' }), fuente({ b: 1, sz: 14 }), fuente({ sz: 9, c: '55565A' }), fuente({ b: 1, sz: 10, c: '216F79' }),
+    fuente({ b: 1, c: 'B42318' }), fuente({ b: 1, c: 'A15C07' }), fuente({ c: '475467' }), fuente({ i: 1, sz: 9, c: '55565A' }), fuente({ b: 1, c: 'B42318' }), fuente({ c: '216F79' }), fuente({ b: 1, c: '55565A' })];
+  var relleno = function (rgb) { return '<fill><patternFill patternType="solid"><fgColor rgb="FF' + rgb + '"/><bgColor indexed="64"/></patternFill></fill>'; };
+  var fills = ['<fill><patternFill patternType="none"/></fill>', '<fill><patternFill patternType="gray125"/></fill>', relleno('216F79'), relleno('5E6E19'), relleno('F0F4E3')];
+  var borde = '<border><left style="thin"><color rgb="FFDADAD7"/></left><right style="thin"><color rgb="FFDADAD7"/></right><top style="thin"><color rgb="FFDADAD7"/></top><bottom style="thin"><color rgb="FFDADAD7"/></bottom><diagonal/></border>';
+  var xf = function (o) {
+    return '<xf numFmtId="' + (o.nf || 0) + '" fontId="' + (o.f || 0) + '" fillId="' + (o.fi || 0) + '" borderId="' + (o.b || 0) + '" xfId="0"' +
+      (o.nf ? ' applyNumberFormat="1"' : '') + (o.f ? ' applyFont="1"' : '') + (o.fi ? ' applyFill="1"' : '') + (o.b ? ' applyBorder="1"' : '') +
+      ' applyAlignment="1"><alignment' + (o.h ? ' horizontal="' + o.h + '"' : '') + ' vertical="' + (o.v || 'top') + '"' + (o.w ? ' wrapText="1"' : '') + '/></xf>';
+  };
+  var xfs = [
+    xf({}),                                                       // 0
+    xf({ f: 1, fi: 2, b: 1, h: 'center', v: 'center', w: 1 }),     // 1 títulos de la tabla
+    xf({ f: 1, fi: 3, b: 1, h: 'center', v: 'center', w: 1 }),     // 2 títulos de la constructora
+    xf({ b: 1, w: 1 }),                                            // 3 texto
+    xf({ b: 1, h: 'center' }),                                     // 4 centrado
+    xf({ b: 1, h: 'center', nf: 164 }),                            // 5 fecha
+    xf({ f: 9, b: 1, h: 'center', nf: 164 }),                      // 6 fecha vencida
+    xf({ f: 5, b: 1, h: 'center' }),                               // 7 Crítica
+    xf({ f: 6, b: 1, h: 'center' }),                               // 8 Mayor
+    xf({ f: 7, b: 1, h: 'center' }),                               // 9 Menor
+    xf({ f: 10, b: 1, w: 1 }),                                     // 10 levantada
+    xf({ fi: 4, b: 1, w: 1 }),                                     // 11 constructora
+    xf({ fi: 4, b: 1, h: 'center', nf: 164 }),                     // 12 constructora fecha
+    xf({ f: 2, v: 'center' }),                                     // 13 título
+    xf({ f: 3, v: 'center' }),                                     // 14 subtítulo gris
+    xf({ f: 4, v: 'center' }),                                     // 15 subtítulo petróleo
+    xf({ f: 8, v: 'center' }),                                     // 16 nota
+    xf({ f: 11 }),                                                 // 17 etiqueta
+    xf({ w: 1 }),                                                  // 18 valor
+    xf({ h: 'left' }),                                             // 19 número
+    xf({ b: 1, h: 'center', nf: 9 })                               // 20 porcentaje
+  ];
+  var estilos = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    '<numFmts count="1"><numFmt numFmtId="164" formatCode="dd\\-mm\\-yyyy"/></numFmts>' +
+    '<fonts count="' + fonts.length + '">' + fonts.join('') + '</fonts><fills count="' + fills.length + '">' + fills.join('') + '</fills>' +
+    '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>' + borde + '</borders>' +
+    '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+    '<cellXfs count="' + xfs.length + '">' + xfs.join('') + '</cellXfs>' +
+    '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+
+  var hojaNom = 'Observaciones';
+  var libro = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+    '<bookViews><workbookView activeTab="0"/></bookViews><sheets><sheet name="' + hojaNom + '" sheetId="1" r:id="rId1"/><sheet name="Datos del informe" sheetId="2" r:id="rId2"/></sheets>' +
+    '<definedNames>' + (r > CAB ? '<definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">' + hojaNom + '!$A$' + CAB + ':$' + ult + '$' + r + '</definedName>' : '') +
+    '<definedName name="_xlnm.Print_Titles" localSheetId="0">' + hojaNom + '!$' + CAB + ':$' + CAB + '</definedName></definedNames></workbook>';
+  var ahora = String(inf.emitido || '').slice(0, 19) || '2026-01-01T00:00:00';
+  var partes = [
+    { ruta: '[Content_Types].xml', texto: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/>' +
+      '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+      '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+      '<Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+      '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+      (logoB64 ? '<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>' : '') +
+      '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>' +
+      '<Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/></Types>' },
+    { ruta: '_rels/.rels', texto: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
+      '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>' +
+      '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/></Relationships>' },
+    { ruta: 'docProps/core.xml', texto: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">' +
+      '<dc:title>' + x(inf.correlativo + ' ' + inf.titulo) + '</dc:title><dc:creator>GIP · ITO Recepciones</dc:creator>' +
+      '<dcterms:created xsi:type="dcterms:W3CDTF">' + x(ahora) + 'Z</dcterms:created></cp:coreProperties>' },
+    { ruta: 'docProps/app.xml', texto: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>GIP ITO Recepciones</Application><Company>GIP Gestión Integral de Proyectos</Company></Properties>' },
+    { ruta: 'xl/workbook.xml', texto: libro },
+    { ruta: 'xl/_rels/workbook.xml.rels', texto: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
+      '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>' +
+      '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>' },
+    { ruta: 'xl/styles.xml', texto: estilos },
+    { ruta: 'xl/worksheets/sheet1.xml', texto: hoja1 },
+    { ruta: 'xl/worksheets/sheet2.xml', texto: hoja2 }
+  ];
+  if (logoB64) {
+    /* Logo de 420 × 159 px, a 190 px de ancho, arriba a la izquierda. */
+    var cx = 190 * 9525, cy = Math.round(190 * 159 / 420) * 9525;
+    partes.push({ ruta: 'xl/worksheets/_rels/sheet1.xml.rels', texto: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>' });
+    partes.push({ ruta: 'xl/drawings/drawing1.xml', texto: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+      '<xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>57150</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>57150</xdr:rowOff></xdr:from><xdr:ext cx="' + cx + '" cy="' + cy + '"/>' +
+      '<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="Logo GIP"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>' +
+      '<xdr:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>' +
+      '<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + cx + '" cy="' + cy + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>' });
+    partes.push({ ruta: 'xl/drawings/_rels/drawing1.xml.rels', texto: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image1.png"/></Relationships>' });
+    partes.push({ ruta: 'xl/media/image1.png', base64: logoB64 });
+  }
+  return partes;
+}
+
+/** Texto → bytes UTF-8. */
+function bytesUtf8(s) {
+  var out = [];
+  for (var i = 0; i < s.length; i++) {
+    var c = s.charCodeAt(i);
+    if (c >= 0xD800 && c < 0xDC00 && i + 1 < s.length) { var c2 = s.charCodeAt(i + 1); if (c2 >= 0xDC00 && c2 < 0xE000) { c = 0x10000 + ((c - 0xD800) << 10) + (c2 - 0xDC00); i++; } }
+    if (c < 0x80) out.push(c);
+    else if (c < 0x800) out.push(0xC0 | (c >> 6), 0x80 | (c & 63));
+    else if (c < 0x10000) out.push(0xE0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+    else out.push(0xF0 | (c >> 18), 0x80 | ((c >> 12) & 63), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+  }
+  return out;
+}
+/** Base64 → bytes. */
+function bytesBase64(b64) {
+  var A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/', s = String(b64).replace(/[^A-Za-z0-9+/]/g, ''), out = [];
+  for (var i = 0; i < s.length; i += 4) {
+    var n = (A.indexOf(s[i]) << 18) | (A.indexOf(s[i + 1]) << 12) | ((i + 2 < s.length ? A.indexOf(s[i + 2]) : 0) << 6) | (i + 3 < s.length ? A.indexOf(s[i + 3]) : 0);
+    out.push((n >> 16) & 255); if (i + 2 < s.length) out.push((n >> 8) & 255); if (i + 3 < s.length) out.push(n & 255);
+  }
+  return out;
+}
+var TABLA_CRC = null;
+function crc32(bytes) {
+  if (!TABLA_CRC) { TABLA_CRC = []; for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; TABLA_CRC[n] = c >>> 0; } }
+  var crc = 0xFFFFFFFF;
+  for (var i = 0; i < bytes.length; i++) crc = TABLA_CRC[(crc ^ bytes[i]) & 255] ^ (crc >>> 8);
+  return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+/**
+ * Archivo ZIP sin compresión (método «stored») con las partes: bytes 0–255. Así el mismo código arma el Excel en el
+ * servidor, en la demostración y en las pruebas, sin permisos nuevos de Google.
+ */
+function zipPartes(partes) {
+  var out = [], central = [], u16 = function (a, v) { a.push(v & 255, (v >> 8) & 255); }, u32 = function (a, v) { a.push(v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255); };
+  var push = function (a, b) { for (var i = 0; i < b.length; i++) a.push(b[i]); };
+  partes.forEach(function (p) {
+    var nombre = bytesUtf8(p.ruta), datos = p.base64 != null ? bytesBase64(p.base64) : bytesUtf8(p.texto), crc = crc32(datos), desde = out.length;
+    var cab = function (a, centralDir) {
+      u32(a, centralDir ? 0x02014b50 : 0x04034b50);
+      if (centralDir) u16(a, 20);
+      u16(a, 20); u16(a, 0x0800); u16(a, 0); u16(a, 0); u16(a, 0x21);   // versión, UTF-8, sin compresión, hora/fecha fijas
+      u32(a, crc); u32(a, datos.length); u32(a, datos.length); u16(a, nombre.length); u16(a, 0);
+      if (centralDir) { u16(a, 0); u16(a, 0); u16(a, 0); u32(a, 0); u32(a, desde); }
+      push(a, nombre);
+    };
+    cab(out, false); push(out, datos); cab(central, true);
+  });
+  var dirDesde = out.length;
+  push(out, central);
+  u32(out, 0x06054b50); u16(out, 0); u16(out, 0); u16(out, partes.length); u16(out, partes.length); u32(out, central.length); u32(out, dirDesde); u16(out, 0);
+  return out;
 }
 
 /*

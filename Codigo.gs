@@ -1434,27 +1434,34 @@ function accInformeGenerar(p, u) {
     terminar();
   } finally { lock.releaseLock(); }
 
-  let archivo = null, falla = null;
+  let archivo = null, falla = null, excel = null, fallaExcel = '';
   try {
     const fotos = fotosInforme(t, inf);
     const html = htmlInforme(inf, fotos, 'data:image/png;base64,' + LOGO_INFORME);
     const pdf = Utilities.newBlob(html, 'text/html', 'informe.html').getAs('application/pdf').setName(nombreInforme(inf));
     archivo = carpetaInformes(pr).createFile(pdf);
   } catch (e) { falla = e; }
+  /* El informe del recinto y el consolidado llevan además un Excel (sin fotos) para la constructora. Si fallara, el PDF sigue. */
+  if (!falla && llevaExcel(inf.tipo)) {
+    try { excel = carpetaInformes(pr).createFile(blobExcel(inf)); }
+    catch (e) { fallaExcel = String(e && e.message || e); }
+  }
 
   try { lock.waitLock(60000); } catch (e) { /* se intenta igual: la fila es de esta solicitud */ }
   try {
     const fila = buscar('Informes', id);
     if (falla || !archivo) {
       if (archivo) botar(archivo);
+      if (excel) botar(excel);
       if (fila) quitarFilas('Informes', [fila._fila]);
       liberarNumeros(pr.id, u.correo);
       terminar();
       fallar('No se pudo generar el informe: ' + (falla && falla.message || falla) + '. Intente de nuevo; si se repite, elija un sector más chico.');
     }
     const res = guardarFilas('Informes', [{
-      id: id, estado: 'lista', progreso: 100, pdf: archivo.getId(),
-      detalle: JSON.stringify({ titulo: inf.titulo, grupo: op.grupo, ubicacion: op.tipo === 'recinto' ? op.ubicacion : '', conFotos: inf.conFotos, obs: inf.resumen.obs, levantadas: inf.resumen.levantadas || 0, unidades: inf.resumen.unidades, fotos: inf.fotos.length, bytes: archivo.getSize(), nombre: archivo.getName() })
+      id: id, estado: 'lista', progreso: 100, pdf: archivo.getId(), xlsx: excel ? excel.getId() : '',
+      detalle: JSON.stringify({ titulo: inf.titulo, grupo: op.grupo, ubicacion: op.tipo === 'recinto' ? op.ubicacion : '', conFotos: inf.conFotos, obs: inf.resumen.obs, levantadas: inf.resumen.levantadas || 0, unidades: inf.resumen.unidades, fotos: inf.fotos.length, bytes: archivo.getSize(), nombre: archivo.getName(),
+        xlsxBytes: excel ? excel.getSize() : 0, xlsxNombre: excel ? excel.getName() : '', xlsxError: fallaExcel })
     }], u.correo);
     registrar(u.correo, 'informe generado', 'Informes', id, inf.correlativo + ' · ' + inf.titulo);
     terminar();
@@ -1462,23 +1469,31 @@ function accInformeGenerar(p, u) {
   } finally { lock.releaseLock(); }
 }
 
-/** Entrega el PDF (base64) a quien participa en el proyecto, incluido el perfil de lectura. */
+/** El Excel del informe como archivo (bytes 0–255 de zipPartes → bytes con signo de Apps Script). */
+function blobExcel(inf) {
+  const bytes = zipPartes(partesXlsx(inf, LOGO_INFORME)).map(function (b) { return b > 127 ? b - 256 : b; });
+  return Utilities.newBlob(bytes, XLSX_MIME, nombreExcel(inf));
+}
+
+/** Entrega el PDF o el Excel (base64) a quien participa en el proyecto, incluido el perfil de lectura. formato: 'pdf' (por defecto) o 'xlsx'. */
 function accInformeDescargar(p, u) {
   const r = buscar('Informes', String(p.id || ''));
   if (!r) fallar('El informe no existe.');
   exigirRol(u, r.proyecto, ['admin', 'ito', 'lectura']);
   if (r.estado !== 'lista' || !r.pdf) fallar('El informe aún no está listo.');
+  const xlsx = p.formato === 'xlsx';
+  if (xlsx && !r.xlsx) fallar('Este informe no tiene Excel (solo lo llevan el informe del recinto y el consolidado generados desde el 11-12-2026).');
   let f;
-  try { f = DriveApp.getFileById(r.pdf); } catch (e) { fallar('El archivo del informe ya no está en Drive.'); }
-  return { ok: true, nombre: f.getName(), datos: Utilities.base64Encode(f.getBlob().getBytes()) };
+  try { f = DriveApp.getFileById(xlsx ? r.xlsx : r.pdf); } catch (e) { fallar('El archivo del informe ya no está en Drive.'); }
+  return { ok: true, nombre: f.getName(), tipo: xlsx ? XLSX_MIME : 'application/pdf', datos: Utilities.base64Encode(f.getBlob().getBytes()) };
 }
 
-/** Borra un informe (fila y PDF), sin dejar registro. Solo el administrador del proyecto. */
+/** Borra un informe (fila, PDF y Excel), sin dejar registro. Solo el administrador del proyecto. */
 function accInformeBorrar(p, u) {
   const id = String(p.id || ''), r = buscar('Informes', id);
   if (!r) { if (fueBorrado(id)) return { ok: true, ya: true }; fallar('El informe no está en el servidor.'); }
   if (rolEn(u, r.proyecto) !== 'admin') fallar('Solo el administrador del proyecto borra informes.', { kind: 'permiso' });
-  if (r.pdf) { try { botar(DriveApp.getFileById(r.pdf)); } catch (e) { /* ya no estaba */ } }
+  [r.pdf, r.xlsx].filter(Boolean).forEach(function (fid) { try { botar(DriveApp.getFileById(fid)); } catch (e) { /* ya no estaba */ } });
   quitarFilas('Informes', [r._fila]);
   cerrarBorrado(r.proyecto, u, [id], [id]);
   return { ok: true };
@@ -2228,24 +2243,41 @@ function pruebas() {
     const inf1 = r.ok && r.filas.Informes[0], det1 = inf1 ? JSON.parse(inf1.detalle) : {};
     ok('La ITO genera el informe del recinto: INF-ZZ-SALUD-0001, con su PDF en Drive', !!inf1 && inf1.correlativo === 'INF-ZZ-SALUD-0001' && inf1.estado === 'lista' && inf1.alcance === 'recinto' && inf1.recepcion === V1 && !!inf1.pdf && DriveApp.getFileById(inf1.pdf).getMimeType() === 'application/pdf', corto(r));
     ok('Trae las 2 observaciones vigentes del recinto en esa visita, con fotos', det1.obs === 2 && det1.unidades === 1 && det1.conFotos === true && det1.ubicacion === urg.id && det1.titulo.indexOf('Informe del recinto · ') === 0, inf1 && inf1.detalle);
+    const xls1 = inf1 && inf1.xlsx ? DriveApp.getFileById(inf1.xlsx) : null, txt1 = xls1 ? xls1.getBlob().getDataAsString() : '';
+    const corrRec = leerTabla('Observaciones').filter(function (o) { return o.recepcion === V1 && o.ubicacion === urg.id && o.estado !== 'Anulada'; }).map(function (o) { return o.correlativo; });
+    ok('Junto al PDF queda el Excel del recinto en Drive (mismo número, .xlsx)', !!xls1 && xls1.getMimeType() === XLSX_MIME && /^INF-ZZ-SALUD-0001 Recinto .*\.xlsx$/.test(xls1.getName()) && txt1.indexOf('PK') === 0 && det1.xlsxBytes > 0 && !det1.xlsxError, inf1 && inf1.detalle);
+    ok('El Excel trae sus 2 observaciones, el título y las columnas para la constructora con la lista de estados', txt1.indexOf('xl/worksheets/sheet1.xml') > 0 && corrRec.length === 2 && corrRec.every(function (c) { return txt1.indexOf('>' + c + '<') > 0; }) &&
+      txt1.indexOf('INF-ZZ-SALUD-0001') > 0 && txt1.indexOf('Estado constructora') > 0 && txt1.indexOf('"Pendiente,En proceso,Terminada"') > 0 && txt1.indexOf('xl/media/image1.png') > 0, corrRec.join(','));
     r = llamar({ action: 'informe_generar', token: tI.token, informe: { id: I1, proyecto: P1, tipo: 'recinto', recepcion: V1, ubicacion: urg.id } });
     ok('Reenviar el mismo pedido no crea otro informe', r.ok && r.repetido === true && leerTabla('Informes').length === 1, corto(r));
     r = llamar({ action: 'informe_descargar', token: tL.token, id: I1 });
     ok('Lectura descarga el PDF', r.ok && Utilities.newBlob(Utilities.base64Decode(r.datos)).getDataAsString().indexOf('%PDF') === 0 && r.nombre.indexOf('INF-ZZ-SALUD-0001 Recinto ') === 0, corto(r));
+    r = llamar({ action: 'informe_descargar', token: tL.token, id: I1, formato: 'xlsx' });
+    ok('Lectura descarga el Excel', r.ok && r.tipo === XLSX_MIME && Utilities.newBlob(Utilities.base64Decode(r.datos)).getDataAsString().indexOf('PK') === 0 && /\.xlsx$/.test(r.nombre), corto(r));
     const emitidas = leerTabla('Observaciones').filter(function (o) { return o.proyecto === P1 && o.estado !== 'Anulada'; }).length;
     r = llamar({ action: 'informe_generar', token: tA.token, informe: { id: I2, proyecto: P1, tipo: 'consolidado', fotos: 'no' } });
     const det2 = r.ok ? JSON.parse(r.filas.Informes[0].detalle) : {};
     ok('Consolidado sin fotos: INF-ZZ-SALUD-0002, con todas las observaciones emitidas', r.ok && r.filas.Informes[0].correlativo === 'INF-ZZ-SALUD-0002' && det2.conFotos === false && det2.obs === emitidas, corto(r) + ' · ' + emitidas);
+    const txt2 = r.ok && r.filas.Informes[0].xlsx ? DriveApp.getFileById(r.filas.Informes[0].xlsx).getBlob().getDataAsString() : '';
+    ok('El consolidado también trae su Excel, con una fila por observación emitida', txt2.split('<t xml:space="preserve">OBS-ZZ-SALUD-').length - 1 === emitidas && txt2.indexOf('Datos del informe') > 0, emitidas + ' · ' + (txt2.split('<t xml:space="preserve">OBS-ZZ-SALUD-').length - 1));
     r = llamar({ action: 'informe_generar', token: tA.token, informe: { id: I3, proyecto: P1, tipo: 'consolidado', fotos: 'si' } });
     const det3 = r.ok ? JSON.parse(r.filas.Informes[0].detalle) : {};
     ok('Consolidado con fotos: INF-ZZ-SALUD-0003', r.ok && det3.conFotos === true && det3.obs === emitidas && r.filas.Informes[0].correlativo === 'INF-ZZ-SALUD-0003', corto(r));
     r = llamar({ action: 'informe_generar', token: tA.token, informe: { id: I4, proyecto: P1, tipo: 'resumen', grupo: urg.padre } });
     ok('Resumen ejecutivo de un sector', r.ok && r.filas.Informes[0].alcance === 'resumen' && r.filas.Informes[0].correlativo === 'INF-ZZ-SALUD-0004', corto(r));
+    ok('El resumen ejecutivo no lleva Excel', r.ok && !r.filas.Informes[0].xlsx, corto(r));
+    r = llamar({ action: 'informe_descargar', token: tA.token, id: I4, formato: 'xlsx' });
+    ok('Pedir el Excel de un resumen dice que no tiene', !r.ok && /no tiene Excel/.test(r.msg), corto(r));
     r = llamar({ action: 'informe_borrar', token: tI.token, id: I4 });
     ok('La ITO no borra informes', !r.ok && r.kind === 'permiso', corto(r));
     const pdf4 = buscar('Informes', I4).pdf;
     r = llamar({ action: 'informe_borrar', token: tA.token, id: I4 });
     ok('El administrador borra el último informe: el PDF va a la papelera y el número queda libre', r.ok && !buscar('Informes', I4) && DriveApp.getFileById(pdf4).isTrashed() && buscar('Proyectos', P1).n_inf === 3, corto(r));
+    const I4b = Utilities.getUuid();
+    r = llamar({ action: 'informe_generar', token: tA.token, informe: { id: I4b, proyecto: P1, tipo: 'consolidado', fotos: 'no' } });
+    const fila4b = r.ok ? r.filas.Informes[0] : {};
+    r = llamar({ action: 'informe_borrar', token: tA.token, id: I4b });
+    ok('Al borrar un informe con Excel, el PDF y el Excel van a la papelera y el número queda libre', r.ok && !!fila4b.xlsx && DriveApp.getFileById(fila4b.pdf).isTrashed() && DriveApp.getFileById(fila4b.xlsx).isTrashed() && buscar('Proyectos', P1).n_inf === 3, corto(r));
     r = llamar({ action: 'sync', token: tI.token, since: 0, epoca: 'x' });
     ok('Los informes llegan a la app al sincronizar', r.ok && (r.tablas.Informes || []).length === 3, corto(r));
 

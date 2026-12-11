@@ -219,6 +219,13 @@ pre.ej{margin:8px 0 0;padding:10px 12px;background:var(--surface-2);border-radiu
 /* Selección de visitas para borrar varias de una vez: casilla con ticket a la izquierda */
 .sec-fila{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:22px 0 8px}
 .sec-fila .sec{margin:0}
+/* Inicio del proyecto y «Todas las visitas» */
+.sub-vis{margin:14px 2px 6px;font:600 13px var(--f-title);color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.grupo-vis{display:flex;align-items:center;gap:10px;width:100%;margin:12px 0 6px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.grupo-vis b{font:600 15px var(--f-title)}.grupo-vis .muted{margin-left:auto;font-size:13px;white-space:nowrap}
+.grupo-vis svg{width:18px;height:18px;flex:none;transition:transform .15s}.grupo-vis[aria-expanded="true"] svg{transform:rotate(90deg)}
+.tabla.det tr[data-act]{cursor:pointer}.tabla.det tr[data-act] td:first-child b::after{content:" ›";color:var(--muted)}
+.tabla.det td.pend b{color:var(--warn)}
 .fila.sel .caja{width:24px;height:24px;flex:none;border-radius:6px;border:2px solid var(--line-2);background:var(--surface)}
 .fila.sel.on{background:var(--accent-soft)}
 .fila.sel.on .caja{border:0;background:var(--primary) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5L20 7'/%3E%3C/svg%3E") center/16px no-repeat}
@@ -337,6 +344,10 @@ em.npend{font-style:normal;display:inline-flex;align-items:center;justify-conten
 .lista li.inf{display:flex;align-items:center}
 .lista li.inf .fila{flex:1;min-width:0}
 .lista li.inf .iconbtn{margin-right:6px;color:var(--muted)}
+.lista li.inf{flex-wrap:wrap}
+.lista li.inf .inf-acc{flex-basis:100%;order:3;display:flex;align-items:center;gap:10px;padding:0 14px 12px 58px;margin-top:-4px}
+.lista li.inf .xls{padding:7px 12px;gap:6px;color:var(--ok);border-color:currentColor;flex:none}
+.lista li.inf .xls svg{width:18px;height:18px}
 .girando{width:36px;height:36px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--primary);animation:giro 1s linear infinite;margin:14px auto 4px}
 @keyframes giro{to{transform:rotate(360deg)}}
 .vista-inf{position:fixed;inset:0;z-index:70;background:var(--bg);display:flex;flex-direction:column}
@@ -361,7 +372,7 @@ select.inp{appearance:auto}
 
 const API = String(window.ITO_API || '').trim();
 /** Versión de la app: la misma que VERSION en sw.js (se suben juntas en cada publicación). Viaja en cada llamada al servidor. */
-const VERSION_APP = 'gip-ito-11';
+const VERSION_APP = 'gip-ito-12';
 const CLIENT_ID = String(window.ITO_CLIENT_ID || '').trim();
 const DEMO = !API;
 const DOMINIO = 'gip.cl';
@@ -1616,6 +1627,13 @@ function extras() {
   if (ui.generando) h += '<div class="velo"><div class="dialogo" role="alertdialog" aria-live="polite"><h2>Generando el informe</h2><div class="girando"></div><p class="muted">Se reúnen las observaciones y sus fotos, y Google arma el PDF. Puede tardar hasta 2 minutos; no cierre la app.</p></div></div>';
   if (ui.vistaInf) h += '<div class="vista-inf" role="dialog" aria-label="Informe"><div class="btns"><button class="btn" data-act="inf-cerrar">' + ico('x') + 'Cerrar</button><button class="btn pri" data-act="inf-imprimir">' + ico('descargar') + 'Imprimir o guardar PDF</button></div>' +
     '<iframe id="inf-marco" title="Informe" srcdoc="' + esc(ui.vistaInf.html) + '"></iframe></div>';
+  if (ui.infListo && D.Informes.get(ui.infListo)) {
+    const x = D.Informes.get(ui.infListo), d = detalleInf(x);
+    h += '<div class="velo"><div class="dialogo" role="dialog" aria-label="Informe listo"><h2>' + esc(x.correlativo) + ' listo</h2>' +
+      '<p class="muted">' + esc(tituloCortoInforme(d.titulo || '')) + '. Quedó en Drive › Informes en PDF (con fotos) y en Excel (sin fotos, para que la constructora filtre, asigne y reparta). También se descargan después desde la lista.</p>' +
+      '<div class="btns"><button class="btn pri" data-act="inf-listo-pdf">' + (ui.bajando === x.id + ':pdf' ? 'Bajando…' : ico('doc') + 'Descargar PDF') + '</button><button class="btn" data-act="inf-listo-xlsx">' + (ui.bajando === x.id + ':xlsx' ? 'Bajando…' : ico('planilla') + 'Descargar Excel') + '</button></div>' +
+      '<button class="btn block" style="margin-top:10px" data-act="inf-listo-cerrar">Cerrar</button></div></div>';
+  }
   if (ui.borrandoVis) h += '<div class="velo"><div class="dialogo" role="alertdialog" aria-live="polite"><h2>Borrando visitas</h2><div class="girando"></div><p class="muted">' +
     ui.borrandoVis.i + ' de ' + ui.borrandoVis.n + ': ' + esc(ui.borrandoVis.titulo) + '. Se necesita señal; no cierre la app.</p></div></div>';
   if (ui.toast) h += '<div class="toast' + (ui.toast.err ? ' err' : '') + '" role="status">' + esc(ui.toast.msg) + '</div>';
@@ -1724,17 +1742,21 @@ VISTAS.proyecto = function (r) {
   const parts = catalogo(o.id, 'partida').length;
   let h = '<div class="kpis"><div class="kpi"><b>' + c.abiertas + '</b><span>Abiertas</span></div><div class="kpi"><b>' + c.verificar + '</b><span>Por verificar</span></div>' +
     '<div class="kpi crit"><b>' + c.criticas + '</b><span>Críticas</span></div><div class="kpi"><b>' + c.visitas + '</b><span>Visitas</span></div></div>';
-  const vs = visitasDe(o.id), nVer = ui.verVisitas ? vs.length : 6, borrables = vs.filter(puedeBorrarVisita);
-  if (ui.selVis && ui.selVis.pid === o.id) return vSelVisitas(o, vs, borrables);
+  /* Con muchas visitas (100 o más) el inicio no las lista todas: las abiertas, las 5 últimas y el acceso a «Todas las visitas». */
+  const vs = visitasDe(o.id), borrables = vs.filter(puedeBorrarVisita);
+  const abiertas = vs.filter(function (v) { return v.estado === 'abierta'; }), recientes = vs.filter(function (v) { return v.estado !== 'abierta'; }).slice(0, 5);
   h += '<div class="sec-fila"><h2 class="sec">Visitas</h2>' + (borrables.length ? '<button class="btn chico" data-act="vis-sel" data-v="' + esc(o.id) + '">' + ico('check') + 'Seleccionar</button>' : '') + '</div>';
   if (puedeCapturar(o.id)) h += '<button class="btn pri block grande" data-act="ir" data-p="visita-nueva" data-id="' + esc(o.id) + '">' + ico('camara') + 'Nueva visita</button>';
   if (!vs.length) h += '<div style="margin-top:10px">' + vacio(puedeCapturar(o.id) ? 'Aún no hay visitas. Cree la primera con «Nueva visita».' : 'Aún no hay visitas en este proyecto.') + '</div>';
-  else h += '<div class="card" style="margin-top:10px"><ul class="lista">' + vs.slice(0, nVer).map(filaVisita).join('') + '</ul></div>' +
-    (vs.length > 6 ? '<button class="btn block" style="margin-top:8px" data-act="ver-visitas">' + (ui.verVisitas ? 'Ver menos' : 'Ver las ' + vs.length + ' visitas') + '</button>' : '');
+  else {
+    if (abiertas.length) h += '<h3 class="sub-vis">Abiertas (' + abiertas.length + ')</h3><div class="card"><ul class="lista">' + abiertas.slice(0, 10).map(filaVisita).join('') + '</ul></div>';
+    if (recientes.length) h += '<h3 class="sub-vis">' + (abiertas.length ? 'Recientes' : 'Últimas visitas') + '</h3><div class="card"><ul class="lista">' + recientes.map(filaVisita).join('') + '</ul></div>';
+  }
   const nInf = filas('Informes').filter(function (x) { return x.proyecto === o.id; }).length;
   h += '<div class="card" style="margin-top:10px"><ul class="lista">' +
-    fila('ir', 'data-p="reportes" data-id="' + esc(o.id) + '"', 'grafico', 'Reportes e informes PDF', 'Dashboard del proyecto' + (nInf ? ' · ' + plural(nInf, 'informe', 'informes') : ' · generar y descargar informes')) +
-    (ubs.length ? fila('ir', 'data-p="control" data-id="' + esc(o.id) + '"', 'planilla', 'Control de unidades', 'Unidades revisadas por tipo de visita (R0, R1, R2, RF…), por piso') : '') + '</ul></div>';
+    (vs.length ? fila('ir', 'data-p="visitas" data-id="' + esc(o.id) + '"', 'catalogo', 'Todas las visitas (' + vs.length + ')', 'Por revisión (R0, R1, R2, RF…), con buscador y filtros') : '') +
+    (ubs.length ? fila('ir', 'data-p="control" data-id="' + esc(o.id) + '"', 'planilla', 'Control de unidades', 'Por piso y revisión · toque una unidad para ver su historia') : '') +
+    fila('ir', 'data-p="reportes" data-id="' + esc(o.id) + '"', 'grafico', 'Reportes e informes', 'Dashboard del proyecto' + (nInf ? ' · ' + plural(nInf, 'informe', 'informes') : ' · informes en PDF y Excel')) + '</ul></div>';
   h += '<h2 class="sec">Datos del proyecto</h2><div class="card pad"><dl class="datos">' +
     '<dt>Tipo</dt><dd>' + esc(o.tipo) + '</dd><dt>Mandante</dt><dd>' + esc(o.mandante || '—') + '</dd><dt>Contratista</dt><dd>' + esc(o.contratista || '—') + '</dd>' +
     '<dt>Dirección</dt><dd>' + esc([o.direccion, o.comuna].filter(Boolean).join(', ') || '—') + '</dd>' +
@@ -1751,22 +1773,113 @@ VISTAS.proyecto = function (r) {
   return barra(o.codigo, o.nombre) + '<main class="wrap">' + h + '</main>' + nav('proyectos');
 };
 
-/** Modo «Seleccionar» de la lista de visitas: se marcan con un ticket y se borran todas de una vez. */
-function vSelVisitas(o, vs, borrables) {
-  const ids = ui.selVis.ids.filter(function (id) { return borrables.some(function (v) { return v.id === id; }); });
-  ui.selVis.ids = ids;
-  const n = ids.length, todas = n > 0 && n === borrables.length;
-  let h = '<div class="sec-fila"><h2 class="sec">Visitas</h2>' + (borrables.length > 1 ? '<button class="btn chico" data-act="vis-sel-todas">' + (todas ? 'Quitar todas' : ico('check') + 'Todas') + '</button>' : '') + '</div>';
-  if (borrables.length < vs.length) {
-    h += '<p class="muted small" style="margin:0 0 10px">' + (rolEn(o.id) === 'admin'
+/* ---------- todas las visitas: por revisión, con buscador, filtros y el modo «Seleccionar» ---------- */
+
+/** Texto en que se busca una visita: n.º, título, tipo, fecha, ITO y todas sus unidades. */
+function textoBuscaVisita(v, obs, revs) {
+  const us = ubicacionesDeVisita(v.id, obs, revs).filter(function (id, i, a) { return a.indexOf(id) === i; }).map(function (id) { return textoUbic(D.Ubicaciones.get(id), ''); });
+  return norm(['visita ' + (v.n_visita || ''), tituloVisita(v), v.tipo, fechaDia(v.fecha), nombreDe(v.ito), v.ito].concat(us).join(' '));
+}
+const VIS_PAGINA = 30;
+VISTAS.visitas = function (r) {
+  const o = proyecto(r.id);
+  if (!o || !rolEn(o.id)) return barra('Visitas') + '<main class="wrap">' + vacio('No disponible.') + '</main>';
+  const todas = visitasDe(o.id), borrables = todas.filter(puedeBorrarVisita), yoC = yo().correo;
+  const sel = ui.selVis && ui.selVis.pid === o.id ? ui.selVis : null;
+  if (!ui.visF || ui.visF.pid !== o.id) ui.visF = { pid: o.id, q: '', abiertas: false, mias: false, abiertos: null, ver: {} };
+  const F = ui.visF;
+  const obsP = filas('Observaciones').filter(function (x) { return x.proyecto === o.id; }), revP = filas('Revisiones').filter(function (x) { return x.proyecto === o.id; });
+  const palabras = norm(F.q).split(/\s+/).filter(Boolean), filtrando = palabras.length || F.abiertas || F.mias;
+  const base = sel ? borrables : todas;
+  const vs = base.filter(function (v) {
+    if (F.abiertas && v.estado !== 'abierta') return false;
+    if (F.mias && v.ito !== yoC && v.creado_por !== yoC) return false;
+    if (!palabras.length) return true;
+    const t = textoBuscaVisita(v, obsP, revP);
+    return palabras.every(function (w) { return t.indexOf(w) >= 0; });
+  });
+  /* Grupos por revisión (R0, R1, R2… RF, Recepción Provisoria), cada uno de la más nueva a la más antigua. */
+  const grupos = {}, lista = [];
+  vs.forEach(function (v) {
+    const corto = tipoCorto(v.tipo), k = norm(corto);
+    if (!grupos[k]) {
+      const oficial = TIPOS_VISITA.filter(function (x) { return norm(tipoCorto(x)) === k; })[0];
+      grupos[k] = { k: k, nombre: oficial || v.tipo, rango: rangoRevision(corto), vs: [] };
+      lista.push(grupos[k]);
+    }
+    grupos[k].vs.push(v);
+  });
+  lista.sort(function (a, b) { return (a.rango - b.rango) || a.nombre.localeCompare(b.nombre, 'es'); });
+  lista.forEach(function (g) { g.vs.sort(function (a, b) { return (Number(b.n_visita) || 1e9) - (Number(a.n_visita) || 1e9); }); });
+  /* Abierto de entrada: el grupo de la visita más reciente; al buscar o filtrar, todos. */
+  if (!F.abiertos) { F.abiertos = {}; if (todas[0]) F.abiertos[norm(tipoCorto(todas[0].tipo))] = true; }
+  const abierto = function (g) { return filtrando || sel ? true : !!F.abiertos[g.k]; };
+
+  let h = '<div class="busca">' + ico('buscar') + '<input class="inp" type="search" inputmode="search" data-f="!visQ" value="' + esc(F.q) + '" placeholder="Buscar n.º, piso, unidad o ITO (ej.: 422)" aria-label="Buscar visita"></div>';
+  const nAb = base.filter(function (v) { return v.estado === 'abierta'; }).length, nMias = base.filter(function (v) { return v.ito === yoC || v.creado_por === yoC; }).length;
+  h += '<div class="chips" style="margin:10px 0 4px"><button class="chip chico' + (F.abiertas ? ' on' : '') + '" data-act="vis-f" data-v="abiertas" aria-pressed="' + F.abiertas + '">Abiertas (' + nAb + ')</button>' +
+    '<button class="chip chico' + (F.mias ? ' on' : '') + '" data-act="vis-f" data-v="mias" aria-pressed="' + F.mias + '">Mías (' + nMias + ')</button></div>';
+  if (sel) {
+    const visibles = vs.map(function (v) { return v.id; });
+    sel.ids = sel.ids.filter(function (id) { return borrables.some(function (v) { return v.id === id; }); });
+    sel.visibles = visibles;
+    const todasMarcadas = visibles.length > 0 && visibles.every(function (id) { return sel.ids.indexOf(id) >= 0; });
+    h += '<div class="sec-fila"><h2 class="sec">Seleccionar para borrar</h2>' + (visibles.length > 1 ? '<button class="btn chico" data-act="vis-sel-todas">' + (todasMarcadas ? 'Quitar todas' : ico('check') + 'Todas') + '</button>' : '') + '</div>';
+    if (borrables.length < todas.length) h += '<p class="muted small" style="margin:0 0 10px">' + (rolEn(o.id) === 'admin'
       ? 'No aparecen las visitas que aún no llegan al servidor.'
       : 'Aparecen solo las que usted puede borrar: las suyas que siguen abiertas y donde todo lo registrado es suyo.') + '</p>';
+  } else {
+    h += '<div class="sec-fila"><h2 class="sec">' + (filtrando ? plural(vs.length, 'visita encontrada', 'visitas encontradas') : plural(todas.length, 'visita', 'visitas')) + '</h2>' +
+      (borrables.length ? '<button class="btn chico" data-act="vis-sel" data-v="' + esc(o.id) + '">' + ico('check') + 'Seleccionar</button>' : '') + '</div>';
   }
-  h += '<div class="card"><ul class="lista">' + borrables.map(function (v) { return filaVisitaSel(v, ids.indexOf(v.id) >= 0); }).join('') + '</ul></div>';
-  h += '<div class="pie"><div class="btns"><button class="btn" data-act="vis-sel-no">Cancelar</button>' +
-    '<button class="btn peligro" data-act="vis-sel-borrar"' + (n ? '' : ' disabled') + '>' + (n ? 'Borrar ' + plural(n, 'visita', 'visitas') : 'Borrar') + '</button></div></div>';
-  return barra(o.codigo, n ? plural(n, 'visita seleccionada', 'visitas seleccionadas') : 'Toque las visitas que quiere borrar') + '<main class="wrap sin-nav">' + h + '</main>';
-}
+  if (!vs.length) h += vacio(filtrando ? 'No hay visitas que coincidan.' : 'Aún no hay visitas en este proyecto.');
+  lista.forEach(function (g) {
+    const ab = abierto(g), nA = g.vs.filter(function (v) { return v.estado === 'abierta'; }).length;
+    h += '<button class="grupo-vis" data-act="vis-grupo" data-v="' + esc(g.k) + '" aria-expanded="' + ab + '">' + ico('sig') + '<b>' + esc(g.nombre) + '</b><span class="muted">' +
+      plural(g.vs.length, 'visita', 'visitas') + (nA ? ' · ' + plural(nA, 'abierta', 'abiertas') : '') + '</span></button>';
+    if (!ab) return;
+    const n = sel || filtrando ? g.vs.length : (F.ver[g.k] || VIS_PAGINA);
+    h += '<div class="card"><ul class="lista">' + g.vs.slice(0, n).map(function (v) { return sel ? filaVisitaSel(v, sel.ids.indexOf(v.id) >= 0) : filaVisita(v); }).join('') + '</ul></div>';
+    if (g.vs.length > n) h += '<button class="btn block" style="margin-top:8px" data-act="vis-mas" data-v="' + esc(g.k) + '">Ver ' + Math.min(VIS_PAGINA, g.vs.length - n) + ' más (quedan ' + (g.vs.length - n) + ')</button>';
+  });
+  if (sel) {
+    const n = sel.ids.length;
+    h += '<div class="pie"><div class="btns"><button class="btn" data-act="vis-sel-no">Cancelar</button>' +
+      '<button class="btn peligro" data-act="vis-sel-borrar"' + (n ? '' : ' disabled') + '>' + (n ? 'Borrar ' + plural(n, 'visita', 'visitas') : 'Borrar') + '</button></div></div>';
+    return barra(o.codigo, n ? plural(n, 'visita seleccionada', 'visitas seleccionadas') : 'Toque las visitas que quiere borrar') + '<main class="wrap sin-nav">' + h + '</main>';
+  }
+  return barra('Visitas', o.codigo + ' · ' + o.nombre) + '<main class="wrap sin-nav">' + h + '</main>';
+};
+
+/* ---------- historia de una unidad: pendientes, levantadas y visitas ---------- */
+
+VISTAS.unidad = function (r) {
+  const u = D.Ubicaciones.get(r.id), o = u ? proyecto(u.proyecto) : null;
+  if (!u || !o || !rolEn(o.id)) return barra('Unidad') + '<main class="wrap">' + vacio('Esta unidad ya no está disponible.') + '</main>';
+  const obsP = filas('Observaciones').filter(function (x) { return x.proyecto === o.id; }), revP = filas('Revisiones').filter(function (x) { return x.proyecto === o.id; });
+  const obs = obsP.filter(function (x) { return x.ubicacion === u.id && x.estado !== 'Anulada'; });
+  const orden = function (a, b) { return String(a.correlativo || '~').localeCompare(String(b.correlativo || '~')); };
+  const pend = obs.filter(esVigente).sort(orden), lev = obs.filter(function (x) { return x.estado === 'Cerrada'; }).sort(orden);
+  const vis = visitasDe(o.id).filter(function (v) { return ubicacionesDeVisita(v.id, obsP, revP).indexOf(u.id) >= 0; });
+  const crit = pend.filter(function (x) { return x.severidad === 'Crítica'; }).length;
+  let h = '<div class="kpis"><div class="kpi"><b>' + pend.length + '</b><span>Pendientes</span></div><div class="kpi crit"><b>' + crit + '</b><span>Críticas</span></div>' +
+    '<div class="kpi"><b>' + lev.length + '</b><span>Levantadas</span></div><div class="kpi"><b>' + vis.length + '</b><span>Visitas</span></div></div>';
+  if (puedeGenerar(o.id) && (pend.length || lev.length || vis.length)) {
+    h += '<button class="btn pri block grande" style="margin-top:14px" data-act="ir" data-p="informe-nuevo" data-id="' + esc(o.id) + '" data-ref="' + esc(u.id) + '">' + ico('doc') + 'Informe del recinto</button>';
+  }
+  const tip = u.tipologia && D.Catalogos.get(u.tipologia);
+  h += '<p class="muted small">' + esc(textoUbic(u, '')) + (tip ? ' · ' + esc(tip.nombre) : '') + '</p>';
+  filaObs.recorrido = true;   // en qué revisión se emitió cada una y, si se levantó, en cuál
+  h += '<h3 class="sub-vis">Pendientes (' + pend.length + ')</h3>' + (pend.length ? '<div class="card"><ul class="lista">' + pend.map(filaObs).join('') + '</ul></div>' : vacio('No tiene observaciones pendientes.'));
+  if (lev.length) {
+    const nLev = ui.unidadLev === u.id ? lev.length : Math.min(5, lev.length);
+    h += '<h3 class="sub-vis">Levantadas (' + lev.length + ')</h3><div class="card"><ul class="lista">' + lev.slice(0, nLev).map(filaObs).join('') + '</ul></div>' +
+      (lev.length > nLev ? '<button class="btn block" style="margin-top:8px" data-act="unidad-lev" data-v="' + esc(u.id) + '">Ver las ' + lev.length + ' levantadas</button>' : '');
+  }
+  filaObs.recorrido = false;
+  h += '<h3 class="sub-vis">Visitas donde se trabajó (' + vis.length + ')</h3>' + (vis.length ? '<div class="card"><ul class="lista">' + vis.map(filaVisita).join('') + '</ul></div>' : vacio('Aún no se revisa en ninguna visita.'));
+  return barra(etiquetaNodo(u), o.codigo + ' · ' + textoUbic(D.Ubicaciones.get(u.padre), '')) + '<main class="wrap sin-nav">' + h + '</main>';
+};
 
 /* ---------- nuevo proyecto (asistente de 3 pasos, solo administrador general) ---------- */
 
@@ -2235,7 +2348,8 @@ function filaObs(x) {
   const f = fotosDe(x.id)[0], u = f ? urlFoto(f.id, 'm') : '';
   return '<li><button class="fila obs' + (x.estado === 'Anulada' ? ' apagada' : '') + '" data-act="ir" data-p="obs" data-id="' + esc(x.id) + '">' +
     (u ? '<img class="mini" src="' + esc(u) + '" alt="">' : '<span class="mini vacia">' + (f ? '' : ico('camara')) + '</span>') +
-    '<span class="tx"><b>' + esc(x.correlativo || 'Por numerar') + ' · ' + esc(x.partida) + '</b><span>' + esc([x.recinto, x.descripcion].filter(Boolean).join(' · ')) + '</span>' + (filaObs.desde && x.recepcion !== filaObs.desde ? '<span class="origen">' + esc(origenObs(x, visitasDe(x.proyecto))) + '</span>' : '') + '</span>' +
+    '<span class="tx"><b>' + esc(x.correlativo || 'Por numerar') + ' · ' + esc(x.partida) + '</b><span>' + esc([x.recinto, x.descripcion].filter(Boolean).join(' · ')) + '</span>' +
+    (filaObs.recorrido ? '<span class="origen">' + esc(recorridoObs(x, visitasDe(x.proyecto), true)) + '</span>' : filaObs.desde && x.recepcion !== filaObs.desde ? '<span class="origen">' + esc(origenObs(x, visitasDe(x.proyecto))) + '</span>' : '') + '</span>' +
     '<span class="der">' + (x._pend ? '<span class="pill warn">Por enviar</span>' : '') + pillEstadoObs(x) + (x.estado !== 'Anulada' ? pillSev(x.severidad) : '') + '</span></button></li>';
 }
 
@@ -2539,9 +2653,12 @@ VISTAS.control = function (r) {
   h += '<h2 class="sec">' + esc(nombreG(g)) + '</h2><div class="chips scroll" style="margin-bottom:10px">' + grupos.map(function (x) {
     return '<button class="chip chico' + (x.id === g.id ? ' on' : '') + '" data-act="ctl-grupo" data-v="' + esc(x.id) + '">' + esc(corto(x)) + '</button>';
   }).join('') + '</div>';
-  h += '<div class="card tabla-c"><table class="tabla det"><thead><tr><th>Unidad</th>' + tipos.map(function (t) { return '<th>' + esc(tipoCorto(t)) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+  const pendDe = {};
+  filas('Observaciones').forEach(function (x) { if (x.proyecto === o.id && esVigente(x)) pendDe[x.ubicacion] = (pendDe[x.ubicacion] || 0) + 1; });
+  h += '<p class="muted small" style="margin:0 0 8px">Toque una unidad para ver su historia: pendientes, levantadas y visitas.</p>';
+  h += '<div class="card tabla-c"><table class="tabla det"><thead><tr><th>Unidad</th><th>Pend.</th>' + tipos.map(function (t) { return '<th>' + esc(tipoCorto(t)) + '</th>'; }).join('') + '</tr></thead><tbody>' +
     g.unidades.map(function (u) {
-      return '<tr><td><b>' + esc(etiquetaNodo(u)) + '</b></td>' + tipos.map(function (t) {
+      return '<tr data-act="ir" data-p="unidad" data-id="' + esc(u.id) + '"><td><b>' + esc(etiquetaNodo(u)) + '</b></td><td class="pend">' + (pendDe[u.id] ? '<b>' + pendDe[u.id] + '</b>' : '<span class="muted">0</span>') + '</td>' + tipos.map(function (t) {
         const x = est[u.id] && est[u.id][t];
         return x ? '<td class="hecha">' + ico('check') + '<small>' + fechaDia(x.fecha).slice(0, 5) + ' · ' + x.n + ' obs.</small></td>' : '<td class="muted">—</td>';
       }).join('') + '</tr>';
@@ -2622,23 +2739,24 @@ VISTAS.reportes = function (r) {
   }
   /* Informes PDF */
   const infs = filas('Informes').filter(function (x) { return x.proyecto === o.id; }).sort(function (a, b) { return String(b.correlativo).localeCompare(String(a.correlativo)); });
-  h += '<h2 class="sec">Informes PDF</h2>';
+  h += '<h2 class="sec">Informes PDF y Excel</h2>';
   if (puedeGenerar(o.id)) h += '<button class="btn pri block grande" data-act="ir" data-p="informe-nuevo" data-id="' + esc(o.id) + '">' + ico('doc') + 'Generar informe PDF</button>';
   if (!infs.length) h += '<div style="margin-top:10px">' + vacio('Aún no hay informes. Cada informe queda guardado en Drive › Informes › ' + esc(o.codigo) + ' y se puede volver a descargar aquí.') + '</div>';
   else h += '<div class="card" style="margin-top:10px"><ul class="lista">' + infs.map(function (x) {
     const d = detalleInf(x), lista = x.estado === 'lista';
-    const sub = [fechaHora(x.creado_en), d.obs != null && x.alcance !== 'resumen' ? plural(d.obs, 'observación', 'observaciones') : '', d.bytes ? Math.max(1, Math.round(d.bytes / 1024)) + ' KB' : '', nombreDe(x.creado_por)].filter(Boolean).join(' · ');
+    const sub = [fechaHora(x.creado_en), d.obs != null && x.alcance !== 'resumen' ? plural(d.obs, 'observación', 'observaciones') : '', d.bytes ? 'PDF ' + Math.max(1, Math.round(d.bytes / 1024)) + ' KB' : '', nombreDe(x.creado_por)].filter(Boolean).join(' · ');
     return '<li class="inf"><button class="fila" data-act="inf-descargar" data-v="' + esc(x.id) + '"' + (lista ? '' : ' disabled') + '>' + ico('doc') +
       '<span class="tx"><b>' + esc(x.correlativo + ' · ' + tituloCortoInforme(d.titulo || TIPOS_INFORME[x.alcance] || 'Informe')) + '</b><span>' + esc(sub) + '</span></span>' +
-      '<span class="der">' + (lista ? (ui.bajando === x.id ? 'Bajando…' : ico('descargar')) : '<span class="pill warn">Generando</span>') + '</span></button>' +
+      '<span class="der">' + (lista ? (ui.bajando === x.id + ':pdf' ? 'Bajando…' : ico('descargar')) : '<span class="pill warn">Generando</span>') + '</span></button>' +
+      (lista && x.xlsx ? '<div class="inf-acc"><button class="btn chico xls" data-act="inf-excel" data-v="' + esc(x.id) + '" aria-label="Descargar el Excel de ' + esc(x.correlativo) + '">' + (ui.bajando === x.id + ':xlsx' ? 'Bajando…' : ico('planilla') + 'Excel') + '</button><span class="muted small">Sin fotos, para la constructora</span></div>' : '') +
       (administra(o.id) ? '<button class="iconbtn" data-act="inf-borrar" data-v="' + esc(x.id) + '" aria-label="Borrar ' + esc(x.correlativo) + '">' + ico('x') + '</button>' : '') + '</li>';
   }).join('') + '</ul></div>';
   return barra('Reportes', o.codigo + ' · ' + o.nombre) + '<main class="wrap sin-nav tablero">' + h + '</main>';
 };
 
 const DESC_INFORME = {
-  recinto: 'Las observaciones de una unidad (por ejemplo, Piso 4 · Depto 423), numeradas y con sus fotos, varias por hoja. De una visita o de todas.',
-  consolidado: 'Dashboard y lista de todas las observaciones emitidas a la fecha, con o sin fotos.',
+  recinto: 'Las observaciones de una unidad (por ejemplo, Piso 4 · Depto 423), numeradas y con sus fotos, varias por hoja. De una visita o de todas. Incluye Excel para la constructora.',
+  consolidado: 'Dashboard y lista de todas las observaciones emitidas a la fecha, con o sin fotos. Incluye Excel para la constructora.',
   resumen: 'Solo el dashboard: cifras y gráficos en una o dos páginas.'
 };
 function gruposDe(pid) {
@@ -2652,7 +2770,14 @@ VISTAS['informe-nuevo'] = function (r) {
   const vis = visitasDe(o.id).filter(function (v) { return v.n_visita; }).sort(function (a, b) { return b.n_visita - a.n_visita; });
   const grupos = gruposDe(o.id), t = tablasDe(o.id);
   const hayRecintos = recintosInforme(t, '').length > 0;
-  if (!ui.form) ui.form = { id: uuid(), tipo: hayRecintos ? 'recinto' : 'consolidado', recepcion: vis[0] ? vis[0].id : '', ubicacion: '', fotos: 'no', grupo: '' };
+  if (!ui.form) {
+    ui.form = { id: uuid(), tipo: hayRecintos ? 'recinto' : 'consolidado', recepcion: vis[0] ? vis[0].id : '', ubicacion: '', fotos: 'no', grupo: '' };
+    /* Desde la historia de una unidad: esa unidad, en su visita más reciente (o en todas si no aparece en ninguna). */
+    if (r.ref && D.Ubicaciones.get(r.ref)) {
+      const vU = vis.filter(function (v) { return recintosInforme(t, v.id).some(function (x) { return x.id === r.ref; }); })[0];
+      ui.form.tipo = 'recinto'; ui.form.recepcion = vU ? vU.id : ''; ui.form.ubicacion = r.ref;
+    }
+  }
   const f = ui.form;
   let h = '<div class="campo"><span>Tipo de informe</span>' + Object.keys(TIPOS_INFORME).map(function (k) {
     return opcion(f.tipo === k, 'f-set', 'tipo', k, TIPOS_INFORME[k], esc(DESC_INFORME[k]), false, k === 'recinto' && !hayRecintos);
@@ -2676,7 +2801,7 @@ VISTAS['informe-nuevo'] = function (r) {
   else h += '<div class="aviso info" style="margin:6px 0 12px"><div>' + (f.tipo === 'resumen' ? 'Incluye las cifras de ' + plural(prev.tablero.n.vigentes, 'observación vigente', 'observaciones vigentes') + '.' :
     'Incluye ' + plural(prev.resumen.obs, 'observación', 'observaciones') + (f.tipo === 'recinto' ? '' : ' de ' + plural(prev.resumen.unidades, 'unidad', 'unidades')) + (prev.resumen.fotos ? ', con ' + plural(prev.resumen.fotos, 'foto', 'fotos') : '') + '.') + '</div></div>';
   if (enCola()) h += '<div class="aviso" style="margin-bottom:12px">Este teléfono tiene ' + plural(enCola(), 'registro', 'registros') + ' por enviar: el informe solo incluye lo que ya llegó al servidor.</div>';
-  h += '<p class="muted small">Se arma en el servidor con su número (INF-' + esc(o.codigo) + '-…) y queda guardado en Drive › Informes › ' + esc(o.codigo) + '. Puede tardar hasta 2 minutos. Necesita señal.</p>';
+  h += '<p class="muted small">Se arma en el servidor con su número (INF-' + esc(o.codigo) + '-…) y queda guardado en Drive › Informes › ' + esc(o.codigo) + (llevaExcel(f.tipo) ? ', en PDF y en Excel (sin fotos, con columnas para que la constructora asigne y haga seguimiento)' : '') + '. Puede tardar hasta 2 minutos. Necesita señal.</p>';
   h += '<div class="pie"><button class="btn pri block" data-act="inf-generar"' + (prev.error ? ' disabled' : '') + '>' + ico('doc') + 'Generar informe</button></div>';
   return barra('Generar informe', o.codigo + ' · ' + o.nombre) + '<main class="wrap sin-nav">' + h + '</main>';
 };
@@ -2702,25 +2827,28 @@ async function generarInforme() {
   const inf = (r.filas && r.filas.Informes || [])[0];
   ui.form = null;
   if (ruta().p === 'informe-nuevo') volver();
+  /* Con Excel (recinto y consolidado): aviso con las dos descargas. Sin Excel (resumen): se descarga el PDF. */
+  if (inf && inf.xlsx) { ui.infListo = inf.id; render(); return; }
   render();
   if (inf) descargarInforme(inf.id);
 }
 function blobDe(b64, tipo) { const b = atob(b64), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Blob([u], { type: tipo }); }
-async function descargarInforme(id) {
-  const x = D.Informes.get(id);
+/** Descarga el PDF (formato 'pdf') o el Excel ('xlsx') de un informe. */
+async function descargarInforme(id, formato) {
+  const x = D.Informes.get(id), xlsx = formato === 'xlsx';
   if (!x || ui.bajando) return;
-  ui.bajando = id; toast('Descargando ' + x.correlativo + '…');
+  ui.bajando = id + (xlsx ? ':xlsx' : ':pdf'); toast('Descargando ' + (xlsx ? 'el Excel de ' : '') + x.correlativo + '…');
   let r;
-  try { r = await api('informe_descargar', { id: id }, 180000); }
-  catch (e) { r = { ok: false, msg: 'Sin señal: el PDF se descarga con conexión.' }; }
+  try { r = await api('informe_descargar', { id: id, formato: xlsx ? 'xlsx' : 'pdf' }, 180000); }
+  catch (e) { r = { ok: false, msg: 'Sin señal: el informe se descarga con conexión.' }; }
   ui.bajando = null;
   if (!r.ok) { toast(r.msg || 'No se pudo descargar el informe.', true); return; }
   if (r.html) { ui.toast = null; ui.vistaInf = { html: r.html, nombre: r.nombre }; render(); return; }       // demostración: se muestra para imprimir
-  const url = URL.createObjectURL(blobDe(r.datos, 'application/pdf')), a = document.createElement('a');
-  a.href = url; a.download = r.nombre || x.correlativo + '.pdf';
+  const url = URL.createObjectURL(blobDe(r.datos, r.tipo || (xlsx ? XLSX_MIME : 'application/pdf'))), a = document.createElement('a');
+  a.href = url; a.download = r.nombre || x.correlativo + (xlsx ? '.xlsx' : '.pdf');
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(function () { URL.revokeObjectURL(url); }, 120000);
-  toast(x.correlativo + ' descargado.');
+  toast((xlsx ? 'Excel de ' : '') + x.correlativo + ' descargado.');
 }
 function borrarInforme(id) {
   const x = D.Informes.get(id);
@@ -2912,6 +3040,7 @@ function onCampo(el) {
   if (k === '!capRef') { if (ui.cap) ui.cap.referencia = el.value; return; }
   if (k === '!levCom') { if (ui.lev) ui.lev.comentario = el.value; return; }
   if (k === '!selQ') { if (ui.sel) { ui.sel.q = el.value; render(); } return; }
+  if (k === '!visQ') { if (ui.visF) { ui.visF.q = el.value; render(); } return; }
   if (k === '!confirmCampo') { if (ui.confirm && ui.confirm.campo) ui.confirm.campo.valor = el.value; return; }
   if (ui.form) ui.form[k] = el.value;
   if (k === 'correo' && (ruta().p === 'participante' || ruta().p === 'persona')) render();
@@ -2998,7 +3127,6 @@ function act(a, el) {
     case 'tip-guardar': guardarTipologia(); return;
     case 'tip-quitar': catCambiar(ruta().id, { activo: 'no' }, 'Tipología quitada.', volver); return;
     /* visitas y captura */
-    case 'ver-visitas': ui.verVisitas = !ui.verVisitas; break;
     case 'visita-crear': crearVisita(); return;
     case 'visita-cerrar': {
       const vv = D.Recepciones.get(v);
@@ -3053,6 +3181,10 @@ function act(a, el) {
     case 'rep-tipo': ui.repTipo = v || ''; break;
     case 'inf-generar': generarInforme(); return;
     case 'inf-descargar': descargarInforme(v); return;
+    case 'inf-excel': descargarInforme(v, 'xlsx'); return;
+    case 'inf-listo-pdf': descargarInforme(ui.infListo); return;           // el aviso sigue abierto para bajar también el otro
+    case 'inf-listo-xlsx': descargarInforme(ui.infListo, 'xlsx'); return;
+    case 'inf-listo-cerrar': ui.infListo = null; break;
     case 'inf-borrar': borrarInforme(v); return;
     case 'inf-cerrar': ui.vistaInf = null; break;
     case 'inf-imprimir': { const fr = document.getElementById('inf-marco'); try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { toast('Use el menú del navegador para imprimir.', true); } return; }
@@ -3061,10 +3193,20 @@ function act(a, el) {
       if (seguroRecargar()) location.reload();
       else confirmar('¿Actualizar la app ahora?', 'Se pierde lo que está escribiendo y aún no guarda. Lo ya guardado y lo que está por enviar no se pierde.', 'Actualizar', function () { location.reload(); });
       return;
-    case 'vis-sel': ui.selVis = { pid: v, ids: [] }; window.scrollTo(0, 0); break;
+    case 'vis-sel':
+      if (ruta().p !== 'visitas') ir({ p: 'visitas', id: v, ref: null });
+      ui.selVis = { pid: v, ids: [] }; window.scrollTo(0, 0); break;
+    case 'vis-f': if (ui.visF) ui.visF[v] = !ui.visF[v]; break;
+    case 'vis-grupo': if (ui.visF && ui.visF.abiertos) ui.visF.abiertos[v] = !ui.visF.abiertos[v]; break;
+    case 'vis-mas': if (ui.visF) ui.visF.ver[v] = (ui.visF.ver[v] || VIS_PAGINA) + VIS_PAGINA; break;
+    case 'unidad-lev': ui.unidadLev = v; break;
     case 'vis-sel-no': ui.selVis = null; break;
     case 'vis-marcar': if (ui.selVis) { const i = ui.selVis.ids.indexOf(v); if (i >= 0) ui.selVis.ids.splice(i, 1); else ui.selVis.ids.push(v); } break;
-    case 'vis-sel-todas': if (ui.selVis) { const b = visitasDe(ui.selVis.pid).filter(puedeBorrarVisita).map(function (x) { return x.id; }); ui.selVis.ids = ui.selVis.ids.length === b.length ? [] : b; } break;
+    case 'vis-sel-todas': if (ui.selVis) {
+      const b = ui.selVis.visibles || visitasDe(ui.selVis.pid).filter(puedeBorrarVisita).map(function (x) { return x.id; });
+      const todas = b.every(function (id) { return ui.selVis.ids.indexOf(id) >= 0; });
+      ui.selVis.ids = todas ? ui.selVis.ids.filter(function (id) { return b.indexOf(id) < 0; }) : ui.selVis.ids.concat(b.filter(function (id) { return ui.selVis.ids.indexOf(id) < 0; }));
+    } break;
     case 'vis-sel-borrar': borrarVisitasSel(); return;
     case 'ctl-grupo': ui.ctlGrupo = v; break;
     case 'ctl-tip': ui.ctlTip = v; break;
@@ -3829,9 +3971,18 @@ const Demo = (function () {
       const fotos = {};
       for (const id of inf.fotos) { const f = buscar('Fotos', id), d = f && await idb.get('kv', 'demo-archivo:' + (f.miniatura || f.archivo_informe)); if (d) fotos[id] = d; }
       await idb.put('kv', htmlInforme(inf, fotos, new URL('logo-gip.png', location.href).href), 'demo-informe:' + x.id);
+      let conExcel = false;
+      if (llevaExcel(inf.tipo)) {
+        let logo = '';
+        try { const b = new Uint8Array(await (await fetch('logo-gip.png')).arrayBuffer()); let bin = ''; for (let i = 0; i < b.length; i++) bin += String.fromCharCode(b[i]); logo = btoa(bin); } catch (e) { /* sin logo */ }
+        const bytes = zipPartes(partesXlsx(inf, logo)); let bin = '';
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        await idb.put('kv', { nombre: nombreExcel(inf), datos: btoa(bin) }, 'demo-xlsx:' + x.id);
+        conExcel = true;
+      }
       const out = { Proyectos: put('Proyectos', [{ id: pr.id, n_inf: n }], u.correo) };
       out.Informes = put('Informes', [{ id: x.id, correlativo: inf.correlativo, proyecto: pr.id, recepcion: x.tipo === 'recinto' ? x.recepcion || '' : '', alcance: x.tipo, empresa: '',
-        estado: 'lista', progreso: 100, pdf: 'demo', xlsx: '', enviado_a: '', enviado_en: '', detalle: JSON.stringify({ titulo: inf.titulo, grupo: x.grupo || '', ubicacion: x.tipo === 'recinto' ? x.ubicacion : '', conFotos: inf.conFotos, obs: inf.resumen.obs, unidades: inf.resumen.unidades, fotos: inf.fotos.length }) }], u.correo);
+        estado: 'lista', progreso: 100, pdf: 'demo', xlsx: conExcel ? 'demo' : '', enviado_a: '', enviado_en: '', detalle: JSON.stringify({ titulo: inf.titulo, grupo: x.grupo || '', ubicacion: x.tipo === 'recinto' ? x.ubicacion : '', conFotos: inf.conFotos, obs: inf.resumen.obs, unidades: inf.resumen.unidades, fotos: inf.fotos.length }) }], u.correo);
       reg(u.correo, 'informe generado', 'Informes', x.id, inf.correlativo);
       return { ok: true, filas: out };
     } },
@@ -3839,6 +3990,11 @@ const Demo = (function () {
       const r = buscar('Informes', p.id);
       if (!r) fallar('El informe no existe.');
       exigir(u, r.proyecto, ['admin', 'ito', 'lectura']);
+      if (p.formato === 'xlsx') {
+        const xl = r.xlsx && await idb.get('kv', 'demo-xlsx:' + r.id);
+        if (!xl) fallar('Este informe no tiene Excel.');
+        return { ok: true, nombre: xl.nombre, tipo: XLSX_MIME, datos: xl.datos };
+      }
       const html = await idb.get('kv', 'demo-informe:' + r.id);
       if (!html) fallar('El informe ya no está en esta demostración.');
       return { ok: true, nombre: r.correlativo + '.pdf', html: html };
@@ -3848,7 +4004,7 @@ const Demo = (function () {
       if (!r) fallar('El informe no está en el servidor.');
       if (rol(u, r.proyecto) !== 'admin') fallar('Solo el administrador del proyecto borra informes.', { kind: 'permiso' });
       E.t.Informes = E.t.Informes.filter(function (y) { return y.id !== r.id; });
-      await idb.delMany('kv', ['demo-informe:' + r.id]);
+      await idb.delMany('kv', ['demo-informe:' + r.id, 'demo-xlsx:' + r.id]);
       cerrarBorradoD(r.proyecto, u.correo, [r.id]);
       return { ok: true };
     } },
