@@ -1412,6 +1412,10 @@ function accInformeGenerar(p, u) {
   const t = tablasProyecto(pr);
   const quien = usuario(u.correo), emitido = iso(new Date());
   const op = { tipo: String(x.tipo || ''), recepcion: String(x.recepcion || ''), ubicacion: String(x.ubicacion || ''), fotos: x.fotos === 'si' ? 'si' : 'no', grupo: String(x.grupo || ''), hoy: t.hoy, emitido: emitido, emisor: quien && quien.nombre || u.correo };
+  /* Una app abierta desde antes del 07-12-2026 todavía ofrece «Informe de visita» y «Por empresa»: se le pide actualizarse. */
+  if (!TIPOS_INFORME[op.tipo]) {
+    fallar('Su app está desactualizada: el «Informe de visita» ahora es «Informe del recinto». Cierre la app por completo y vuelva a abrirla (en el computador, recargue la página) y genere el informe de nuevo.', { kind: 'actualizar' });
+  }
   /* Primero se arma sin número: si falta algo, no se gasta un correlativo. */
   const inf = armarInforme(t, op);
   if (inf.error) fallar(inf.error);
@@ -2218,6 +2222,8 @@ function pruebas() {
     ok('Sin elegir el recinto: error, sin gastar número', !r.ok && /recinto/.test(r.msg) && !buscar('Proyectos', P1).n_inf, corto(r));
     r = llamar({ action: 'informe_generar', token: tI.token, informe: { id: I1, proyecto: P1, tipo: 'empresa', empresa: 'sin' } });
     ok('El informe por empresa ya no existe', !r.ok && !buscar('Proyectos', P1).n_inf, corto(r));
+    r = llamar({ action: 'informe_generar', token: tI.token, informe: { id: I1, proyecto: P1, tipo: 'visita', recepcion: V1 } });
+    ok('Una app antigua que pide el «Informe de visita» recibe el aviso de actualizarse, sin gastar número', !r.ok && r.kind === 'actualizar' && /desactualizada/.test(r.msg) && /Informe del recinto/.test(r.msg) && !buscar('Proyectos', P1).n_inf, corto(r));
     r = llamar({ action: 'informe_generar', token: tI.token, informe: { id: I1, proyecto: P1, tipo: 'recinto', recepcion: V1, ubicacion: urg.id } });
     const inf1 = r.ok && r.filas.Informes[0], det1 = inf1 ? JSON.parse(inf1.detalle) : {};
     ok('La ITO genera el informe del recinto: INF-ZZ-SALUD-0001, con su PDF en Drive', !!inf1 && inf1.correlativo === 'INF-ZZ-SALUD-0001' && inf1.estado === 'lista' && inf1.alcance === 'recinto' && inf1.recepcion === V1 && !!inf1.pdf && DriveApp.getFileById(inf1.pdf).getMimeType() === 'application/pdf', corto(r));

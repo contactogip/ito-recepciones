@@ -280,7 +280,13 @@ Cada informe empieza con los datos del proyecto y del alcance. Se arma en el ser
 
 **`compartido.js`.** Si cambia, cópielo completo en los dos lados: en GitHub y en el archivo `Compartido` de Apps Script, y luego publique una nueva versión del servidor.
 
-**App.** Edite los archivos en GitHub y toque **Commit changes**. La app se actualiza sola en uno o dos minutos.
+**App.** Edite los archivos en GitHub y toque **Commit changes**. GitHub Pages la publica en uno o dos minutos. En cada publicación suba el número de versión en **dos lugares, iguales**: `VERSION` en `sw.js` y `VERSION_APP` en `index.html` (por ejemplo `gip-ito-12`).
+
+**Cómo llega la versión nueva a los teléfonos.** Un teléfono puede dejar la app abierta por días (sobre todo si está instalada en la pantalla de inicio) y seguir con el código antiguo. Por eso la app busca una versión nueva cada vez que se vuelve a ella y cada 30 minutos. Cuando la encuentra:
+- si la app no está a la vista y no hay nada a medio escribir, se recarga sola;
+- si se está usando, muestra arriba el aviso **«Hay una versión nueva de la app · Actualizar»**. Si hay un formulario abierto, pide confirmar antes de recargar. Lo guardado y lo que está *Por enviar* no se pierde.
+
+La versión instalada se ve al final de **Ajustes** («versión 11»). Cada llamada al servidor la lleva. Una app de antes del 07-12-2026 (que todavía no se actualiza sola) que pida el «Informe de visita» recibe el aviso de cerrarla por completo y volver a abrirla.
 
 **Probar el servidor sin la app.** Desde una terminal:
 

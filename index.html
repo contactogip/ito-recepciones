@@ -194,6 +194,8 @@ pre.ej{margin:8px 0 0;padding:10px 12px;background:var(--surface-2);border-radiu
 .nav .badge{position:absolute;top:8px;left:calc(50% + 6px)}
 
 /* avisos flotantes y diálogos */
+.nueva-version{position:fixed;left:16px;right:16px;top:calc(10px + env(safe-area-inset-top,0px));z-index:72;max-width:520px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:10px 10px 10px 16px;border-radius:12px;background:var(--primary);color:#fff;font-weight:500;box-shadow:0 6px 22px rgba(0,0,0,.25)}
+.nueva-version span{flex:1}.nueva-version .btn{background:#fff;color:var(--primary);border-color:#fff}
 .toast{position:fixed;left:16px;right:16px;bottom:calc(var(--nav-h) + 14px + env(safe-area-inset-bottom,0px));z-index:70;max-width:520px;margin:0 auto;padding:13px 16px;border-radius:12px;background:var(--grafito);color:var(--on-grafito);font-weight:500;box-shadow:0 6px 22px rgba(0,0,0,.25)}
 .toast.err{background:var(--danger);color:#fff}
 .velo{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
@@ -358,6 +360,8 @@ select.inp{appearance:auto}
 /* ================================================================ configuración */
 
 const API = String(window.ITO_API || '').trim();
+/** Versión de la app: la misma que VERSION en sw.js (se suben juntas en cada publicación). Viaja en cada llamada al servidor. */
+const VERSION_APP = 'gip-ito-11';
 const CLIENT_ID = String(window.ITO_CLIENT_ID || '').trim();
 const DEMO = !API;
 const DOMINIO = 'gip.cl';
@@ -583,7 +587,7 @@ function nivelesBiblioteca(tipo) {
 
 /* La solicitud va como texto plano (sin Content-Type): así el navegador no hace la consulta previa de CORS, que Apps Script no responde. */
 async function api(accion, datos, ms) {
-  const p = Object.assign({ action: accion }, datos || {});
+  const p = Object.assign({ action: accion, app: VERSION_APP }, datos || {});
   if (S.sesion && !p.token) p.token = S.sesion.token;
   let r;
   if (DEMO) r = await Demo.llamar(p);
@@ -597,6 +601,19 @@ async function api(accion, datos, ms) {
   }
   if (r && !r.ok && r.kind === 'sesion' && S.sesion) await sesionPerdida(r.msg);
   return r || { ok: false, msg: 'El servidor no respondió.' };
+}
+
+/* ---------- versión nueva de la app ----------
+   Un teléfono puede dejar la app abierta por días (sobre todo instalada en la pantalla de inicio) y seguir con el código
+   viejo. Al volver a la app y cada 30 minutos se busca una versión nueva; cuando el Service Worker la trae, la app se
+   recarga sola si no se está mirando y no hay nada a medio escribir, o muestra el aviso «Actualizar». */
+let REG_SW = null;
+function buscarVersion() { if (REG_SW) REG_SW.update().catch(function () { /* sin señal: se intenta después */ }); }
+function seguroRecargar() { return !ui.form && !ui.generando && !ui.borrandoVis && !ui.confirm && !BORRANDO && !COLA.enviando; }
+function versionNueva() {
+  ui.versionNueva = true;
+  if (document.hidden && seguroRecargar()) { location.reload(); return; }
+  render();
 }
 
 /* ---------- sincronización ---------- */
@@ -1591,6 +1608,7 @@ function nav(activa) {
 }
 function extras() {
   let h = '';
+  if (ui.versionNueva) h += '<div class="nueva-version" role="status"><span>Hay una versión nueva de la app.</span><button class="btn chico" data-act="actualizar-app">Actualizar</button></div>';
   if (ui.verFoto && S.sesion) {
     const u = urlFoto(ui.verFoto, 'i') || urlFoto(ui.verFoto, 'm');
     h += '<div class="visor" data-act="cerrar-foto" role="dialog" aria-label="Foto ampliada">' + (u ? '<img src="' + esc(u) + '" alt="Foto ampliada">' : '') + '<button class="iconbtn" data-act="cerrar-foto" aria-label="Cerrar">' + ico('x') + '</button></div>';
@@ -2764,7 +2782,7 @@ VISTAS.ajustes = function () {
   }
   h += '<h2 class="sec">Instalar en el teléfono</h2><div class="card pad small">Así se abre como app y funciona sin señal.<br><b>Android (Chrome):</b> menú ⋮ → «Instalar app» o «Agregar a la pantalla principal».<br><b>iPhone (Safari):</b> botón Compartir → «Agregar a inicio».</div>';
   h += '<div style="margin-top:24px"><button class="btn peligro block" data-act="salir">' + ico('salir') + 'Cerrar sesión</button></div>';
-  h += '<p class="muted small" style="text-align:center;margin-top:22px">GIP · ITO Recepciones · etapa 2<br>GIP Gestión Integral de Proyectos</p>';
+  h += '<p class="muted small" style="text-align:center;margin-top:22px">GIP · ITO Recepciones · <span class="version-app">versión ' + esc(VERSION_APP.replace('gip-ito-', '')) + '</span><br>GIP Gestión Integral de Proyectos</p>';
   return barra('Ajustes') + '<main class="wrap">' + h + '</main>' + nav('ajustes');
 };
 
@@ -3039,6 +3057,10 @@ function act(a, el) {
     case 'inf-cerrar': ui.vistaInf = null; break;
     case 'inf-imprimir': { const fr = document.getElementById('inf-marco'); try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { toast('Use el menú del navegador para imprimir.', true); } return; }
     case 'visita-borrar': borrarVisita(v); return;
+    case 'actualizar-app':
+      if (seguroRecargar()) location.reload();
+      else confirmar('¿Actualizar la app ahora?', 'Se pierde lo que está escribiendo y aún no guarda. Lo ya guardado y lo que está por enviar no se pierde.', 'Actualizar', function () { location.reload(); });
+      return;
     case 'vis-sel': ui.selVis = { pid: v, ids: [] }; window.scrollTo(0, 0); break;
     case 'vis-sel-no': ui.selVis = null; break;
     case 'vis-marcar': if (ui.selVis) { const i = ui.selVis.ids.indexOf(v); if (i >= 0) ui.selVis.ids.splice(i, 1); else ui.selVis.ids.push(v); } break;
@@ -3966,7 +3988,9 @@ async function iniciar() {
     if (enCola() && !COLA.enviando && !COLA.timer) enviarCola();
   }, 5000);
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden || !S.sesion) return;
+    if (document.hidden) { if (ui.versionNueva && seguroRecargar()) location.reload(); return; }   // se actualiza mientras no se mira
+    buscarVersion();
+    if (!S.sesion) return;
     if (Date.now() - SY.at > 10000) sincronizar();
     if (enCola()) { COLA.fallos = 0; programarEnvio(500); }
   });
@@ -3974,7 +3998,11 @@ async function iniciar() {
   window.addEventListener('offline', render);
   /* La app queda guardada en el teléfono para abrir sin señal (no en la demostración publicada como artefacto). */
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && (!DEMO || location.hostname === 'localhost')) {
-    navigator.serviceWorker.register('sw.js').catch(function () { /* sin modo sin conexión */ });
+    const habia = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('sw.js').then(function (reg) { REG_SW = reg; }).catch(function () { /* sin modo sin conexión */ });
+    /* Cambia el Service Worker = se publicó una versión nueva (la primera instalación no cuenta). */
+    navigator.serviceWorker.addEventListener('controllerchange', function () { if (habia) versionNueva(); });
+    setInterval(buscarVersion, 30 * 60 * 1000);
   }
 }
 iniciar();
