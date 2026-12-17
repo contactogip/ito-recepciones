@@ -17,11 +17,13 @@ Aplicación de **GIP Gestión Integral de Proyectos** para que los profesionales
 | **Administrador del proyecto** | Sus proyectos | Ingresa y edita los datos principales, la estructura, las empresas y el catálogo del proyecto. Da y quita acceso a las ITO residentes. Reabre, anula y borra. |
 | **ITO residente** | Proyectos donde participa | Registra observaciones, verifica levantamientos y genera informes. Edita, anula o borra sus propias observaciones mientras la visita está abierta. |
 | **Lectura** | Proyectos donde participa | Ve observaciones y descarga informes, sin modificar nada. |
-| **Externo** (mandante, asesores…) | Solo los proyectos donde lo invitan | Persona con correo que no es @gip.cl. Siempre con perfil de lectura: ve observaciones, fotos y dashboard, y descarga informes. |
+| **Externo** (mandante, asesores…) | Solo los proyectos donde lo invitan | Persona con correo que no es @gip.cl. Perfil de lectura: ve observaciones, fotos y dashboard, y descarga informes. Excepción: los correos autorizados en `EXTERNOS_ITO` pueden ser ITO residente (ver abajo). |
 
 Una misma persona puede tener perfiles distintos en proyectos distintos. Por ejemplo, puede ser administradora de un proyecto e ITO residente en otro. Para gerencia existe además el perfil general **Lectura en todos los proyectos** (solo para cuentas @gip.cl).
 
-Las personas externas a GIP nunca pueden ser administradoras ni ITO, ni tener lectura en todos los proyectos, aunque alguien edite la planilla a mano. De las demás personas, solo ven al equipo GIP de su proyecto.
+Las personas externas a GIP nunca pueden ser administradoras ni tener lectura en todos los proyectos, aunque alguien edite la planilla a mano. De las demás personas, solo ven al equipo GIP de su proyecto.
+
+**Externos autorizados como ITO residente.** Un correo externo puede ser ITO residente solo si el administrador general lo agrega a la propiedad del script **`EXTERNOS_ITO`** (Apps Script → *Configuración del proyecto* → *Propiedades de la secuencia de comandos*; varios correos separados por coma). Después, el administrador del proyecto lo agrega en *Participantes* con perfil *ITO residente* (o *Lectura*; nunca administrador). Trabaja como cualquier ITO: crea visitas, registra observaciones, levanta y genera informes. Si se borra su correo de la propiedad, vuelve a ser solo lectura aunque siga nombrado ITO. Su correo no se guarda en GitHub.
 
 ## Archivos
 
@@ -81,6 +83,7 @@ El Client ID permite el botón «Acceder con Google». Se crea una sola vez.
      | `CLIENT_ID` | El ID de cliente del paso 2. |
      | `ADMIN_EMAILS` | Los correos de los primeros **administradores generales**, separados por coma. Por ejemplo: `nombre1@gip.cl, nombre2@gip.cl` |
      | `UNIDAD_ID` | El id de la unidad compartida del paso 1. |
+     | `EXTERNOS_ITO` | *(Opcional)* Correos externos a GIP que pueden ser **ITO residente**, separados por coma. Sin esta propiedad, los externos solo tienen lectura. |
 
    Estos valores quedan solo en Apps Script. **No los suba a GitHub.**
 4. Vuelva al editor. En la barra de arriba elija la función **setup** y toque **Ejecutar**.
@@ -168,7 +171,7 @@ Dentro del proyecto:
 - **Catálogo del proyecto:** partidas, frases tipo, tipologías, tipos de recepción y plazos por severidad. Es una copia de la Biblioteca GIP: cambiarla no afecta a otros proyectos. Quitar un elemento no borra nada; las observaciones antiguas mantienen su texto.
 - **Participantes:**
   - Toque **Agregar participante**, escriba el correo @gip.cl (o solo *nombre.apellido*) y elija el perfil en el proyecto: *ITO residente*, *Administrador del proyecto* o *Lectura*. La persona entra de inmediato y solo ve los proyectos donde participa.
-  - **Personas externas** (mandante, asesores, inspección del mandante…): escriba su correo completo, su nombre y, si quiere, su organización. Quedan solo con perfil de *Lectura*. Con *Avisarle por correo* le llega una invitación que explica cómo entrar.
+  - **Personas externas** (mandante, asesores, inspección del mandante…): escriba su correo completo, su nombre y, si quiere, su organización. Quedan solo con perfil de *Lectura*, salvo los correos autorizados en `EXTERNOS_ITO`, que también pueden ser *ITO residente*. Con *Avisarle por correo* le llega una invitación que explica cómo entrar.
   - Para entrar, la persona externa toca «Acceder con Google» con una cuenta de Google de ese mismo correo. Si su correo no es una cuenta de Google, puede crearla gratis sin cambiar de correo: en [accounts.google.com/signup](https://accounts.google.com/signup), elija *Usar mi dirección de correo electrónico actual*.
   - Si aún no tenía cuenta en la app, se le crea.
   - **Quitar del proyecto** cierra su acceso a ese proyecto al instante; lo que ya registró queda firmado con su nombre.
@@ -292,7 +295,7 @@ Cada informe empieza con los datos del proyecto y del alcance. Se arma en el ser
 
 **`compartido.js`.** Si cambia, cópielo completo en los dos lados: en GitHub y en el archivo `Compartido` de Apps Script, y luego publique una nueva versión del servidor.
 
-**App.** Edite los archivos en GitHub y toque **Commit changes**. GitHub Pages la publica en uno o dos minutos. En cada publicación suba el número de versión en **dos lugares, iguales**: `VERSION` en `sw.js` y `VERSION_APP` en `index.html` (por ejemplo `gip-ito-13`).
+**App.** Edite los archivos en GitHub y toque **Commit changes**. GitHub Pages la publica en uno o dos minutos. En cada publicación suba el número de versión en **dos lugares, iguales**: `VERSION` en `sw.js` y `VERSION_APP` en `index.html` (por ejemplo `gip-ito-14`).
 
 **Cómo llega la versión nueva a los teléfonos.** Un teléfono puede dejar la app abierta por días (sobre todo si está instalada en la pantalla de inicio) y seguir con el código antiguo. Por eso la app busca una versión nueva cada vez que se vuelve a ella y cada 30 minutos. Cuando la encuentra:
 - si la app no está a la vista y no hay nada a medio escribir, se recarga sola;

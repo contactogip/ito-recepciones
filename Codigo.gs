@@ -36,7 +36,7 @@ const FALLOS_SECS = 600;             // duración del bloqueo: 10 minutos
 const RESPALDOS_MAX = 30;
 const TEXTO_MAX = 4000;
 
-const PERFILES = ['admin', 'lectura', 'usuario', 'externo'];     // «externo»: correo que no es @gip.cl; solo lectura en los proyectos donde lo invitan
+const PERFILES = ['admin', 'lectura', 'usuario', 'externo'];     // «externo»: correo que no es @gip.cl; solo lectura en los proyectos donde lo invitan (salvo EXTERNOS_ITO)
 const ROLES_PROYECTO = ['admin', 'ito', 'lectura'];
 const ESTADOS_USUARIO = ['activo', 'inactivo', 'pendiente'];
 const TIPOS_CATALOGO = ['partida', 'frase', 'tipologia', 'recepcion', 'plazo', 'niveles'];
@@ -276,16 +276,28 @@ function participantes() { return tablaPequena('Participantes'); }
 
 /**
  * Perfil de la persona en un proyecto: «admin», «ito», «lectura» o null si no participa.
- * Una persona externa (correo que no es @gip.cl) solo puede tener «lectura», y solo donde la invitaron.
+ * Una persona externa (correo que no es @gip.cl) solo puede tener «lectura», y solo donde la invitaron; la excepción
+ * son los correos externos de la propiedad EXTERNOS_ITO, que pueden ser «ito» donde el administrador del proyecto
+ * los nombre así (nunca administrador).
  */
 function rolEn(u, proyectoId) {
   const externo = esExterno(u);
   if (!externo && u.perfil === 'admin') return 'admin';
   const p = participantes().filter(function (x) { return x.proyecto === proyectoId && x.correo === u.correo && x.estado === 'activo'; })[0];
-  if (p) return externo ? 'lectura' : p.rol;
+  if (p) return externo ? (p.rol === 'ito' && esItoExterno(u.correo) ? 'ito' : 'lectura') : p.rol;
   return !externo && u.perfil === 'lectura' ? 'lectura' : null;
 }
 function esExterno(u) { return !u || u.perfil === 'externo' || !esCorreoGip(u.correo); }
+/** Correos externos autorizados por GIP para ser ITO residente (propiedad del script EXTERNOS_ITO, separados por coma, espacio o línea). */
+function itoExternos() {
+  return String(prop('EXTERNOS_ITO') || '').split(/[\s,;]+/).map(normCorreo).filter(function (c) { return esCorreo(c) && !esCorreoGip(c); });
+}
+function esItoExterno(correo) { return itoExternos().indexOf(normCorreo(correo)) >= 0; }
+/** Lo que la app necesita saber de EXTERNOS_ITO: el equipo GIP, la lista (para el formulario de participantes); un externo, solo si es él. */
+function itoExternosPara(u) {
+  if (!esExterno(u)) return itoExternos();
+  return esItoExterno(u.correo) ? [u.correo] : [];
+}
 function exigirRol(u, proyectoId, roles) {
   const r = rolEn(u, proyectoId);
   if (roles.indexOf(r) < 0) {
@@ -477,7 +489,7 @@ function accSync(p, u) {
   const m = meta();
   const reinicio = String(p.epoca || '') !== m.epoca;
   const since = reinicio ? 0 : Math.max(0, Number(p.since) || 0);
-  if (!reinicio && since > 0 && since === m.v) return { ok: true, v: m.v, epoca: m.epoca, same: true };
+  if (!reinicio && since > 0 && since === m.v) return { ok: true, v: m.v, epoca: m.epoca, same: true, itoExternos: itoExternosPara(u) };
 
   const proyectos = tablaPequena('Proyectos');
   const vis = proyectos.filter(function (x) { return rolEn(u, x.id); }).map(function (x) { return x.id; });
@@ -515,7 +527,7 @@ function accSync(p, u) {
     }
     if (filas.length) tablas[n] = filas.map(function (x) { return salida(n, x); });
   });
-  return { ok: true, v: m.v, epoca: m.epoca, reinicio: reinicio, proyectos: vis, yo: usuarioPublico(usuario(u.correo), u), tablas: tablas, hora: iso(new Date()) };
+  return { ok: true, v: m.v, epoca: m.epoca, reinicio: reinicio, proyectos: vis, yo: usuarioPublico(usuario(u.correo), u), tablas: tablas, itoExternos: itoExternosPara(u), hora: iso(new Date()) };
 }
 
 /** Lo que cada persona ve de las demás. Solo el administrador general ve las cuentas pendientes y las notas. */
@@ -598,7 +610,8 @@ function validarNiveles(v) {
 
 /**
  * El administrador del proyecto da o quita acceso a una persona en su proyecto. Las de GIP (@gip.cl) pueden
- * ser administrador, ITO o lectura; las externas (mandante, asesores…), solo lectura.
+ * ser administrador, ITO o lectura; las externas (mandante, asesores…), solo lectura, salvo las autorizadas en
+ * EXTERNOS_ITO, que pueden ser también ITO residente.
  */
 function accParticipanteGuardar(p, u) {
   const x = p.participante || {}, pr = proyectoExistente(x.proyecto);
@@ -608,7 +621,10 @@ function accParticipanteGuardar(p, u) {
   if (ROLES_PROYECTO.indexOf(x.rol) < 0) fallar('Elija el perfil en el proyecto.');
   const estado = x.estado === 'inactivo' ? 'inactivo' : 'activo';
   const externo = !esCorreoGip(correo);
-  if (externo && x.rol !== 'lectura') fallar('Las personas externas a GIP solo pueden tener perfil de lectura.');
+  if (externo && x.rol !== 'lectura') {
+    if (!esItoExterno(correo)) fallar('Las personas externas a GIP solo pueden tener perfil de lectura. Para que ' + correo + ' sea ITO residente, el administrador general debe autorizar ese correo.');
+    if (x.rol !== 'ito') fallar('Una persona externa a GIP puede ser ITO residente o lectura, pero no administrador del proyecto.');
+  }
   if (externo && estado === 'activo' && !usuario(correo) && !txt(x.nombre, 80)) fallar('Escriba el nombre de la persona.');
   const prev = participantes().filter(function (y) { return y.proyecto === pr.id && y.correo === correo; })[0];
   if (prev && prev.rol === 'admin' && prev.estado === 'activo' && (x.rol !== 'admin' || estado !== 'activo') && u.perfil !== 'admin') {
@@ -616,7 +632,7 @@ function accParticipanteGuardar(p, u) {
     if (!otros.length) fallar('El proyecto debe tener al menos un administrador. Nombre a otra persona antes de cambiar este perfil.');
   }
   const out = agregarParticipante(pr.id, correo, x.nombre, x.rol, estado, u.correo, x.organizacion);
-  const txtRol = { admin: 'administrador del proyecto', ito: 'ITO residente', lectura: externo ? 'lectura (externo)' : 'lectura' }[x.rol];
+  const txtRol = { admin: 'administrador del proyecto', ito: externo ? 'ITO residente (externo)' : 'ITO residente', lectura: externo ? 'lectura (externo)' : 'lectura' }[x.rol];
   registrar(u.correo, estado === 'activo' ? (prev ? 'participante editado' : 'participante agregado') : 'participante quitado', 'Participantes', correo, pr.codigo + ' · ' + txtRol);
   if (p.avisar && estado === 'activo' && !(prev && prev.estado === 'activo')) avisarAcceso(correo, pr, x.rol, u);
   return { ok: true, filas: salidaTablas(out) };
@@ -647,9 +663,11 @@ function agregarParticipante(proyectoId, correo, nombre, rol, estado, quien, org
 
 function avisarAcceso(correo, pr, rol, quien) {
   if (!esCorreoGip(correo)) {
+    const ito = rol === 'ito' && esItoExterno(correo);
     enviarAviso(correo, 'Invitación al proyecto ' + pr.codigo + ' · ' + pr.nombre + ' · GIP',
-      (quien.nombre || quien.correo) + ', de GIP Gestión Integral de Proyectos, lo invitó a consultar el proyecto ' + pr.codigo + ' · ' + pr.nombre +
-      ' en ITO Recepciones: observaciones de recepción, fotos, avance e informes PDF. Su acceso es de solo lectura.\n\n' +
+      (quien.nombre || quien.correo) + ', de GIP Gestión Integral de Proyectos, ' + (ito
+        ? 'lo agregó como ITO residente del proyecto ' + pr.codigo + ' · ' + pr.nombre + ' en ITO Recepciones: podrá crear visitas, registrar observaciones con fotos (también sin señal), verificar levantamientos y generar informes PDF y Excel.\n\n'
+        : 'lo invitó a consultar el proyecto ' + pr.codigo + ' · ' + pr.nombre + ' en ITO Recepciones: observaciones de recepción, fotos, avance e informes PDF. Su acceso es de solo lectura.\n\n') +
       'Para entrar:\n1. Abra ' + appUrl() + '\n2. Toque «Acceder con Google» y elija la cuenta de este mismo correo: ' + correo + '\n\n' +
       'Si este correo aún no es una cuenta de Google, puede crearla gratis sin cambiar de correo: entre a https://accounts.google.com/signup ' +
       'y elija «Usar mi dirección de correo electrónico actual».\n\nEn el teléfono, puede instalar la app en la pantalla de inicio.');
@@ -2373,6 +2391,37 @@ function pruebas() {
     const r2 = llamar({ action: 'obs_anular', token: tX.token, id: O2, motivo: 'x' });
     ok('Aunque se edite la planilla a mano, una cuenta externa no es administrador ni anula', !r.ok && r.kind === 'permiso' && !r2.ok && r2.kind === 'permiso', corto(r) + corto(r2));
     guardarFilas('Usuarios', [{ correo: EXT, perfil: 'externo' }], 'pruebas'); terminar();
+
+    /* 7b. Excepción: correos externos autorizados por GIP (propiedad EXTERNOS_ITO) pueden ser ITO residente, nunca administrador. */
+    const EXT3 = 'ito.externa@constructora-prueba.cl', VE = Utilities.getUuid(), OE = Utilities.getUuid();
+    PRUEBA.props.EXTERNOS_ITO = 'otra.persona@ejemplo-prueba.cl, ITO.Externa@constructora-prueba.cl ; ' + 'ito.prueba' + D;
+    r = llamar({ action: 'participante_guardar', token: tA.token, participante: { proyecto: P1, correo: EXT3, nombre: 'Karen Externa', organizacion: 'Constructora Prueba', rol: 'admin' } });
+    ok('Un correo externo autorizado no puede ser administrador del proyecto', !r.ok && !usuario(EXT3), corto(r));
+    const nCor = PRUEBA.correos.length;
+    r = llamar({ action: 'participante_guardar', token: tA.token, participante: { proyecto: P1, correo: EXT3, nombre: 'Karen Externa', organizacion: 'Constructora Prueba', rol: 'ito' }, avisar: true });
+    ok('Pero sí ITO residente: queda con perfil general externo y se le avisa por correo', r.ok && !!usuario(EXT3) && usuario(EXT3).perfil === 'externo' && PRUEBA.correos.length === nCor + 1 && /Invitación/.test(PRUEBA.correos[nCor].asunto), corto(r));
+    r = llamar({ action: 'participante_guardar', token: tA.token, participante: { proyecto: P1, correo: EXT, rol: 'ito' } });
+    ok('Los demás externos siguen solo con lectura (el mensaje dice cómo autorizarlos)', !r.ok && /administrador general/.test(r.msg || ''), corto(r));
+    const tE = crearSesion(EXT3, 'pruebas'); terminar();
+    r = llamar({ action: 'sync', token: tE.token, since: 0, epoca: 'x' });
+    ok('La ITO externa ve su proyecto; la app sabe que es ITO (en la lista va solo ella)', r.ok && r.proyectos.length === 1 && JSON.stringify(r.itoExternos) === JSON.stringify([EXT3]) &&
+      r.tablas.Usuarios.every(function (x) { return esCorreoGip(x.correo) || x.correo === EXT3; }), corto(r));
+    const vE = r.v;
+    r = llamar({ action: 'sync', token: tE.token, since: vE, epoca: r.epoca, proyectos: [P1] });
+    ok('También cuando no hay cambios', r.ok && r.same && JSON.stringify(r.itoExternos) === JSON.stringify([EXT3]), corto(r));
+    r = llamar({ action: 'sync', token: tA.token, since: 0, epoca: 'x' });
+    ok('El equipo GIP recibe la lista de externos autorizados (sin correos @gip.cl), para el formulario de participantes', r.ok && r.itoExternos.length === 2 && r.itoExternos.indexOf(EXT3) >= 0, corto(r));
+    r = llamar({ action: 'visita_guardar', token: tE.token, visita: { id: VE, proyecto: P1, tipo: 'R0 · Primera revisión', fecha: '2026-12-17' } });
+    const rOE = r.ok ? llamar({ action: 'obs_guardar', token: tE.token, obs: obsP(OE, { recepcion: VE }) }) : r;
+    ok('La ITO externa crea una visita y registra observaciones', r.ok && rOE.ok && rOE.filas.Observaciones[0].creado_por === EXT3, corto(r) + corto(rOE));
+    PRUEBA.props.EXTERNOS_ITO = '';
+    r = llamar({ action: 'obs_guardar', token: tE.token, obs: obsP(Utilities.getUuid(), { recepcion: VE }) });
+    ok('Si se quita la autorización, vuelve a ser solo lectura aunque siga nombrada ITO', !r.ok && r.kind === 'permiso', corto(r));
+    PRUEBA.props.EXTERNOS_ITO = EXT3;
+    r = llamar({ action: 'visita_borrar', token: tE.token, id: VE });
+    ok('Borra su propia visita abierta, como cualquier ITO', r.ok && !buscar('Recepciones', VE) && !buscar('Observaciones', OE), corto(r));
+    r = llamar({ action: 'participante_guardar', token: tA.token, participante: { proyecto: P1, correo: EXT3, rol: 'lectura', estado: 'inactivo' } });
+    delete PRUEBA.props.EXTERNOS_ITO; terminar();
 
     r = llamar({ action: 'participante_guardar', token: tA.token, participante: { proyecto: P1, correo: 'ito.prueba' + D, rol: 'ito', estado: 'inactivo' } });
     r = llamar({ action: 'sync', token: tI.token, since: v1, epoca: 'prueba', proyectos: [P1] });

@@ -377,7 +377,7 @@ select.inp{appearance:auto}
 
 const API = String(window.ITO_API || '').trim();
 /** Versión de la app: la misma que VERSION en sw.js (se suben juntas en cada publicación). Viaja en cada llamada al servidor. */
-const VERSION_APP = 'gip-ito-13';
+const VERSION_APP = 'gip-ito-14';
 const CLIENT_ID = String(window.ITO_CLIENT_ID || '').trim();
 const DEMO = !API;
 const DOMINIO = 'gip.cl';
@@ -389,6 +389,8 @@ const PERFIL_DESC = {
   admin: 'Crea proyectos y nombra a sus administradores. Mantiene la Biblioteca GIP, las personas y los respaldos. Ve todo.',
   externo: 'Persona externa a GIP (mandante, asesor…): solo lectura en los proyectos donde la invitan.'
 };
+/** Perfil general para mostrar; un externo autorizado como ITO no es «solo lectura». */
+function perfilTxt(u) { return u.perfil === 'externo' && esItoExterno(u.correo) ? 'Externo · ITO residente autorizado' : PERFIL_TXT[u.perfil] || ''; }
 /** Correo de GIP (@gip.cl) o externo. Sin «@» se completa con @gip.cl. */
 function esCorreoGip(c) { return new RegExp('^[^@\\s]+@' + DOMINIO.replace('.', '\\.') + '$').test(String(c || '')); }
 function esCorreoValido(c) { return /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(String(c || '')); }
@@ -566,7 +568,7 @@ async function borrarTodo() {
 /* ================================================================ estado */
 
 const S = { sesion: null, cargado: false };
-const SY = { v: 0, epoca: '', proyectos: [], at: 0, err: '', corriendo: false };
+const SY = { v: 0, epoca: '', proyectos: [], itoExt: [], at: 0, err: '', corriendo: false };
 let prefs = {};
 try { prefs = JSON.parse(localStorage.getItem('gip-ito-prefs') || '{}') || {}; } catch (e) { prefs = {}; }
 function guardarPrefs() { try { localStorage.setItem('gip-ito-prefs', JSON.stringify(prefs)); } catch (e) { /* opcional */ } }
@@ -589,9 +591,11 @@ function rolEn(pid) {
   const u = yo(), externo = u.perfil === 'externo' || !esCorreoGip(u.correo);
   if (!externo && u.perfil === 'admin') return 'admin';
   const p = filas('Participantes').filter(function (x) { return x.proyecto === pid && x.correo === u.correo && x.estado === 'activo'; })[0];
-  if (p) return externo ? 'lectura' : p.rol;
+  if (p) return externo ? (p.rol === 'ito' && esItoExterno(u.correo) ? 'ito' : 'lectura') : p.rol;
   return !externo && u.perfil === 'lectura' ? 'lectura' : null;
 }
+/** Correo externo autorizado por GIP para ser ITO residente (lo dice el servidor en cada sincronización: propiedad EXTERNOS_ITO). */
+function esItoExterno(c) { return (SY.itoExt || []).indexOf(String(c || '').trim().toLowerCase()) >= 0; }
 function administra(pid) { return rolEn(pid) === 'admin'; }
 function niveles(pr) { return String(pr && pr.niveles || '').split('|').filter(Boolean); }
 function nivelesBiblioteca(tipo) {
@@ -648,6 +652,10 @@ async function sincronizar() {
   }
 }
 async function aplicarSync(r) {
+  if (Array.isArray(r.itoExternos) && JSON.stringify(r.itoExternos) !== JSON.stringify(SY.itoExt || [])) {
+    SY.itoExt = r.itoExternos.slice();
+    if (r.same) await idb.put('kv', { v: SY.v, epoca: SY.epoca, proyectos: SY.proyectos, itoExt: SY.itoExt }, 'sync');
+  }
   if (r.same) return;
   if (r.reinicio) {
     /* Se restauró un respaldo o alguien borró algo: se recarga todo, pero sin perder lo registrado
@@ -677,7 +685,7 @@ async function aplicarSync(r) {
   }
   SY.v = r.v; SY.epoca = r.epoca;
   if (r.yo && S.sesion) { S.sesion.yo = r.yo; await idb.put('kv', S.sesion, 'sesion'); }
-  await idb.put('kv', { v: SY.v, epoca: SY.epoca, proyectos: SY.proyectos }, 'sync');
+  await idb.put('kv', { v: SY.v, epoca: SY.epoca, proyectos: SY.proyectos, itoExt: SY.itoExt || [] }, 'sync');
 }
 
 /* ---------- acceso ---------- */
@@ -696,7 +704,7 @@ async function entrar(datos) {
 }
 async function iniciarSesion(r) {
   const antes = await idb.get('kv', 'ultimo');
-  if (antes && antes !== r.yo.correo) { await borrarTodo(); await idb.put('kv', null, 'sync'); Object.assign(SY, { v: 0, epoca: '', proyectos: [] }); }
+  if (antes && antes !== r.yo.correo) { await borrarTodo(); await idb.put('kv', null, 'sync'); Object.assign(SY, { v: 0, epoca: '', proyectos: [], itoExt: [] }); }
   S.sesion = { token: r.token, vence: r.vence, yo: r.yo, planilla: r.planilla || '' };
   await idb.put('kv', S.sesion, 'sesion');
   await idb.put('kv', r.yo.correo, 'ultimo');
@@ -1782,7 +1790,7 @@ VISTAS.proyectos = function () {
   }).join('');
   if (cerrados) h += '<button class="btn block" data-act="ver-cerrados" style="margin-top:6px">' + (ui.verCerrados ? 'Ocultar proyectos cerrados' : 'Ver proyectos cerrados (' + cerrados + ')') + '</button>';
   if (esAdminGeneral()) h += '<div class="btns" style="margin-top:12px"><button class="btn pri" data-act="ir" data-p="proyecto-nuevo">' + ico('mas') + 'Nuevo proyecto</button></div>';
-  const marca = '<div class="marca"><img src="marca-gip.png" alt="GIP"><div><b>ITO Recepciones</b><span>' + esc(u.nombre || u.correo || '') + (u.perfil !== 'usuario' ? ' · ' + esc(PERFIL_TXT[u.perfil] || '') : '') + '</span></div></div>';
+  const marca = '<div class="marca"><img src="marca-gip.png" alt="GIP"><div><b>ITO Recepciones</b><span>' + esc(u.nombre || u.correo || '') + (u.perfil !== 'usuario' ? ' · ' + esc(perfilTxt(u)) : '') + '</span></div></div>';
   return barra('', '', { marca: marca }) + '<main class="wrap">' + h + '</main>' + nav('proyectos');
 };
 
@@ -2019,7 +2027,7 @@ VISTAS.participantes = function (r) {
   const adm = administra(o.id), todos = participantesDe(o.id);
   const quitados = todos.filter(function (x) { return x.estado !== 'activo'; });
   let h = '';
-  if (adm) h += '<p class="muted small" style="margin-top:0">Las personas que agregue solo ven este proyecto (y otros donde participen). El equipo GIP entra con su cuenta @' + DOMINIO + '. También puede invitar a personas externas (mandante, asesores…): quedan con perfil de lectura.</p>';
+  if (adm) h += '<p class="muted small" style="margin-top:0">Las personas que agregue solo ven este proyecto (y otros donde participen). El equipo GIP entra con su cuenta @' + DOMINIO + '. También puede invitar a personas externas (mandante, asesores…): quedan con perfil de lectura' + ((SY.itoExt || []).length ? ', salvo los correos externos autorizados por GIP como ITO residente' : '') + '.</p>';
   h += '<div class="card">' + ['admin', 'ito', 'lectura'].map(function (rol) {
     const ls = todos.filter(function (x) { return x.rol === rol && x.estado === 'activo'; }).sort(function (a, b) { return nombreDe(a.correo).localeCompare(nombreDe(b.correo), 'es'); });
     return '<div class="grupo">' + { admin: 'Administradores del proyecto', ito: 'ITO residentes', lectura: 'Solo lectura' }[rol] + ' (' + ls.length + ')</div><ul class="lista">' +
@@ -2046,8 +2054,9 @@ VISTAS.participante = function (r) {
   const u = correo ? usuario(correo) : null;
   if (!ui.form) ui.form = x ? { correo: x.correo, nombre: '', organizacion: '', rol: x.rol, avisar: x.estado !== 'activo' } : { correo: '', nombre: '', organizacion: '', rol: 'ito', avisar: true };
   const f = ui.form, mismo = correo && correo === yo().correo;
-  const externo = esExternoC(x ? x.correo : f.correo);
-  if (externo) f.rol = 'lectura';
+  const externo = esExternoC(x ? x.correo : f.correo), itoExt = externo && esItoExterno(x ? x.correo : completarCorreo(f.correo));
+  if (externo && !itoExt) f.rol = 'lectura';
+  if (itoExt && f.rol === 'admin') f.rol = 'ito';
   let h = '';
   if (x) {
     h += '<div class="card pad" style="margin-bottom:14px"><b>' + esc((u && u.nombre) || x.correo) + '</b><div class="muted small">' + esc(x.correo) + '</div>' +
@@ -2058,9 +2067,10 @@ VISTAS.participante = function (r) {
     if (!conocido) h += campo('Nombre', 'nombre', f.nombre, { ph: 'Nombre y apellido', help: externo ? 'Obligatorio para personas externas.' : 'Así aparece como autor de sus observaciones.' });
     if (externo && !conocido) h += campo('Organización (opcional)', 'organizacion', f.organizacion, { ph: 'Ej.: Inmobiliaria Ruta · mandante' });
   }
-  if (externo) h += '<div class="aviso info" style="margin-bottom:12px"><div><b>Persona externa a GIP:</b> solo puede tener perfil de lectura. Ve las observaciones, las fotos y el dashboard, y descarga los informes; no modifica nada. Entra con «Acceder con Google» usando una cuenta de Google de este mismo correo (si no la tiene, la puede crear con su correo actual; el correo de aviso lo explica).</div></div>';
+  if (itoExt) h += '<div class="aviso info" style="margin-bottom:12px"><div><b>Persona externa a GIP, autorizada como ITO residente:</b> puede ser ITO residente o lectura (no administrador). Como ITO crea visitas, registra observaciones y genera informes, igual que el equipo GIP. Entra con «Acceder con Google» usando una cuenta de Google de este mismo correo (si no la tiene, la puede crear con su correo actual; el correo de aviso lo explica).</div></div>';
+  else if (externo) h += '<div class="aviso info" style="margin-bottom:12px"><div><b>Persona externa a GIP:</b> solo puede tener perfil de lectura. Ve las observaciones, las fotos y el dashboard, y descarga los informes; no modifica nada. Entra con «Acceder con Google» usando una cuenta de Google de este mismo correo (si no la tiene, la puede crear con su correo actual; el correo de aviso lo explica).</div></div>';
   h += '<div class="campo"><span>Perfil en este proyecto</span>' + ['ito', 'admin', 'lectura'].map(function (k) {
-    return opcion(f.rol === k, 'f-set', 'rol', k, ROL_TXT[k], ROL_DESC[k], false, (mismo && !esAdminGeneral()) || (externo && k !== 'lectura'));
+    return opcion(f.rol === k, 'f-set', 'rol', k, ROL_TXT[k], ROL_DESC[k], false, (mismo && !esAdminGeneral()) || (externo && k !== 'lectura' && !(itoExt && k === 'ito')));
   }).join('') + '</div>';
   if (!x || x.estado !== 'activo') h += opcion(f.avisar, 'f-bool', 'avisar', null, 'Avisarle por correo', 'Le llega un correo con el proyecto, su perfil y el enlace a la app.', true);
   h += '<div class="pie">';
@@ -2947,7 +2957,7 @@ VISTAS.ajustes = function () {
   const pend = filas('Usuarios').filter(function (x) { return x.estado === 'pendiente'; }).length;
   const mios = filas('Participantes').filter(function (x) { return x.correo === u.correo && x.estado === 'activo'; });
   let h = '<h2 class="sec">Mi cuenta</h2><div class="card pad"><b>' + esc(u.nombre || u.correo) + '</b><div class="muted small">' + esc(u.correo) + '</div>' +
-    '<div class="cont">' + (u.perfil !== 'usuario' ? '<span class="pill pri">' + esc(PERFIL_TXT[u.perfil]) + '</span>' : '') +
+    '<div class="cont">' + (u.perfil !== 'usuario' ? '<span class="pill pri">' + esc(perfilTxt(u)) + '</span>' : '') +
     mios.map(function (x) { const p = proyecto(x.proyecto); return p ? '<span class="pill">' + esc(p.codigo + ' · ' + ROL_CORTO[x.rol]) + '</span>' : ''; }).join('') + '</div></div>';
   h += '<h2 class="sec">Pantalla</h2><div class="seg" role="group" aria-label="Tema"><button class="' + (prefs.tema !== 'oscuro' ? 'on' : '') + '" data-act="tema" data-v="claro">Claro</button><button class="' + (prefs.tema === 'oscuro' ? 'on' : '') + '" data-act="tema" data-v="oscuro">' + ico('tema') + 'Oscuro</button></div>';
   h += '<h2 class="sec">Fotos</h2>' + opcion(prefs.marcar !== false, 'pref-marcar', null, null, 'Marcar al tomar la foto', 'Después de cada foto con la cámara se abre el marcador para encerrar o apuntar dónde está la observación (se puede omitir).', true) +
@@ -3325,7 +3335,7 @@ function guardarParticipante(estado) {
   const correo = r.ref || completarCorreo(f.correo);
   if (!esCorreoValido(correo)) { toast('Escriba un correo válido.', true); return; }
   const externo = !esCorreoGip(correo);
-  if (externo && f.rol !== 'lectura') { toast('Las personas externas a GIP solo pueden tener perfil de lectura.', true); return; }
+  if (externo && f.rol !== 'lectura' && !(f.rol === 'ito' && esItoExterno(correo))) { toast('Las personas externas a GIP solo pueden tener perfil de lectura.', true); return; }
   if (externo && estado === 'activo' && !usuario(correo) && !String(f.nombre || '').trim()) { toast('Escriba el nombre de la persona.', true); return; }
   const ya = participantesDe(r.id).filter(function (x) { return x.correo === correo; })[0];
   if (!r.ref && ya && ya.estado === 'activo') { toast('Esa persona ya participa en el proyecto.', true); return; }
@@ -3497,6 +3507,7 @@ const Demo = (function () {
     { correo: 'carla.munoz@gip.cl', nombre: 'Carla Muñoz', desc: 'Lectura en todos los proyectos (ficticia)' },
     { correo: 'diego.vera@gip.cl', nombre: 'Diego Vera', desc: '@gip.cl sin alta: puede pedir acceso (ficticio)' },
     { correo: 'paula.rivas@inmobiliariaejemplo.cl', nombre: 'Paula Rivas', desc: 'Mandante (externa a GIP): solo lectura en ED-VITA (ficticia)' },
+    { correo: 'karen.ito@constructoraejemplo.cl', nombre: 'Karen Ibáñez', desc: 'Externa a GIP autorizada como ITO residente: la agrega el administrador del proyecto (ficticia)' },
     { correo: 'contacto@gmail.com', nombre: 'Cuenta Gmail', desc: 'Externa sin invitación: se rechaza' }
   ];
   const NOMBRES = Object.keys(TABLAS);
@@ -3674,11 +3685,14 @@ const Demo = (function () {
   function usuarioD(c) { return buscar('Usuarios', c); }
   function reg(c, a, ent, id, det) { E.registro.push([isoLocal(), c, a, ent, id, det]); }
   function publico(x, q) { if (q.perfil === 'admin') return x; if (x.estado === 'pendiente') return null; return { correo: x.correo, nombre: x.nombre, cargo: x.cargo, perfil: x.perfil, estado: x.estado, v: x.v }; }
+  /* Como la propiedad EXTERNOS_ITO del servidor: correos externos que pueden ser ITO residente. */
+  const ITO_EXT = ['karen.ito@constructoraejemplo.cl'];
+  function itoExtPara(u) { return u.perfil === 'externo' || !esGip(u.correo) ? (ITO_EXT.indexOf(u.correo) >= 0 ? [u.correo] : []) : ITO_EXT.slice(); }
   function rol(u, pid) {
     const ext = u.perfil === 'externo' || !esGip(u.correo);
     if (!ext && u.perfil === 'admin') return 'admin';
     const p = E.t.Participantes.filter(function (x) { return x.proyecto === pid && x.correo === u.correo && x.estado === 'activo'; })[0];
-    return p ? (ext ? 'lectura' : p.rol) : (!ext && u.perfil === 'lectura' ? 'lectura' : null);
+    return p ? (ext ? (p.rol === 'ito' && ITO_EXT.indexOf(u.correo) >= 0 ? 'ito' : 'lectura') : p.rol) : (!ext && u.perfil === 'lectura' ? 'lectura' : null);
   }
   function exigir(u, pid, roles) { const r = rol(u, pid); if (roles.indexOf(r) < 0) fallar(r ? 'Su perfil en este proyecto no permite esta acción.' : 'No participa en este proyecto.', { kind: 'permiso' }); }
   function revocar(correo, solo) {
@@ -3766,7 +3780,7 @@ const Demo = (function () {
     salir: { fn: function (p, u) { revocar(u.correo, p.token); return { ok: true }; } },
     sync: { fn: function (p, u) {
       const reinicio = String(p.epoca || '') !== E.EPOCA, since = reinicio ? 0 : Math.max(0, Number(p.since) || 0);
-      if (!reinicio && since > 0 && since === E.V) return { ok: true, v: E.V, epoca: E.EPOCA, same: true };
+      if (!reinicio && since > 0 && since === E.V) return { ok: true, v: E.V, epoca: E.EPOCA, same: true, itoExternos: itoExtPara(u) };
       const vis = E.t.Proyectos.filter(function (o) { return rol(u, o.id); }).map(function (o) { return o.id; });
       const conocidos = since > 0 && Array.isArray(p.proyectos) ? p.proyectos : [];
       const nuevos = since > 0 ? vis.filter(function (id) { return conocidos.indexOf(id) < 0; }) : [];
@@ -3783,7 +3797,7 @@ const Demo = (function () {
         else fs = E.t[n].filter(function (x) { return vis.indexOf(x.proyecto) >= 0 && pasa(x, 'proyecto') && (n !== 'Participantes' || !ext || esGip(x.correo) || x.correo === u.correo); });
         if (fs.length) tablas[n] = fs;
       });
-      return { ok: true, v: E.V, epoca: E.EPOCA, reinicio: reinicio, proyectos: vis, yo: publico(usuarioD(u.correo), u), tablas: tablas };
+      return { ok: true, v: E.V, epoca: E.EPOCA, reinicio: reinicio, proyectos: vis, yo: publico(usuarioD(u.correo), u), tablas: tablas, itoExternos: itoExtPara(u) };
     } },
     proyecto_crear: { admin: true, fn: function (p, u) {
       const x = p.proyecto || {};
@@ -3821,7 +3835,10 @@ const Demo = (function () {
       const c = String(x.correo || '').toLowerCase();
       if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(c)) fallar('Escriba un correo válido.');
       const estado = x.estado === 'inactivo' ? 'inactivo' : 'activo';
-      if (!esGip(c) && x.rol !== 'lectura') fallar('Las personas externas a GIP solo pueden tener perfil de lectura.');
+      if (!esGip(c) && x.rol !== 'lectura') {
+        if (ITO_EXT.indexOf(c) < 0) fallar('Las personas externas a GIP solo pueden tener perfil de lectura. Para que ' + c + ' sea ITO residente, el administrador general debe autorizar ese correo.');
+        if (x.rol !== 'ito') fallar('Una persona externa a GIP puede ser ITO residente o lectura, pero no administrador del proyecto.');
+      }
       if (!esGip(c) && estado === 'activo' && !usuarioD(c) && !String(x.nombre || '').trim()) fallar('Escriba el nombre de la persona.');
       const prev = E.t.Participantes.filter(function (y) { return y.proyecto === pr.id && y.correo === c; })[0];
       if (prev && prev.rol === 'admin' && prev.estado === 'activo' && (x.rol !== 'admin' || estado !== 'activo') && u.perfil !== 'admin' &&
@@ -4185,7 +4202,7 @@ async function iniciar() {
   if (ses && ses.token && Date.parse(ses.vence) > Date.now()) {
     S.sesion = ses;
     const sy = await idb.get('kv', 'sync');
-    if (sy) Object.assign(SY, { v: sy.v || 0, epoca: sy.epoca || '', proyectos: sy.proyectos || [] });
+    if (sy) Object.assign(SY, { v: sy.v || 0, epoca: sy.epoca || '', proyectos: sy.proyectos || [], itoExt: sy.itoExt || [] });
     await cargarLocal();
   }
   await cargarCola();
