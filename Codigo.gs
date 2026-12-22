@@ -2344,7 +2344,7 @@ function pruebas() {
       const de = a.match(/<xdr:from><xdr:col>(\d+)<\/xdr:col><xdr:colOff>\d+<\/xdr:colOff><xdr:row>(\d+)<\/xdr:row>/), a2 = a.match(/<xdr:to><xdr:col>(\d+)<\/xdr:col><xdr:colOff>\d+<\/xdr:colOff><xdr:row>(\d+)<\/xdr:row>/);
       return de && a2 && de[1] === a2[1] && de[2] === a2[2] && de[1] === '6';
     });
-    ok('Cada foto va dentro de su celda (mover y cambiar tamaño con las celdas), así al filtrar por partida se oculta con su fila', anclas5x.length === det5x.fotos && enSuCeldax && /<row r="6" ht="93" customHeight="1">/.test(X5x.hoja1), anclas5x.length + ' · ' + X5x.dibujo.slice(0, 600));
+    ok('Cada foto va dentro de su celda (mover y cambiar tamaño con las celdas), así al filtrar por partida se oculta con su fila', anclas5x.length === det5x.fotos && enSuCeldax && /<row r="6" ht="121.5" customHeight="1">/.test(X5x.hoja1), anclas5x.length + ' · ' + X5x.dibujo.slice(0, 600));
     r = llamar({ action: 'informe_generar', token: tA.token, informe: { id: IX6, proyecto: P1, tipo: 'consolidado', fotos: 'no', xlsxFotos: 'si' } });
     const det6x = r.ok ? JSON.parse(r.filas.Informes[0].detalle) : {}, X6x = leerXlsx(r.ok && r.filas.Informes[0].xlsx);
     const conFotox = leerTabla('Fotos').filter(function (f) { return f.proyecto === P1 && f.estado === 'subida' && (f.tipo || 'hallazgo') === 'hallazgo' && leerTabla('Observaciones').some(function (o) { return o.id === f.observacion && o.estado !== 'Anulada'; }); });

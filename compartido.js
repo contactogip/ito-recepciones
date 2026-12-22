@@ -840,7 +840,7 @@ function serieExcel(f) {
 }
 
 /** Fotos del Excel: caja de cada foto (px), margen y alto de la fila con fotos (pt = px × 0,75). */
-var XLSX_FOTO = { ancho: 150, alto: 112, margen: 6, filaPx: 124 };
+var XLSX_FOTO = { ancho: 150, alto: 150, margen: 6, filaPx: 162 };   // caja cuadrada: las fotos verticales del teléfono también se ven grandes
 
 /**
  * Partes del archivo .xlsx (Office Open XML) del informe: [{ ruta, texto }], el logo { ruta, base64 } y cada foto
