@@ -1401,22 +1401,33 @@ function tablasProyecto(pr) {
   };
 }
 
-/** Fotos del informe en base64, leídas de Drive. */
+/**
+ * Fotos del informe, leídas de Drive (tamaño miniatura, 480 px, con su sello y marcas): { b64: { id: base64 } para el
+ * PDF, blobs: { id: Blob } para el Excel }. Cada foto se lee una sola vez aunque vaya en los dos.
+ * Con más de INFORME_FOTOS_MAX fotos, una sola foto por observación (en el PDF y en el Excel por separado).
+ */
 function fotosInforme(t, inf) {
-  if (inf.fotos.length > INFORME_FOTOS_MAX && inf.detalle) {
-    inf.detalle.forEach(function (g) { g.obs.forEach(function (o) { o.fotos = o.fotos.slice(0, 1); o.dims = (o.dims || []).slice(0, 1); }); });
-    inf.fotos = [];
-    inf.detalle.forEach(function (g) { g.obs.forEach(function (o) { inf.fotos = inf.fotos.concat(o.fotos); }); });
-  }
-  const porId = {}, out = {};
+  const recortar = function (lista, k, kd) {
+    if (lista.length <= INFORME_FOTOS_MAX || !inf.detalle) return lista;
+    const out = [];
+    inf.detalle.forEach(function (g) { g.obs.forEach(function (o) { o[k] = (o[k] || []).slice(0, 1); o[kd] = (o[kd] || []).slice(0, 1); out.push.apply(out, o[k]); }); });
+    return out;
+  };
+  inf.fotos = recortar(inf.fotos, 'fotos', 'dims');
+  inf.fotosExcel = recortar(inf.fotosExcel || [], 'xfotos', 'xdims');
+  const porId = {}, b64 = {}, blobs = {}, enPdf = {};
   t.fotos.forEach(function (f) { porId[f.id] = f; });
-  inf.fotos.forEach(function (id) {
+  inf.fotos.forEach(function (id) { enPdf[id] = true; });
+  inf.fotos.concat(inf.fotosExcel).forEach(function (id) {
     const f = porId[id];
-    if (!f) return;
+    if (!f || blobs[id]) return;
     const fid = f.miniatura || f.archivo_informe;
-    try { out[id] = Utilities.base64Encode(DriveApp.getFileById(fid).getBlob().getBytes()); } catch (e) { /* la foto ya no está en Drive */ }
+    try {
+      blobs[id] = DriveApp.getFileById(fid).getBlob();
+      if (enPdf[id]) b64[id] = Utilities.base64Encode(blobs[id].getBytes());
+    } catch (e) { /* la foto ya no está en Drive */ }
   });
-  return out;
+  return { b64: b64, blobs: blobs };
 }
 
 function accInformeGenerar(p, u) {
@@ -1429,7 +1440,7 @@ function accInformeGenerar(p, u) {
   exigirRol(u, pr.id, ['admin', 'ito']);
   const t = tablasProyecto(pr);
   const quien = usuario(u.correo), emitido = iso(new Date());
-  const op = { tipo: String(x.tipo || ''), recepcion: String(x.recepcion || ''), ubicacion: String(x.ubicacion || ''), fotos: x.fotos === 'si' ? 'si' : 'no', grupo: String(x.grupo || ''), hoy: t.hoy, emitido: emitido, emisor: quien && quien.nombre || u.correo };
+  const op = { tipo: String(x.tipo || ''), recepcion: String(x.recepcion || ''), ubicacion: String(x.ubicacion || ''), fotos: x.fotos === 'si' ? 'si' : 'no', xlsxFotos: x.xlsxFotos === 'si' ? 'si' : 'no', grupo: String(x.grupo || ''), hoy: t.hoy, emitido: emitido, emisor: quien && quien.nombre || u.correo };
   /* Una app abierta desde antes del 07-12-2026 todavía ofrece «Informe de visita» y «Por empresa»: se le pide actualizarse. */
   if (!TIPOS_INFORME[op.tipo]) {
     fallar('Su app está desactualizada: el «Informe de visita» ahora es «Informe del recinto». Cierre la app por completo y vuelva a abrirla (en el computador, recargue la página) y genere el informe de nuevo.', { kind: 'actualizar' });
@@ -1447,22 +1458,25 @@ function accInformeGenerar(p, u) {
     guardarFilas('Informes', [{
       id: id, correlativo: inf.correlativo, proyecto: pr.id, recepcion: op.tipo === 'recinto' ? op.recepcion : '', alcance: op.tipo,
       empresa: '', estado: 'generando', progreso: 0, pdf: '', xlsx: '', enviado_a: '', enviado_en: '',
-      detalle: JSON.stringify({ titulo: inf.titulo, grupo: op.grupo, ubicacion: op.tipo === 'recinto' ? op.ubicacion : '', conFotos: inf.conFotos })
+      detalle: JSON.stringify({ titulo: inf.titulo, grupo: op.grupo, ubicacion: op.tipo === 'recinto' ? op.ubicacion : '', conFotos: inf.conFotos, xlsxFotos: inf.xlsxFotos })
     }], u.correo);
     terminar();
   } finally { lock.releaseLock(); }
 
-  let archivo = null, falla = null, excel = null, fallaExcel = '';
+  let archivo = null, falla = null, excel = null, fallaExcel = '', fotos = { b64: {}, blobs: {} }, nFotosExcel = 0;
   try {
-    const fotos = fotosInforme(t, inf);
-    const html = htmlInforme(inf, fotos, 'data:image/png;base64,' + LOGO_INFORME);
+    fotos = fotosInforme(t, inf);
+    const html = htmlInforme(inf, fotos.b64, 'data:image/png;base64,' + LOGO_INFORME);
     const pdf = Utilities.newBlob(html, 'text/html', 'informe.html').getAs('application/pdf').setName(nombreInforme(inf));
     archivo = carpetaInformes(pr).createFile(pdf);
   } catch (e) { falla = e; }
-  /* El informe del recinto y el consolidado llevan además un Excel (sin fotos) para la constructora. Si fallara, el PDF sigue. */
+  /* El informe del recinto y el consolidado llevan además un Excel para la constructora (con fotos si se pidió). Si fallara, el PDF sigue. */
   if (!falla && llevaExcel(inf.tipo)) {
-    try { excel = carpetaInformes(pr).createFile(blobExcel(inf)); }
-    catch (e) { fallaExcel = String(e && e.message || e); }
+    try {
+      const bx = blobExcel(inf, fotos.blobs);
+      nFotosExcel = bx.fotos;
+      excel = carpetaInformes(pr).createFile(bx.blob);
+    } catch (e) { fallaExcel = String(e && e.message || e); }
   }
 
   try { lock.waitLock(60000); } catch (e) { /* se intenta igual: la fila es de esta solicitud */ }
@@ -1479,7 +1493,7 @@ function accInformeGenerar(p, u) {
     const res = guardarFilas('Informes', [{
       id: id, estado: 'lista', progreso: 100, pdf: archivo.getId(), xlsx: excel ? excel.getId() : '',
       detalle: JSON.stringify({ titulo: inf.titulo, grupo: op.grupo, ubicacion: op.tipo === 'recinto' ? op.ubicacion : '', conFotos: inf.conFotos, obs: inf.resumen.obs, levantadas: inf.resumen.levantadas || 0, unidades: inf.resumen.unidades, fotos: inf.fotos.length, bytes: archivo.getSize(), nombre: archivo.getName(),
-        xlsxBytes: excel ? excel.getSize() : 0, xlsxNombre: excel ? excel.getName() : '', xlsxError: fallaExcel })
+        xlsxBytes: excel ? excel.getSize() : 0, xlsxNombre: excel ? excel.getName() : '', xlsxError: fallaExcel, xlsxFotos: !!inf.xlsxFotos, xlsxFotosN: excel ? nFotosExcel : 0 })
     }], u.correo);
     registrar(u.correo, 'informe generado', 'Informes', id, inf.correlativo + ' · ' + inf.titulo);
     terminar();
@@ -1487,10 +1501,21 @@ function accInformeGenerar(p, u) {
   } finally { lock.releaseLock(); }
 }
 
-/** El Excel del informe como archivo (bytes 0–255 de zipPartes → bytes con signo de Apps Script). */
-function blobExcel(inf) {
-  const bytes = zipPartes(partesXlsx(inf, LOGO_INFORME)).map(function (b) { return b > 127 ? b - 256 : b; });
-  return Utilities.newBlob(bytes, XLSX_MIME, nombreExcel(inf));
+/**
+ * El Excel del informe como archivo: { blob, fotos }. Las partes de texto y el logo salen de partesXlsx (compartido.js);
+ * las fotos son los archivos de Drive tal cual (JPEG). Se comprime con Utilities.zip: así un Excel con cientos de fotos
+ * no pasa byte a byte por JavaScript.
+ */
+function blobExcel(inf, blobsFotos) {
+  const ok = {};
+  Object.keys(blobsFotos || {}).forEach(function (id) { ok[id] = true; });
+  let n = 0;
+  const partes = partesXlsx(inf, LOGO_INFORME, ok).map(function (p) {
+    if (p.foto) { n++; return blobsFotos[p.foto].copyBlob().setName(p.ruta); }
+    if (p.base64 != null) return Utilities.newBlob(Utilities.base64Decode(p.base64), 'image/png', p.ruta);
+    return Utilities.newBlob(p.texto, 'application/xml', p.ruta);
+  });
+  return { blob: Utilities.zip(partes, nombreExcel(inf)).setContentType(XLSX_MIME), fotos: n };
 }
 
 /** Entrega el PDF o el Excel (base64) a quien participa en el proyecto, incluido el perfil de lectura. formato: 'pdf' (por defecto) o 'xlsx'. */
@@ -2247,6 +2272,14 @@ function pruebas() {
 
     /* 6. Informes PDF: del recinto, consolidado (con o sin fotos) y resumen. */
     const I1 = Utilities.getUuid(), I2 = Utilities.getUuid(), I3 = Utilities.getUuid(), I4 = Utilities.getUuid();
+    /* Lee un Excel de Drive: si empieza como ZIP, sus partes y el texto de sus XML. */
+    const leerXlsx = function (fid) {
+      if (!fid) return { pk: false, nombres: [], xml: '', hoja1: '', dibujo: '' };
+      const b = DriveApp.getFileById(fid).getBlob(), by = b.getBytes(), partes = Utilities.unzip(b.copyBlob().setContentType('application/zip'));
+      const de = function (n) { const x = partes.filter(function (q) { return q.getName() === n; })[0]; return x ? x.getDataAsString() : ''; };
+      return { pk: by[0] === 80 && by[1] === 75, nombres: partes.map(function (q) { return q.getName(); }), hoja1: de('xl/worksheets/sheet1.xml'), dibujo: de('xl/drawings/drawing1.xml'),
+        xml: partes.filter(function (q) { return /\.(xml|rels)$/.test(q.getName()); }).map(function (q) { return q.getName() + '\n' + q.getDataAsString(); }).join('\n') };
+    };
     r = llamar({ action: 'informe_generar', token: tL.token, informe: { id: I1, proyecto: P1, tipo: 'recinto', recepcion: V1, ubicacion: urg.id } });
     ok('Lectura no genera informes', !r.ok && r.kind === 'permiso', corto(r));
     r = llamar({ action: 'informe_generar', token: tI.token, informe: { id: I1, proyecto: P1, tipo: 'recinto', recepcion: Utilities.getUuid(), ubicacion: urg.id } });
@@ -2261,11 +2294,12 @@ function pruebas() {
     const inf1 = r.ok && r.filas.Informes[0], det1 = inf1 ? JSON.parse(inf1.detalle) : {};
     ok('La ITO genera el informe del recinto: INF-ZZ-SALUD-0001, con su PDF en Drive', !!inf1 && inf1.correlativo === 'INF-ZZ-SALUD-0001' && inf1.estado === 'lista' && inf1.alcance === 'recinto' && inf1.recepcion === V1 && !!inf1.pdf && DriveApp.getFileById(inf1.pdf).getMimeType() === 'application/pdf', corto(r));
     ok('Trae las 2 observaciones vigentes del recinto en esa visita, con fotos', det1.obs === 2 && det1.unidades === 1 && det1.conFotos === true && det1.ubicacion === urg.id && det1.titulo.indexOf('Informe del recinto · ') === 0, inf1 && inf1.detalle);
-    const xls1 = inf1 && inf1.xlsx ? DriveApp.getFileById(inf1.xlsx) : null, txt1 = xls1 ? xls1.getBlob().getDataAsString() : '';
+    const xls1 = inf1 && inf1.xlsx ? DriveApp.getFileById(inf1.xlsx) : null, X1 = leerXlsx(inf1 && inf1.xlsx), txt1 = X1.xml;
     const corrRec = leerTabla('Observaciones').filter(function (o) { return o.recepcion === V1 && o.ubicacion === urg.id && o.estado !== 'Anulada'; }).map(function (o) { return o.correlativo; });
-    ok('Junto al PDF queda el Excel del recinto en Drive (mismo número, .xlsx)', !!xls1 && xls1.getMimeType() === XLSX_MIME && /^INF-ZZ-SALUD-0001 Recinto .*\.xlsx$/.test(xls1.getName()) && txt1.indexOf('PK') === 0 && det1.xlsxBytes > 0 && !det1.xlsxError, inf1 && inf1.detalle);
-    ok('El Excel trae sus 2 observaciones, el título y las columnas para la constructora con la lista de estados', txt1.indexOf('xl/worksheets/sheet1.xml') > 0 && corrRec.length === 2 && corrRec.every(function (c) { return txt1.indexOf('>' + c + '<') > 0; }) &&
-      txt1.indexOf('INF-ZZ-SALUD-0001') > 0 && txt1.indexOf('Estado constructora') > 0 && txt1.indexOf('"Pendiente,En proceso,Terminada"') > 0 && txt1.indexOf('xl/media/image1.png') > 0, corrRec.join(','));
+    ok('Junto al PDF queda el Excel del recinto en Drive (mismo número, .xlsx)', !!xls1 && xls1.getMimeType() === XLSX_MIME && /^INF-ZZ-SALUD-0001 Recinto .*\.xlsx$/.test(xls1.getName()) && X1.pk && det1.xlsxBytes > 0 && !det1.xlsxError, inf1 && inf1.detalle);
+    ok('El Excel trae sus 2 observaciones, el título y las columnas para la constructora con la lista de estados', X1.nombres.indexOf('xl/worksheets/sheet1.xml') >= 0 && X1.nombres.indexOf('[Content_Types].xml') >= 0 && corrRec.length === 2 && corrRec.every(function (c) { return X1.hoja1.indexOf('>' + c + '<') > 0; }) &&
+      txt1.indexOf('INF-ZZ-SALUD-0001') > 0 && X1.hoja1.indexOf('Estado constructora') > 0 && X1.hoja1.indexOf('Descripción') > 0 && X1.hoja1.indexOf('"Pendiente,En proceso,Terminada"') > 0 && X1.nombres.indexOf('xl/media/image1.png') >= 0, corrRec.join(',') + ' · ' + X1.nombres.join(','));
+    ok('Sin pedir fotos, el Excel no lleva la columna «Fotos» ni fotos', X1.hoja1.indexOf('>Fotos<') < 0 && !X1.nombres.some(function (n) { return /media\/foto/.test(n); }) && det1.xlsxFotos === false && det1.xlsxFotosN === 0, X1.nombres.join(','));
     r = llamar({ action: 'informe_generar', token: tI.token, informe: { id: I1, proyecto: P1, tipo: 'recinto', recepcion: V1, ubicacion: urg.id } });
     ok('Reenviar el mismo pedido no crea otro informe', r.ok && r.repetido === true && leerTabla('Informes').length === 1, corto(r));
     r = llamar({ action: 'informe_descargar', token: tL.token, id: I1 });
@@ -2276,7 +2310,7 @@ function pruebas() {
     r = llamar({ action: 'informe_generar', token: tA.token, informe: { id: I2, proyecto: P1, tipo: 'consolidado', fotos: 'no' } });
     const det2 = r.ok ? JSON.parse(r.filas.Informes[0].detalle) : {};
     ok('Consolidado sin fotos: INF-ZZ-SALUD-0002, con todas las observaciones emitidas', r.ok && r.filas.Informes[0].correlativo === 'INF-ZZ-SALUD-0002' && det2.conFotos === false && det2.obs === emitidas, corto(r) + ' · ' + emitidas);
-    const txt2 = r.ok && r.filas.Informes[0].xlsx ? DriveApp.getFileById(r.filas.Informes[0].xlsx).getBlob().getDataAsString() : '';
+    const txt2 = leerXlsx(r.ok && r.filas.Informes[0].xlsx).xml;
     ok('El consolidado también trae su Excel, con una fila por observación emitida', txt2.split('<t xml:space="preserve">OBS-ZZ-SALUD-').length - 1 === emitidas && txt2.indexOf('Datos del informe') > 0, emitidas + ' · ' + (txt2.split('<t xml:space="preserve">OBS-ZZ-SALUD-').length - 1));
     r = llamar({ action: 'informe_generar', token: tA.token, informe: { id: I3, proyecto: P1, tipo: 'consolidado', fotos: 'si' } });
     const det3 = r.ok ? JSON.parse(r.filas.Informes[0].detalle) : {};
@@ -2296,6 +2330,35 @@ function pruebas() {
     const fila4b = r.ok ? r.filas.Informes[0] : {};
     r = llamar({ action: 'informe_borrar', token: tA.token, id: I4b });
     ok('Al borrar un informe con Excel, el PDF y el Excel van a la papelera y el número queda libre', r.ok && !!fila4b.xlsx && DriveApp.getFileById(fila4b.pdf).isTrashed() && DriveApp.getFileById(fila4b.xlsx).isTrashed() && buscar('Proyectos', P1).n_inf === 3, corto(r));
+    /* Excel con fotos: columna «Fotos», hasta 2 por observación, cada una anclada dentro de su celda (se ocultan con el filtro). */
+    const IX5 = Utilities.getUuid(), IX6 = Utilities.getUuid(), FX = [Utilities.getUuid(), Utilities.getUuid()];
+    const oFx = leerTabla('Observaciones').filter(function (o) { return o.recepcion === V1 && o.ubicacion === urg.id && o.estado !== 'Anulada'; })[0];
+    FX.forEach(function (fid, k) { llamar({ action: 'foto_subir', token: tA.token, foto: { id: fid, observacion: oFx.id, orden: 1 + k, ancho: k ? 1200 : 1600, alto: k ? 1600 : 1200 }, grande: jpg, informe: jpg, mini: jpg }); });
+    ok('(Preparación) dos fotos, una horizontal y una vertical, en una observación del recinto', FX.every(function (fid) { const f = buscar('Fotos', fid); return f && f.estado === 'subida'; }));
+    r = llamar({ action: 'informe_generar', token: tI.token, informe: { id: IX5, proyecto: P1, tipo: 'recinto', recepcion: V1, ubicacion: urg.id, xlsxFotos: 'si' } });
+    const det5x = r.ok ? JSON.parse(r.filas.Informes[0].detalle) : {}, X5x = leerXlsx(r.ok && r.filas.Informes[0].xlsx);
+    const fotos5x = X5x.nombres.filter(function (n) { return /^xl\/media\/foto\d+\.jpeg$/.test(n); }).length;
+    ok('Recinto con «Excel con fotos»: lleva las mismas fotos del PDF, en la columna «Fotos»', r.ok && det5x.xlsxFotos === true && det5x.fotos > 0 && det5x.xlsxFotosN === det5x.fotos && fotos5x === det5x.fotos && X5x.hoja1.indexOf('>Fotos<') > 0 && X5x.xml.indexOf('image/jpeg') > 0, corto(r) + ' · ' + JSON.stringify(det5x) + ' · ' + fotos5x);
+    const anclas5x = X5x.dibujo.split('<xdr:twoCellAnchor editAs="twoCell">').slice(1);
+    const enSuCeldax = anclas5x.every(function (a) {
+      const de = a.match(/<xdr:from><xdr:col>(\d+)<\/xdr:col><xdr:colOff>\d+<\/xdr:colOff><xdr:row>(\d+)<\/xdr:row>/), a2 = a.match(/<xdr:to><xdr:col>(\d+)<\/xdr:col><xdr:colOff>\d+<\/xdr:colOff><xdr:row>(\d+)<\/xdr:row>/);
+      return de && a2 && de[1] === a2[1] && de[2] === a2[2] && de[1] === '6';
+    });
+    ok('Cada foto va dentro de su celda (mover y cambiar tamaño con las celdas), así al filtrar por partida se oculta con su fila', anclas5x.length === det5x.fotos && enSuCeldax && /<row r="6" ht="93" customHeight="1">/.test(X5x.hoja1), anclas5x.length + ' · ' + X5x.dibujo.slice(0, 600));
+    r = llamar({ action: 'informe_generar', token: tA.token, informe: { id: IX6, proyecto: P1, tipo: 'consolidado', fotos: 'no', xlsxFotos: 'si' } });
+    const det6x = r.ok ? JSON.parse(r.filas.Informes[0].detalle) : {}, X6x = leerXlsx(r.ok && r.filas.Informes[0].xlsx);
+    const conFotox = leerTabla('Fotos').filter(function (f) { return f.proyecto === P1 && f.estado === 'subida' && (f.tipo || 'hallazgo') === 'hallazgo' && leerTabla('Observaciones').some(function (o) { return o.id === f.observacion && o.estado !== 'Anulada'; }); });
+    ok('Consolidado sin fotos en el PDF pero con fotos en el Excel', r.ok && det6x.conFotos === false && det6x.fotos === 0 && det6x.xlsxFotos === true && det6x.xlsxFotosN > 0 && det6x.xlsxFotosN === Math.min(conFotox.length, det6x.xlsxFotosN) &&
+      X6x.nombres.filter(function (n) { return /media\/foto/.test(n); }).length === det6x.xlsxFotosN && X6x.hoja1.split('<t xml:space="preserve">OBS-ZZ-SALUD-').length - 1 === emitidas, corto(r) + ' · ' + JSON.stringify(det6x));
+    r = llamar({ action: 'informe_generar', token: tA.token, informe: { id: Utilities.getUuid(), proyecto: P1, tipo: 'resumen', xlsxFotos: 'si' } });
+    ok('El resumen sigue sin Excel aunque se pidan fotos', r.ok && !r.filas.Informes[0].xlsx, corto(r));
+    const IX7 = r.ok ? r.filas.Informes[0].id : '';
+    [IX7, IX6, IX5].forEach(function (id) { if (id) llamar({ action: 'informe_borrar', token: tA.token, id: id }); });
+    const filasFx = FX.map(function (fid) { return buscar('Fotos', fid); }).filter(Boolean);
+    filasFx.forEach(function (f) { [f.archivo, f.archivo_informe, f.miniatura].filter(Boolean).forEach(function (a) { try { botar(DriveApp.getFileById(a)); } catch (e) { /* ya no está */ } }); });
+    quitarFilas('Fotos', filasFx.map(function (f) { return f._fila; }));
+    terminar();
+    ok('Al borrarlos, los números quedan libres', buscar('Proyectos', P1).n_inf === 3 && leerTabla('Informes').length === 3);
     r = llamar({ action: 'sync', token: tI.token, since: 0, epoca: 'x' });
     ok('Los informes llegan a la app al sincronizar', r.ok && (r.tablas.Informes || []).length === 3, corto(r));
 

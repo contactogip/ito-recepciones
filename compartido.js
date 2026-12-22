@@ -700,6 +700,8 @@ function armarInforme(t, op) {
   var tipo = TIPOS_INFORME[op.tipo] ? op.tipo : '';
   if (!tipo) return { error: 'Elija el tipo de informe.' };
   var conFotos = tipo === 'recinto' || (tipo === 'consolidado' && op.fotos === 'si');
+  /* El Excel de la constructora puede llevar fotos (columna «Fotos»), aunque el PDF del consolidado vaya sin ellas. */
+  var fotosExcel = llevaExcel(tipo) && op.xlsxFotos === 'si';
   var alcance = [], obs = t.obs.slice(), vis = null, ub = null, nomRec = '', listaRec = null;
   if (tipo === 'recinto') {
     if (op.recepcion) {
@@ -741,11 +743,12 @@ function armarInforme(t, op) {
   var tablero = resumenTablero(t, { obs: obs, grupo: tipo === 'recinto' ? '' : (op.grupo || '') });
 
   /* Detalle: agrupado por unidad, en el orden de la estructura, y numerado (1, 2, 3…) en todo el informe. */
-  var detalle = null, sinObs = [], fotosIds = [];
+  var detalle = null, sinObs = [], fotosIds = [], fotosXIds = [];
   if (tipo !== 'resumen') {
     var lista = tipo === 'recinto' ? obs : obs.filter(function (o) { return o.estado !== 'Anulada'; });
     var max = conFotos ? INFORME_MAX_OBS : INFORME_MAX_OBS_SIN_FOTOS;
     if (lista.length > max) return { error: 'El informe tendría ' + lista.length + ' observaciones (máximo ' + max + (conFotos ? ' con fotos' : '') + '). Elija un sector (por ejemplo, un piso)' + (conFotos ? ' o hágalo sin fotos.' : '.') };
+    if (fotosExcel && lista.length > INFORME_MAX_OBS) return { error: 'El Excel con fotos admite hasta ' + INFORME_MAX_OBS + ' observaciones y este tendría ' + lista.length + '. Elija un sector (por ejemplo, un piso) o deje el Excel sin fotos.' };
     var orden = {};
     hojasOrdenadas(t.ubicaciones).forEach(function (u, i) { orden[u.id] = i; });
     var posNodo = function (id) {   // un nodo con hijos (espacio común de un piso) va antes de sus unidades
@@ -754,7 +757,7 @@ function armarInforme(t, op) {
       return hs.length ? Math.min.apply(null, hs) - 0.5 : 1e6;
     };
     var fotosDe = {};
-    if (conFotos) (t.fotos || []).forEach(function (f) { if (f.estado !== 'quitada' && f.archivo && (f.tipo || 'hallazgo') === 'hallazgo') (fotosDe[f.observacion] = fotosDe[f.observacion] || []).push(f); });
+    if (conFotos || fotosExcel) (t.fotos || []).forEach(function (f) { if (f.estado !== 'quitada' && f.archivo && (f.tipo || 'hallazgo') === 'hallazgo') (fotosDe[f.observacion] = fotosDe[f.observacion] || []).push(f); });
     var grupos = {};
     lista.forEach(function (o) { (grupos[o.ubicacion] = grupos[o.ubicacion] || []).push(o); });
     var sevOrden = { 'Crítica': 0, 'Mayor': 1, 'Menor': 2 }, num = 0;
@@ -763,7 +766,9 @@ function armarInforme(t, op) {
         ubicacion: porId[u] ? nombreRecinto(u, t.ubicaciones, niv) : 'Sin ubicación',
         obs: grupos[u].sort(function (a, b) { return String(a.correlativo).localeCompare(String(b.correlativo)); }).map(function (o) {
           var fs = (fotosDe[o.id] || []).sort(function (a, b) { return ((a.tipo === 'hallazgo' ? 0 : 1) - (b.tipo === 'hallazgo' ? 0 : 1)) || (Number(a.orden) - Number(b.orden)); }).slice(0, INFORME_MAX_FOTOS);
-          fs.forEach(function (f) { fotosIds.push(f.id); });
+          if (conFotos) fs.forEach(function (f) { fotosIds.push(f.id); });
+          if (fotosExcel) fs.forEach(function (f) { fotosXIds.push(f.id); });
+          var ids = fs.map(function (f) { return f.id; }), dims = fs.map(function (f) { return [Number(f.ancho) || 4, Number(f.alto) || 3]; });
           var e = (t.empresas || []).filter(function (x) { return x.id === o.empresa; })[0];
           return {
             n: ++num, id: o.id, correlativo: o.correlativo, partida: o.partida, severidad: o.severidad, descripcion: o.descripcion, recinto: o.recinto,
@@ -773,7 +778,8 @@ function armarInforme(t, op) {
             recorrido: tipo === 'consolidado' ? recorridoObs(o, t.visitas, conFotos) : '',
             seg: recorridoObs(o, t.visitas, true),   // para el Excel: siempre con el n.º de visita
             registro: (nomUsr[o.creado_por] || o.creado_por || '') + (o.capturada_en ? ' · ' + fechaCl(String(o.capturada_en).slice(0, 10)) : ''),
-            fotos: fs.map(function (f) { return f.id; }), dims: fs.map(function (f) { return [Number(f.ancho) || 4, Number(f.alto) || 3]; }),
+            fotos: conFotos ? ids : [], dims: conFotos ? dims : [],
+            xfotos: fotosExcel ? ids : [], xdims: fotosExcel ? dims : [],   // las del Excel
             sev: sevOrden[o.severidad] != null ? sevOrden[o.severidad] : 3
           };
         })
@@ -794,10 +800,10 @@ function armarInforme(t, op) {
   var titulo = TIPOS_INFORME[tipo] + (tipo === 'recinto' ? ' · ' + nomRec + (vis ? ' · ' + tipoCorto(vis.tipo) : '') : '');
   return {
     tipo: tipo, titulo: titulo, tituloCorto: TIPOS_INFORME[tipo], correlativo: op.correlativo || '', emitido: op.emitido || '', emisor: op.emisor || '',
-    conFotos: conFotos, recinto: nomRec,
+    conFotos: conFotos, xlsxFotos: fotosExcel, recinto: nomRec,
     proyecto: { codigo: pr.codigo, nombre: pr.nombre, mandante: pr.mandante, contratista: pr.contratista, direccion: [pr.direccion, pr.comuna].filter(Boolean).join(', ') },
-    alcance: alcance, tablero: tablero, detalle: detalle, sinObs: sinObs, fotos: fotosIds, levantadas: levantadas, cifras: cifras,
-    resumen: { obs: detalle ? detalle.reduce(function (n, g) { return n + g.obs.length; }, 0) : tablero.n.vigentes, unidades: detalle ? detalle.length : tablero.n.unidades, fotos: fotosIds.length, levantadas: levantadas ? levantadas.length : 0 }
+    alcance: alcance, tablero: tablero, detalle: detalle, sinObs: sinObs, fotos: fotosIds, fotosExcel: fotosXIds, levantadas: levantadas, cifras: cifras,
+    resumen: { obs: detalle ? detalle.reduce(function (n, g) { return n + g.obs.length; }, 0) : tablero.n.vigentes, unidades: detalle ? detalle.length : tablero.n.unidades, fotos: fotosIds.length, fotosExcel: fotosXIds.length, levantadas: levantadas ? levantadas.length : 0 }
   };
 }
 
@@ -833,14 +839,21 @@ function serieExcel(f) {
   return m ? Math.round((Date.UTC(+m[1], +m[2] - 1, +m[3]) - Date.UTC(1899, 11, 30)) / 86400000) : '';
 }
 
+/** Fotos del Excel: caja de cada foto (px), margen y alto de la fila con fotos (pt = px × 0,75). */
+var XLSX_FOTO = { ancho: 150, alto: 112, margen: 6, filaPx: 124 };
+
 /**
- * Partes del archivo .xlsx (Office Open XML) del informe: [{ ruta, texto }] y el logo { ruta, base64 }.
+ * Partes del archivo .xlsx (Office Open XML) del informe: [{ ruta, texto }], el logo { ruta, base64 } y cada foto
+ * { ruta, foto: id } (los bytes los pone quien arma el ZIP: el servidor con los archivos de Drive, la demostración con los suyos).
  * Hoja «Observaciones»: encabezado GIP compacto (logo, título, proyecto y alcance), tabla con filtros, títulos fijos al
  * bajar, impresión horizontal en A4 ajustada al ancho y cuatro columnas para la constructora (verdes, con lista de estado).
+ * Con inf.xlsxFotos, una columna «Fotos» junto a la descripción: hasta 2 fotos por observación, cada una anclada DENTRO
+ * de su celda («mover y cambiar tamaño con las celdas»), así al filtrar (por partida, por ejemplo) u ordenar, cada foto
+ * se oculta o se mueve con su fila y no quedan fotos encimadas.
  * Hoja «Datos del informe»: todos los datos del encabezado y las cifras (y el seguimiento por revisión en el consolidado).
- * logoB64: PNG del logo (420 × 159 px) en base64, o vacío.
+ * logoB64: PNG del logo (420 × 159 px) en base64, o vacío. fotosOk: { id: true } de las fotos que se pudieron leer.
  */
-function partesXlsx(inf, logoB64) {
+function partesXlsx(inf, logoB64, fotosOk) {
   var x = escXml, filas1 = [], filas2 = [];
   /* Estilos (índices de cellXfs, en el orden de styles.xml más abajo). */
   var S = { cab: 1, cabC: 2, txt: 3, cen: 4, fecha: 5, fechaV: 6, 'Crítica': 7, 'Mayor': 8, 'Menor': 9, lev: 10, con: 11, conF: 12, tit: 13, sub: 14, sub2: 15, nota: 16, et: 17, val: 18, num: 19 };
@@ -854,12 +867,33 @@ function partesXlsx(inf, logoB64) {
   };
 
   /* ---------- hoja 1: Observaciones ---------- */
+  var todas = [];
+  (inf.detalle || []).forEach(function (g) { g.obs.forEach(function (o) { todas.push({ o: o, unidad: g.ubicacion, n: o.n }); }); });
+  (inf.levantadas || []).forEach(function (o) { todas.push({ o: o, unidad: inf.recinto, n: '', lev: true }); });
+  /* Fotos: tamaño de cada una dentro de su caja, sin deformarla; la columna se ajusta a la fila con más ancho. */
+  var conFotos = !!inf.xlsxFotos, F = XLSX_FOTO, anchoFotos = 0;
+  if (conFotos) todas.forEach(function (it) {
+    var x0 = F.margen;
+    it.fotos = (it.o.xfotos || []).map(function (id, k) {
+      var dm = (it.o.xdims || [])[k] || [4, 3], w = Number(dm[0]) || 4, h = Number(dm[1]) || 3, e = Math.min(F.ancho / w, F.alto / h);
+      var pw = Math.max(1, Math.round(w * e)), ph = Math.max(1, Math.round(h * e)), y0 = Math.round((F.filaPx - ph) / 2);
+      var f = { id: id, x0: x0, y0: y0, x1: x0 + pw, y1: y0 + ph };
+      x0 += pw + F.margen;
+      return f;
+    }).filter(function (f) { return fotosOk && fotosOk[f.id]; });
+    if (it.fotos.length) anchoFotos = Math.max(anchoFotos, it.fotos[it.fotos.length - 1].x1 + F.margen);
+  });
+  /* Ancho de columna de Excel ≈ (px − 5) / 7 con Arial 10; se deja holgura para que la foto nunca se salga de su celda. */
+  var colFotos = conFotos ? Math.max(14, Math.ceil((Math.max(anchoFotos, F.ancho + 2 * F.margen) + 20 - 5) / 7)) : 0;
   var cols = [
-    ['N°', 5], ['Correlativo', 19], ['Unidad', 22], ['Recinto', 15], ['Partida', 20], ['Descripción', 46], ['Referencia', 15], ['Severidad', 10],
+    ['N°', 5], ['Correlativo', 19], ['Unidad', 22], ['Recinto', 15], ['Partida', 20], ['Descripción', 46]
+  ].concat(conFotos ? [['Fotos', colFotos]] : []).concat([['Referencia', 15], ['Severidad', 10],
     ['Responsable', 20], ['Plazo', 11], ['Estado / revisión', 30], ['Registró', 24],
     ['Subcontratista', 20], ['Fecha compromiso', 13], ['Estado constructora', 15], ['Comentario constructora', 36]
-  ];
-  var nCols = cols.length, primeraCon = 13, ult = letraCol(nCols), CAB = 5;
+  ]);
+  var nomCols = cols.map(function (c) { return c[0]; }), colDe = function (nombre) { return nomCols.indexOf(nombre) + 1; };
+  var nCols = cols.length, primeraCon = colDe('Subcontratista'), ult = letraCol(nCols), CAB = 5, cFotos = colDe('Fotos');
+  var lFecha = letraCol(colDe('Fecha compromiso')), lEstado = letraCol(colDe('Estado constructora'));
   var d = inf.datos || {}, alc = {};
   (inf.alcance || []).forEach(function (p) { alc[p[0]] = p[1]; });
   var titulo = String(inf.titulo || '').toUpperCase();
@@ -868,24 +902,26 @@ function partesXlsx(inf, logoB64) {
   fila(filas1, 1, [celda('F1', titulo, S.tit)], 24);
   fila(filas1, 2, [celda('F2', linea2, S.sub2)], 17);
   fila(filas1, 3, [celda('F3', linea3, S.sub)], 17);
-  fila(filas1, 4, [celda('F4', 'Las columnas verdes son para la constructora: subcontratista, fecha compromiso, estado (lista) y comentario. Use los filtros de la fila de títulos para ordenar y repartir.', S.nota)], 22);
+  fila(filas1, 4, [celda('F4', 'Las columnas verdes son para la constructora: subcontratista, fecha compromiso, estado (lista) y comentario. Use los filtros de la fila de títulos para ordenar y repartir.' +
+    (conFotos ? ' Cada foto va dentro de su celda: al filtrar u ordenar se oculta o se mueve con su observación.' : ''), S.nota)], 22);
   fila(filas1, CAB, cols.map(function (c, i) { return celda(letraCol(i + 1) + CAB, c[0], i + 1 >= primeraCon ? S.cabC : S.cab); }), 32);
 
-  var r = CAB, todas = [];
-  (inf.detalle || []).forEach(function (g) { g.obs.forEach(function (o) { todas.push({ o: o, unidad: g.ubicacion, n: o.n }); }); });
-  (inf.levantadas || []).forEach(function (o) { todas.push({ o: o, unidad: inf.recinto, n: '', lev: true }); });
+  var r = CAB, anclas = [];
   todas.forEach(function (it) {
     var o = it.o, c = [];
     r++;
     var pl = serieExcel(o.plazo), levantada = /^Emitida|Levantada/.test(o.seg || '') && /Levantada en/.test(o.seg || '');
     var vals = [
-      [it.n === '' ? '' : it.n, S.cen], [o.correlativo, S.txt], [it.unidad, S.txt], [o.recinto, S.txt], [o.partida, S.txt], [o.descripcion, S.txt],
+      [it.n === '' ? '' : it.n, S.cen], [o.correlativo, S.txt], [it.unidad, S.txt], [o.recinto, S.txt], [o.partida, S.txt], [o.descripcion, S.txt]
+    ].concat(conFotos ? [['', S.txt]] : []).concat([
       [o.referencia, S.txt], [o.severidad, S[o.severidad] || S.cen], [o.empresa || '', S.txt], [pl, o.vencida ? S.fechaV : S.fecha],
       [o.seg || o.estado || '', levantada ? S.lev : S.txt], [o.registro, S.txt],
       ['', S.con], ['', S.conF], ['', S.con], ['', S.con]
-    ];
+    ]);
     vals.forEach(function (v, i) { c.push(celda(letraCol(i + 1) + r, v[0], v[1])); });
-    fila(filas1, r, c);
+    /* La fila con fotos tiene alto fijo para que las fotos quepan dentro de su celda. */
+    fila(filas1, r, c, it.fotos && it.fotos.length ? F.filaPx * 0.75 : 0);
+    (it.fotos || []).forEach(function (f, k) { anclas.push({ f: f, fila: r - 1, nombre: 'Foto ' + (o.correlativo || it.n) + (k ? ' (' + (k + 1) + ')' : '') }); });
   });
   var ultFila = Math.max(r, CAB + 1);
   if (r === CAB) fila(filas1, CAB + 1, [celda('B' + (CAB + 1), 'Sin observaciones.', S.txt)]);
@@ -898,13 +934,13 @@ function partesXlsx(inf, logoB64) {
     '<sheetData>' + filas1.join('') + '</sheetData>' +
     (r > CAB ? '<autoFilter ref="A' + CAB + ':' + ult + r + '"/>' : '') +
     (r > CAB ? '<dataValidations count="2">' +
-      '<dataValidation type="list" allowBlank="1" showErrorMessage="1" errorTitle="Estado" error="Elija Pendiente, En proceso o Terminada." sqref="O' + (CAB + 1) + ':O' + r + '"><formula1>"' + ESTADOS_CONSTRUCTORA.join(',') + '"</formula1></dataValidation>' +
-      '<dataValidation type="date" operator="greaterThan" allowBlank="1" showErrorMessage="1" errorTitle="Fecha" error="Escriba una fecha (por ejemplo 20-12-2026)." sqref="N' + (CAB + 1) + ':N' + r + '"><formula1>1</formula1></dataValidation>' +
+      '<dataValidation type="list" allowBlank="1" showErrorMessage="1" errorTitle="Estado" error="Elija Pendiente, En proceso o Terminada." sqref="' + lEstado + (CAB + 1) + ':' + lEstado + r + '"><formula1>"' + ESTADOS_CONSTRUCTORA.join(',') + '"</formula1></dataValidation>' +
+      '<dataValidation type="date" operator="greaterThan" allowBlank="1" showErrorMessage="1" errorTitle="Fecha" error="Escriba una fecha (por ejemplo 20-12-2026)." sqref="' + lFecha + (CAB + 1) + ':' + lFecha + r + '"><formula1>1</formula1></dataValidation>' +
       '</dataValidations>' : '') +
     '<pageMargins left="0.35" right="0.35" top="0.5" bottom="0.55" header="0.25" footer="0.25"/>' +
     '<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>' +
     '<headerFooter><oddFooter>&amp;L&amp;8GIP · ITO Recepciones · ' + x(inf.correlativo) + '&amp;R&amp;8Página &amp;P de &amp;N</oddFooter></headerFooter>' +
-    (logoB64 ? '<drawing r:id="rId1"/>' : '') + '</worksheet>';
+    (logoB64 || anclas.length ? '<drawing r:id="rId1"/>' : '') + '</worksheet>';
 
   /* ---------- hoja 2: Datos del informe ---------- */
   var r2 = 0, kv = function (k, v) { r2++; fila(filas2, r2, [celda('A' + r2, k, S.et), celda('B' + r2, v, typeof v === 'number' ? S.num : S.val)]); };
@@ -916,6 +952,7 @@ function partesXlsx(inf, logoB64) {
   if (inf.proyecto.contratista) kv('Contratista', inf.proyecto.contratista);
   if (inf.proyecto.direccion) kv('Dirección', inf.proyecto.direccion);
   (inf.alcance || []).forEach(function (p) { kv(p[0], p[1]); });
+  if (conFotos) kv('Fotos en el Excel', anclas.length ? anclas.length + ' (hasta 2 por observación, en la columna «Fotos»; se mueven con su fila al filtrar u ordenar)' : 'Ninguna observación tiene fotos');
   r2++;
   var T = inf.tablero && inf.tablero.n;
   if (inf.cifras) {
@@ -994,12 +1031,12 @@ function partesXlsx(inf, logoB64) {
   var ahora = String(inf.emitido || '').slice(0, 19) || '2026-01-01T00:00:00';
   var partes = [
     { ruta: '[Content_Types].xml', texto: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
-      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/>' +
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/>' +
       '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
       '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
       '<Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
       '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
-      (logoB64 ? '<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>' : '') +
+      (logoB64 || anclas.length ? '<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>' : '') +
       '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>' +
       '<Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/></Types>' },
     { ruta: '_rels/.rels', texto: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
@@ -1019,17 +1056,37 @@ function partesXlsx(inf, logoB64) {
     { ruta: 'xl/worksheets/sheet1.xml', texto: hoja1 },
     { ruta: 'xl/worksheets/sheet2.xml', texto: hoja2 }
   ];
-  if (logoB64) {
-    /* Logo de 420 × 159 px, a 190 px de ancho, arriba a la izquierda. */
-    var cx = 190 * 9525, cy = Math.round(190 * 159 / 420) * 9525;
+  if (logoB64 || anclas.length) {
+    var EMU = 9525, dibujo = [], rels = [], nId = 0, media = [];
+    var pic = function (id, nombre, rid, cx, cy) {
+      return '<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="' + id + '" name="' + x(nombre) + '"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>' +
+        '<xdr:blipFill><a:blip r:embed="' + rid + '"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>' +
+        '<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + cx + '" cy="' + cy + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic>';
+    };
+    if (logoB64) {
+      /* Logo de 420 × 159 px, a 190 px de ancho, arriba a la izquierda. */
+      var cx = 190 * EMU, cy = Math.round(190 * 159 / 420) * EMU, rl = 'rId' + (++nId);
+      dibujo.push('<xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>57150</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>57150</xdr:rowOff></xdr:from><xdr:ext cx="' + cx + '" cy="' + cy + '"/>' +
+        pic(2, 'Logo GIP', rl, cx, cy) + '<xdr:clientData/></xdr:oneCellAnchor>');
+      rels.push('<Relationship Id="' + rl + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image1.png"/>');
+      media.push({ ruta: 'xl/media/image1.png', base64: logoB64 });
+    }
+    /* Cada foto: «twoCellAnchor» con inicio y fin en la MISMA celda (columna Fotos, su fila) y editAs="twoCell"
+       («mover y cambiar tamaño con las celdas»): si el filtro oculta la fila, la foto queda de alto cero y no se ve. */
+    anclas.forEach(function (a, k) {
+      var rf = 'rId' + (++nId), c0 = cFotos - 1, ff = a.f;
+      dibujo.push('<xdr:twoCellAnchor editAs="twoCell">' +
+        '<xdr:from><xdr:col>' + c0 + '</xdr:col><xdr:colOff>' + ff.x0 * EMU + '</xdr:colOff><xdr:row>' + a.fila + '</xdr:row><xdr:rowOff>' + ff.y0 * EMU + '</xdr:rowOff></xdr:from>' +
+        '<xdr:to><xdr:col>' + c0 + '</xdr:col><xdr:colOff>' + ff.x1 * EMU + '</xdr:colOff><xdr:row>' + a.fila + '</xdr:row><xdr:rowOff>' + ff.y1 * EMU + '</xdr:rowOff></xdr:to>' +
+        pic(3 + k, a.nombre, rf, (ff.x1 - ff.x0) * EMU, (ff.y1 - ff.y0) * EMU) + '<xdr:clientData fLocksWithSheet="1" fPrintsWithSheet="1"/></xdr:twoCellAnchor>');
+      rels.push('<Relationship Id="' + rf + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/foto' + (k + 1) + '.jpeg"/>');
+      media.push({ ruta: 'xl/media/foto' + (k + 1) + '.jpeg', foto: ff.id });
+    });
     partes.push({ ruta: 'xl/worksheets/_rels/sheet1.xml.rels', texto: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>' });
     partes.push({ ruta: 'xl/drawings/drawing1.xml', texto: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
-      '<xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>57150</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>57150</xdr:rowOff></xdr:from><xdr:ext cx="' + cx + '" cy="' + cy + '"/>' +
-      '<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="Logo GIP"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>' +
-      '<xdr:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>' +
-      '<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + cx + '" cy="' + cy + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>' });
-    partes.push({ ruta: 'xl/drawings/_rels/drawing1.xml.rels', texto: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image1.png"/></Relationships>' });
-    partes.push({ ruta: 'xl/media/image1.png', base64: logoB64 });
+      dibujo.join('') + '</xdr:wsDr>' });
+    partes.push({ ruta: 'xl/drawings/_rels/drawing1.xml.rels', texto: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + rels.join('') + '</Relationships>' });
+    partes = partes.concat(media);
   }
   return partes;
 }
